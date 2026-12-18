@@ -1,11 +1,12 @@
-import {createElement,Flower2,Leaf,Sparkles,Amphora,Undo2,Redo2,Trash2,VolumeX,Volume2,Camera,ChevronLeft,ChevronRight,Rotate3d,Plus,Minus,X,Check,CircleHelp,Dices,RotateCw,Download,BringToFront,SendToBack} from 'lucide'
+import {cameraControls} from './zoom'
+import {ZoomIn,ZoomOut,createElement,Flower2,Leaf,Sparkles,Amphora,Undo2,Redo2,Trash2,VolumeX,Volume2,Camera,ChevronLeft,ChevronRight,Rotate3d,Plus,Minus,X,Check,CircleHelp,Dices,RotateCw,Download,BringToFront,SendToBack} from 'lucide'
 import {createView} from './view'
 import {initial,standard} from './presets'
 import {flowers,greens,decor,pots,bows} from './garden'
 import thumbs from './icons.json'
 const $=id=>document.getElementById(id)
 const icon=node=>createElement(node,{'aria-hidden':'true'})
-for(let [id,node] of Object.entries({help:CircleHelp,sound:VolumeX,save:Camera,undo:Undo2,redo:Redo2,clear:Trash2,mix:Dices,prev:ChevronLeft,next:ChevronRight,close:X,smaller:Minus,larger:Plus,twist:RotateCw,forward:BringToFront,backward:SendToBack,remove:Trash2,done:Check})){
+for(let [id,node] of Object.entries({zoomIn:ZoomIn,zoomOut:ZoomOut,help:CircleHelp,sound:VolumeX,save:Camera,undo:Undo2,redo:Redo2,clear:Trash2,mix:Dices,prev:ChevronLeft,next:ChevronRight,close:X,smaller:Minus,larger:Plus,twist:RotateCw,forward:BringToFront,backward:SendToBack,remove:Trash2,done:Check})){
  $(id).prepend(icon(node));$(id).setAttribute('aria-label',$(id).title)
 }
 const scene=$('scene'),list=$('list'),modal=$('modal'),hint=$('hint')
@@ -40,7 +41,18 @@ $('sound').onclick=()=>{
  $('sound').replaceChildren(icon(sound?Volume2:VolumeX))
  $('sound').setAttribute('aria-label',$('sound').title=sound?'Mute music':'Turn on music')
 }
-let units,bottom,W,H,extent
+const zoom=cameraControls(scene,view,()=>!drag&&!modal.open,()=>{
+ // If a second finger arrives during a drag, restore the pre-gesture pose.
+ if(!drag)return
+ const previous=drag
+ drag=null
+ if(scheduled){cancelAnimationFrame(scheduled);scheduled=0}
+ if(previous.moving){
+   state=previous.before;selected=previous.last
+   update()
+ }
+})
+let W,H,extent
 const dimensions=view.dimensions
 function resize(evt){
  W=scene.clientWidth;H=scene.clientHeight
@@ -48,10 +60,8 @@ function resize(evt){
  let topPad=W<680?65:Math.min(41,H*.042)
  let [width,height]=dimensions(); extent=[width,height]
  let px=Math.min((H-basePad-topPad)/height,W/(width*2))
- bottom=(basePad+Math.max(0,H-basePad-topPad-height*px)*.45)/H
- units=H/px
- view.frame(W,H,units,bottom)
- $('shadow').style.fontSize=px+'px';$('shadow').style.bottom=(bottom*100)+'%'
+ const bottom=(basePad+Math.max(0,H-basePad-topPad-height*px)*.45)/H
+ zoom.frame(W,H,px,bottom,width)
  if(evt) view.render();arrows()
 }
 function flash(message){
@@ -111,9 +121,11 @@ function selectionUI(){
  $('smaller').disabled=current()?.scale<=.55
 }
 function select(id){
+ zoom.settle();zoom.invalidate()
  selected=id;view.select(id);selectionUI()
 }
 function update(){
+ zoom.invalidate()
  selectionUI()
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
  $('clear').disabled=!state.stems.length&&!state.bow
@@ -188,6 +200,7 @@ function edit(f){
 for(let [id,delta] of [['forward',.44],['backward',-.44]]){
  $(id).onclick=()=>edit(p=>{
   const [x,z]=toLocal(p.x,p.z,-state.angle)
+  p.lean??=Math.min(.96,.43+.196*Math.hypot(p.x,p.z))
   let a=Math.atan2(p.x,p.z),depth=clamp(z+delta,-2.62,2.62)
   ;[p.x,p.z]=toLocal(x,depth)
   p.turn+=a-Math.atan2(p.x,p.z)
@@ -226,12 +239,14 @@ function drawLater(){
  })
 }
 scene.onpointerdown=e=>{
+ if(zoom.down(e))return
  if(drag||e.button!==0||!e.isPrimary)return
  let id=view.hit(e.clientX,e.clientY)
  scene.setPointerCapture(e.pointerId)
- drag={id,pid:e.pointerId,x:e.clientX,y:e.clientY,before:null,moving:false}
+ drag={id,last:selected,pid:e.pointerId,x:e.clientX,y:e.clientY,before:null,moving:false}
 }
 scene.onpointermove=e=>{
+ if(zoom.move(e))return
  if(!drag||drag.pid!==e.pointerId)return
  if(typeof drag.id==='number'&&!state.stems.some(s=>s.seed===drag.id)){drag=null;return}
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
@@ -239,13 +254,13 @@ scene.onpointermove=e=>{
  const stem=typeof drag.id==='number'
  if(!drag.moving){
   drag.before=structuredClone(state)
-  if(stem)checkpoint(drag.before)
   selected=stem?drag.id:null;drag.moving=true
   $('edit').hidden=true;hint.hidden=true
  }
  if(!stem)state.angle=drag.before.angle+dx*.009
  else{
   let p=current(),o=drag.before.stems.find(s=>s.seed===p.seed)
+  p.lean??=Math.min(.96,.43+.196*Math.hypot(o.x,o.z))
   let [x,z]=toLocal(o.x,o.z,-state.angle)
   ;[p.x,p.z]=toLocal(clamp(x+dx/view.px,-2.83,2.83),z)
   p.turn=o.turn+Math.atan2(o.x,o.z)-Math.atan2(p.x,p.z)
@@ -254,6 +269,7 @@ scene.onpointermove=e=>{
  drawLater()
 }
 scene.onpointerup=scene.onpointercancel=scene.onlostpointercapture=e=>{
+ if(zoom.up(e))return
  if(!drag||e.pointerId!==drag.pid)return
  if(!drag.moving){
    const id=drag.id
@@ -264,6 +280,7 @@ scene.onpointerup=scene.onpointercancel=scene.onlostpointercapture=e=>{
    return
  }
  if(scheduled){cancelAnimationFrame(scheduled);scheduled=0}
+ if(typeof drag.id==='number')checkpoint(drag.before)
  drag=null;update()
 }
 function show(html){$('inside').innerHTML=html;modal.showModal()}
@@ -275,7 +292,7 @@ $('clear').onclick=()=>{
  $('confirm').onclick=()=>{modal.close();checkpoint();state.stems=[];state.bow=null;state.angle=0;selected=null;update()}
 }
 $('help').onclick=()=>{
- show(`<h2>How to play</h2><div class="guide"><p><b>Pick a stem.</b> Tap any flower or greenery to add it. Swipe the tray for more choices.</p><p><b>Arrange it.</b> Drag a bloom to move it. Tap one to resize, turn or remove it. The overlapping squares move it deeper or closer. Drag the table or vase to rotate the bouquet.</p><p><b>Make it yours.</b> Try a vase or bow. Tap the same bow again to untie it. The dice makes a surprise arrangement. Use the bin to start fresh.</p><p>Your bouquet is saved in this browser when local storage is available. Use the camera to keep a photo.</p></div><a download="Bloomroom.html" href="index.html">Download offline game</a> · <a download href="Bloomroom-source.zip">Source</a>`)
+ show(`<h2>How to play</h2><div class="guide"><p><b>Pick a stem.</b> Tap any flower or greenery to add it. Swipe the tray for more choices.</p><p><b>Arrange it.</b> Drag a bloom to move it. Tap one to resize, turn or remove it. The overlapping squares move it deeper or closer. Drag the table or vase to rotate the bouquet.</p><p><b>Look closer.</b> Pinch, scroll or use the magnifiers to zoom. Move two fingers together or hold Shift and drag to pan. Tap the percentage or press 0 to see the full bouquet. Photos always include the whole arrangement.</p><p><b>Make it yours.</b> Try a vase or bow. Tap the same bow again to untie it. The dice makes a surprise arrangement. Use the bin to start fresh.</p><p>Your bouquet is saved in this browser when local storage is available. Use the camera to keep a photo.</p></div><a download="Bloomroom.html" href="index.html">Download offline game</a> · <a download href="Bloomroom-source.zip">Source</a>`)
  if(location.protocol==='file:')$('inside').querySelector('.guide').nextElementSibling?.parentElement.replaceChildren($('inside').firstElementChild,$('inside').querySelector('.guide'))
 }
 $('save').onclick=()=>{
@@ -305,6 +322,10 @@ $('save').onclick=()=>{
 }
 document.addEventListener('keydown',e=>{
  if(modal.open||drag)return
+ if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&['+','=','-','0'].includes(e.key)){
+   e.preventDefault();zoom.step(e.key==='0'?0:e.key==='-'?1/1.3:1.3)
+   return
+ }
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
  if(e.key==='Escape')$('done').click()
  if(e.key==='Delete'||e.key==='Backspace')$('remove').click()

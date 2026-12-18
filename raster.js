@@ -49,7 +49,7 @@ export function rasterizer(canvas,wasm,camera,lightcam){
   function frame(w,h,dpr){
     screenWidth=w;screenHeight=h;ratio=dpr
   }
-  function render(group,preview,anchor,shift,dragging=false){
+  function render(group,preview,shift,dragging=false){
     // Keep the last light-space depth in bouquet coordinates. Reproject it
     // for small view changes. Large turns and solved poses refresh the depth.
     const angle=group.rotation.y,rot=new Matrix4().makeRotationY(angle)
@@ -79,7 +79,9 @@ export function rasterizer(canvas,wasm,camera,lightcam){
         extent=Math.max(extent,Math.hypot(Math.max(-min.x,max.x),Math.max(-min.z,max.z))+.55)
       }
     }
-    const pad=Math.max(0,Math.floor(width/2-height*(dragging?Math.max(7,extent):extent)/units))
+    const center=Math.abs(camera.left+camera.right)*.5
+    const radius=(dragging?Math.max(7,extent):extent)+center
+    const pad=Math.max(0,Math.floor(width/2-height*radius/units))
     const w=width-2*pad,h=height
     const light=base+256,depth=light+1024*1024*4,rgba=depth+4*w*h
     const offsets=rgba+4*w*h
@@ -160,7 +162,11 @@ export function rasterizer(canvas,wasm,camera,lightcam){
       floats.set(viewModel.elements,base>>2)
       wasm.project(pos,norm,col,out,n,base,Math.cos(angle),Math.sin(angle),u.shine.value,
           preview?u.glow.value:0,0,preview?dim:0)
-      if(dragging)end=wasm.split(pos,out,n,idx,g.index.count,anchor.x,anchor.y,anchor.z,end,depth,rgba,w,h)
+      if(dragging){
+        // The projection has consumed the positions. Reuse that space.
+        floats.set(attrs.influence.array,pos>>2)
+        end=wasm.split(pos,out,n,idx,g.index.count,end,depth,rgba,w,h)
+      }
       else wasm.scan(out,idx,g.index.count,depth,rgba,w,h,preview?0:ids,names.length-1)
     }
     if(dragging){

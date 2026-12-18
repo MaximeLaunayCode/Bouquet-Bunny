@@ -5,8 +5,14 @@
 <body>
 <div id="stage">
  <div id="shop"></div><div id="sun"></div><div id="shadow"></div>
- <canvas id="scene" role="img" aria-label="Your 3D bouquet. Drag empty space to turn it or drag a flower to move it."></canvas>
+ <div id="viewport"><canvas width="0" height="0" id="overview" aria-hidden="true" hidden></canvas>
+ <canvas id="scene" role="img" aria-label="Your 3D bouquet. Drag empty space to turn it or drag a flower to move it. Pinch or scroll to zoom."></canvas></div>
  <div id="dust"></div>
+ <div id="zoom" class="panel" role="group" aria-label="View controls">
+  <button id="zoomIn" title="Zoom in"></button>
+  <button id="fit" title="Reset zoom" aria-label="Reset zoom" disabled>100%</button>
+  <button id="zoomOut" title="Zoom out"></button>
+ </div>
 </div>
 <header>
  <div id="brand"><svg viewBox="0 0 54 54" fill="none" aria-hidden="true"><path fill="#648657" d="M25 51Q24 35 6 36Q10 51 25 51M30 50Q47 49 51 32Q31 32 30 50"/><path d="M27 27V50" stroke="#648657" stroke-width="4" stroke-linecap="round"/>

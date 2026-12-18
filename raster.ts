@@ -165,18 +165,10 @@ export function bake(pos:usize,out:usize,count:i32,light:usize,size:i32,m:usize,
 // A surface outside the elastic field cannot move between solver updates.
 // Split its triangles out once, keeping a depth-tested backdrop and compact
 // batches of projected vertices with their individual elastic weights.
-export function split(pos:usize,verts:usize,n:i32,idx:usize,count:i32,
-  ax:f32,ay:f32,az:f32,dest:usize,depth:usize,rgba:usize,width:i32,height:i32):usize {
+export function split(influence:usize,verts:usize,n:i32,idx:usize,count:i32,
+  dest:usize,depth:usize,rgba:usize,width:i32,height:i32):usize {
   const weights=dest+8,indices=weights+4*n
-  const inv:f32=1/max<f32>(.69,ay-2.91)
-  for(let i=0;i<n;i++,pos+=12){
-    const y=load<f32>(pos+4)
-    const vx=load<f32>(pos)-ax,vy=y-ay,vz=load<f32>(pos+8)-az
-    const t=sat((y-2.51)*inv)
-    const q:f32=1+.285*(vx*vx+vy*vy+vz*vz)
-    const w=t*t*(3-2*t)/(q*q)
-    store<f32>(weights+4*i,w*sat((w-.19)*7))
-  }
+  memory.copy(weights,influence,4*n)
   let still=0,live=0
   for(let i=0;i<count;i+=3){
     const tri=idx+4*i

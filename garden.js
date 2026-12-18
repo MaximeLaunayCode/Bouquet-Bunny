@@ -183,13 +183,13 @@ export const greens={eucalyptus:'Eucalyptus',fern:'Fern',olive:'Olive',ruscus:'R
 export const pots={flute:'Fluted',celadon:'Celadon',blush:'Blush',clay:'Terracotta',porcelain:'Porcelain',sky:'Sky blue',lilac:'Lilac'}
 export const decor={pink:'Rose bow',cream:'Ivory bow',sage:'Sage bow',wine:'Velvet bow',monarch:'Butterfly',heart:'Heart pick',star:'Star pick',pearl:'Pearl spray'}
 export const bows=['pink','cream','sage','wine']
-export function plant({type,x,y,z,seed=1,scale=1,turn=0},thumb=false){
+export function plant({type,x,y,z,seed=1,scale=1,turn=0,lean},thumb=false){
  const B=builder(seed),{grid,rand,stalk,rod,ball,leaf,flower,head,twig}=B
  B.parts.type=type
  const p=V(x,y,z),R=Math.hypot(x,z),a=Math.atan2(x,z)+turn
  const sprig=type in greens||['lavender','breath','blue','pearl'].includes(type)
  const col=['#72934a','#70933d','#638441','#809941'][seed%4]
- const n=vec(thumb?.18:a,thumb?.83:min(.96,.43+.196*R),type==='tulip'?1.66:thumb?.66:.42+rand()*.23).normalize()
+ const n=vec(thumb?.18:a,thumb?.83:lean??min(.96,.43+.196*R),type==='tulip'?1.66:thumb?.66:.42+rand()*.23).normalize()
  B.parts.facing=n
  const root=V(x*.15,2.4,z*.15),d=p.clone().sub(root)
  const bend=vec(a+1.57,.14*(rand()-.5))

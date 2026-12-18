@@ -1,19 +1,16 @@
 import {softwarePath,rasterizer} from './raster.js'
-import {motionGeometry,copySample} from './motion.js'
+import {motionGeometry,copySample,setInfluence} from './motion.js'
 import {arrange,separated} from './spacing.js'
 import * as T from 'three'
 import {plant,vase,ribbon,bows,greens,pots,V,flowers} from './garden.js'
 const vert=`
  attribute vec3 color;
- uniform vec3 shift,anchor;
+ attribute float influence;
+ uniform vec3 shift;
  uniform mat4 lightVP;
  varying vec3 col, n, sh;
  void main(){
-   vec3 diff=position-anchor;
-   float q=1.+.285*dot(diff,diff);
-   float falloff=smoothstep(2.51,max(3.2,anchor.y-.4),position.y)/(q*q);
-   falloff*=clamp((falloff-.19)*7.,0.,1.);
-   vec4 p=modelMatrix*vec4(position+shift*falloff,1.);
+   vec4 p=modelMatrix*vec4(position+shift*influence,1.);
    col=color;
    n=mat3(modelMatrix)*normal;
    sh=(lightVP*p).xyz*.5+.5;
@@ -80,10 +77,10 @@ export function createView(canvas,thumb=false){
  movingShadow.depthTexture.minFilter=movingShadow.depthTexture.magFilter=T.LinearFilter
  const shift=V(),anchor=V()
  const depth=new T.ShaderMaterial({vertexShader:vert,fragmentShader:'void main(){gl_FragColor=vec4(1.);}',
-   colorWrite:false,side:T.DoubleSide,uniforms:{shift:{value:shift},anchor:{value:anchor}}})
+   colorWrite:false,side:T.DoubleSide,uniforms:{shift:{value:shift}}})
  const vp=new T.Matrix4().multiplyMatrices(lightcam.projectionMatrix,lightcam.matrixWorldInverse)
  const materials=[0,.85,.39].map(shine=>new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,
- uniforms:{shift:{value:shift},anchor:{value:anchor},lightVP:{value:vp},depths:{value:shadow.depthTexture},light:{value:light},shine:{value:shine},glow:{value:0}}}))
+ uniforms:{shift:{value:shift},lightVP:{value:vp},depths:{value:shadow.depthTexture},light:{value:light},shine:{value:shine},glow:{value:0}}}))
  const active=new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,uniforms:{...materials[0].uniforms,glow:{value:1}}})
  const cpu=wasm&&rasterizer(canvas,wasm,camera,lightcam)
  const fast=!!cpu||(navigator.hardwareConcurrency||6)<=4
@@ -100,7 +97,9 @@ export function createView(canvas,thumb=false){
   W=w;H=h;px=h/units
   const factor=thumb?1:Math.min(2,window.devicePixelRatio||1,Math.sqrt(2350000/(w*h)))
   if(cpu)cpu.frame(w,h,Math.min(2,Math.sqrt(2350000/(w*h))))
-  else{renderer.setPixelRatio(factor);renderer.setSize(w,h,false)}
+  else if(renderer.getPixelRatio()!==factor||canvas.width!==Math.floor(w*factor)||canvas.height!==Math.floor(h*factor)){
+    renderer.setPixelRatio(factor);renderer.setSize(w,h,false)
+  }
   camera.top=units*(1-bottom);camera.bottom=-units*bottom
   camera.left=-w/px/2+center;camera.right=w/px/2+center
   camera.position.set(0,4.25,20)
@@ -109,7 +108,7 @@ export function createView(canvas,thumb=false){
  }
  function render(){
    shift.set(0,0,0)
-   if(cpu){group.updateMatrixWorld(true);return cpu.render(group,false,anchor,shift)}
+   if(cpu){group.updateMatrixWorld(true);return cpu.render(group,false,shift)}
    drawGL(scene)
  }
  function drawGL(target){
@@ -122,6 +121,7 @@ export function createView(canvas,thumb=false){
    const geo=key==='vase'?vase(data):key==='bow'?ribbon(data.bow||data,data.pot):plant(data,thumb)
    const m=new T.Mesh(geo,materials[key==='vase'?1:key==='bow'?2:0]);m.name=key
    m.userData.original=m.material
+   m.userData.painted=key==='vase'&&(data==='porcelain'||data==='clay')
    group.add(m)
    return m
  }
@@ -130,10 +130,16 @@ export function createView(canvas,thumb=false){
    m.geometry.dispose();group.remove(m)
  }
  let worker=null,busy=false,pending=null,gesture=null,workerPose=null,workerChanged=false
- function prepareMeshes(sel){
+ function prepareMeshes(sel,refresh=false){
    for(const m of group.children){
+     const detailed=m.name===sel||m.name==='bow'||m.userData.painted
+     if(m.proxy&&m.proxy.geometry.userData.detailed!==detailed){
+       motionScene.remove(m.proxy)
+       m.proxy.geometry.dispose()
+       m.proxy=null
+     }
      if(!m.proxy){
-       m.proxy=new T.Mesh(motionGeometry(m.geometry,fast),moving[0])
+       m.proxy=new T.Mesh(motionGeometry(m.geometry,fast,detailed),moving[0])
        m.proxy.userData.bounds=m.geometry.boundingBox
        m.proxy.frustumCulled=false
        motionScene.add(m.proxy)
@@ -146,6 +152,7 @@ export function createView(canvas,thumb=false){
        }
        m.proxy.dirty=false
      }
+     if(refresh&&typeof m.name==='number')setInfluence(m.proxy.geometry,anchor,m.name===sel)
      m.proxy.material=moving[m.name===sel?3:m.name==='vase'?1:m.name==='bow'?2:0]
    }
  }
@@ -202,10 +209,11 @@ export function createView(canvas,thumb=false){
        }
      }
    }
-   worker.postMessage({stems,fast})
+   worker.postMessage({stems,fast,sel})
  }
  function motion(state,sel,origin,resolved=false){
    shift.set(0,0,0)
+   const refresh=sel!=null&&(gesture!==origin||motionScene.userData.relight)
    if(sel!=null){
      if(gesture!==origin){
        gesture=origin
@@ -223,10 +231,11 @@ export function createView(canvas,thumb=false){
      }
      shift.clampLength(0,Math.min(.46,Math.max(.15,(old.y-2.6)*.31)))
    }
-   prepareMeshes(sel)
+   prepareMeshes(sel,refresh)
    motionScene.rotation.y=state.angle
-   if(cpu)cpu.render(motionScene,true,anchor,shift,sel!=null)
+   if(cpu)cpu.render(motionScene,true,shift,sel!=null)
    else drawGL(motionScene)
+   motionScene.userData.relight=false
  }
  function sync(state,sel,fit){
    gesture=null;pending=null

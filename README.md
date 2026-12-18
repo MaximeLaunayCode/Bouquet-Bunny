@@ -7,6 +7,7 @@ A single-player 3D flower arranging game for touchscreens and computers. Use a m
 - Pick a flower, plant, or decoration in the tray. Swipe the tray or use the arrows to see more.
 - Drag a flower to reposition it. Select a stem to resize or turn it. The two overlapping-square controls move a stem farther away or closer to you.
 - Drag empty space or the vase to rotate the arrangement. A tap on the vase opens the vase picker.
+- Scroll over a flower, pinch, or use the magnifiers to zoom up to 3.5×. Move two fingers together or hold Shift while dragging to pan. A middle-button drag also works. Tap the percentage to fit the whole bouquet again. The keyboard shortcuts are +, − and 0. Zoom only changes the view. Saved photos still include the whole arrangement.
 - Tap an active bow again to untie it. The bin clears the arrangement after confirmation. The dice creates a surprise arrangement. Undo and redo work within the current session.
 - The upper right music control starts a quiet melody. The camera saves a 1400 × 1600 JPEG. You can also press and hold the finished image on mobile.
 - Left and right arrow keys rotate the arrangement. Escape deselects. Delete removes the selected stem. Ctrl or Command Z undoes an edit. Add Shift to redo.
@@ -37,13 +38,14 @@ Hardware-accelerated browsers use Three.js and WebGL 2. Browsers exposing a soft
 
 Tapping a flower highlights only its visible surfaces. The WebGL renderer reuses the scene depth and shadow map. The software renderer keeps an object ID and the original shaded color for each visible pixel. Switching to the vase picker restores the previous highlight without rendering the bouquet again.
 
-During movement the game samples the deformed meshes at lower density. WebGL uses hardware-filtered shadow comparisons. The software renderer samples shadows on the moving vertices, refreshing them on collision updates and as the bouquet turns. It saves the color and depth of the surfaces outside the elastic field so only affected triangles need to move between collision updates. A worker solves the arrangement in the background. Releasing a stem validates the placement and renders the full meshes with high-resolution shadows. This step may take longer in dense arrangements.
+During movement the selected stem retains its full mesh. Other models use sampled grids that preserve distinctive contours such as hearts and stars. The renderer moves each head or leaf as a unit between updates from the contact solver. Moving a flower preserves its tilt. WebGL uses hardware-filtered shadow comparisons. The software renderer samples shadows on the moving vertices, refreshing them on collision updates and as the bouquet turns. It saves the color and depth of the surfaces outside the elastic field so only affected triangles need to move between collision updates. A worker solves the arrangement in the background. Releasing a stem validates the placement and renders the full meshes with high-resolution shadows. This step may take longer in dense arrangements.
 
 ## Browser checks
 
 Use Chromium, or set CHROMIUM_PATH to the path to its executable.
 
 - `npm run test:render` checks the flower highlight, shadow restoration after a vase tap, lighting during a turn, a long drag, background collision handling, undo and photo export. It runs with automatic renderer selection and forced WebGL.
+- `npm run test:zoom` exercises the wheel, pinch and pan gestures, keyboard shortcuts, zoomed picking, dragging and undo.
 - `npm run bench:selection` reports median processing time in milliseconds across seven flower and vase taps. It includes picking, pointer handlers and canvas work. Screen refresh, deferred tray layout and compositing add to the time before an update appears.
 - `node performance.cjs index.html 48` measures continuous rotation and flower dragging with 48 pointer moves each, followed by the time to finish the edit. The benchmark uses the 37-stem starter bouquet at desktop and mobile viewport sizes.
 
