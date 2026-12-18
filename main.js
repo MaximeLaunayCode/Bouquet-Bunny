@@ -336,8 +336,13 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Delete'||e.key==='Backspace')$('remove').click()
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){state.angle+=e.key==='ArrowLeft'?-.13:.13;update()}
 })
-for(let i=0;i<27;i++){
- let el=document.createElement('i');el.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*78+'%;animation-delay:-'+Math.random()*10+'s;animation-duration:'+(7+6*Math.random())+'s'
+// Stagger the motes across the window so they never cluster together.
+for(let i=0;i<10;i++){
+ const el=document.createElement('i')
+ el.style.left=(3+(i*3%10)*9.4+Math.random()*3)+'%'
+ el.style.top=(10+Math.random()*53)+'%'
+ el.style.animationDelay=(-Math.random()*16)+'s'
+ el.style.animationDuration=(14+Math.random()*6)+'s'
  $('dust').append(el)
 }
 tab(0);resize();update()

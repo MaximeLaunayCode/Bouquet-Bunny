@@ -15,8 +15,8 @@ body{position:relative;margin:0;color:var(--ink);font:16px DM,Arial,sans-serif;o
 #shadow{inset:auto;left:50%;width:2.55em;height:.64em;transform:translate(-50%,50%);border-radius:100%;background:radial-gradient(ellipse,#753313b3 10%,#88401980 40%,transparent 71%);mix-blend-mode:multiply}
 #shadow:after,#shadow:before{content:'';position:absolute;inset:-83% -200% -30% -88%;background:radial-gradient(ellipse,#a560313f 15%,transparent 69%);transform:rotate(3deg)}
 #shadow:before{inset:-20% -89% -25% -8%;background:radial-gradient(ellipse,#90441973 0%,transparent 65%)}
-#dust i{position:absolute;width:4px;height:4px;background:#fffee7;border-radius:100%;box-shadow:0 0 6px 1px #fffed1;animation:drift 10s infinite ease-in-out;opacity:0}
-@keyframes drift{0%{transform:translateY(25px)}50%{opacity:.9;transform:translate(20px,-16px)}100%{transform:translate(7px,-50px)}}
+#dust i{position:absolute;width:3px;height:3px;background:#fffce3;border-radius:50%;box-shadow:0 0 4px #fffed1;animation:drift 16s infinite ease-in-out;opacity:0}
+@keyframes drift{0%{transform:translateY(25px)}50%{opacity:.38;transform:translate(12px,-16px)}100%{transform:translate(7px,-50px)}}
 header,.row,.circle,#brand,button,#tools,#actions,#strip,nav,#edit,#hint,#toast{display:flex;align-items:center}
 header,#actions{position:absolute;left:var(--edge);right:var(--edge);justify-content:space-between;pointer-events:none}
 header{top:calc(var(--gap) + env(safe-area-inset-top))}
@@ -116,7 +116,9 @@ dialog .row{justify-content:center}
 #stage{overflow:visible}
 #shop{--table:calc((100dvh - var(--under)) * .685);--sceneWidth:max(100vw,calc(var(--table)*1.75));top:calc(0px - var(--above));bottom:calc(0px - var(--under) - var(--below));background-size:var(--sceneWidth) calc((var(--table) + var(--above)) / .615)}
 #shop:after{content:'';position:absolute;inset:calc(var(--table) + var(--above) - .5px) 0 0;background-image:inherit;background-repeat:no-repeat;background-position:center bottom;background-size:var(--sceneWidth) calc((100dvh + var(--below) - var(--table)) / .385)}
-#dust{overflow:hidden}
+/* Keep animated specks behind both the live canvas and the zoom preview. */
+#dust{overflow:hidden;isolation:isolate}
+@media(max-width:680px),(max-height:520px){#dust i:nth-child(n+6){display:none}}
 @media(max-width:680px){
  #shop{--sceneWidth:max(100vw,calc(var(--table)*1.83))}
 }
