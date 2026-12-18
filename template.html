@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#fff6e8"><link rel="icon" href="data:,"><title>Bloomroom · Bouquet studio</title>
+<style>/*STYLE*/</style></head>
+<body>
+<div id="stage">
+ <div id="shop"></div><div id="sun"></div><div id="shadow"></div>
+ <canvas id="scene" role="img" aria-label="Your 3D bouquet. Drag empty space to turn it or drag a flower to move it."></canvas>
+ <div id="dust"></div>
+</div>
+<header>
+ <div id="brand"><svg viewBox="0 0 54 54" fill="none" aria-hidden="true"><path fill="#648657" d="M25 51Q24 35 6 36Q10 51 25 51M30 50Q47 49 51 32Q31 32 30 50"/><path d="M27 27V50" stroke="#648657" stroke-width="4" stroke-linecap="round"/>
+ <g fill="#e97383" stroke="#bc5365" stroke-width="1"><path d="M18 14C14 -3 39 -3 35 14C51 6 56 30 39 29C50 44 26 49 27 34C20 50 0 34 15 26C-3 23 8 4 18 14Z"/></g><circle cx="27" cy="22" r="7" fill="#ffdb72"/></svg>Bloomroom</div>
+ <div class="row"><button id="help" class="circle" title="How to play"></button><button id="sound" class="circle" title="Turn on music"></button><button id="save" class="primary" title="Save bouquet"><span>Save bouquet</span></button></div>
+</header>
+<section id="actions">
+ <div id="tools" class="panel"><button id="undo" title="Undo"></button><button id="redo" title="Redo"></button><i></i><button id="clear" title="Clear bouquet"></button></div>
+ <div id="hint"></div>
+ <button id="mix" class="panel" title="Surprise me"><span>Surprise me</span></button>
+</section>
+<div id="edit" class="panel" hidden><b id="name"></b><button id="smaller" title="Make smaller"></button><button id="larger" title="Make larger"></button><button id="twist" title="Turn flower"></button><button id="backward" title="Move deeper"></button><button id="forward" title="Bring closer"></button><button id="remove" title="Remove"></button><button id="done" title="Done editing"></button></div>
+<div role="status" id="toast" hidden></div>
+<section id="picker" class="panel">
+ <nav aria-label="Collection"></nav>
+ <div id="strip"><button id="prev" title="Previous items"></button><div id="list"></div><button id="next" title="Next items"></button></div>
+</section>
+<dialog id="modal"><button id="close" title="Close"></button><div id="inside"></div></dialog>
+<script>/*JS*/</script></body></html>
