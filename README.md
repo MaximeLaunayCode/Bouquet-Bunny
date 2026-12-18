@@ -35,6 +35,16 @@ The licenses for Three.js, Lucide, DM Sans and Fraunces are included in THIRD-PA
 
 Hardware-accelerated browsers use Three.js and WebGL 2. Browsers exposing a software graphics driver or no WebGL 2 can render the same meshes using a depth buffer and shadow map in WebAssembly. `raster.ts` is compiled with AssemblyScript during the build. The compiled renderer, the collision worker and the game assets are bundled into the offline HTML.
 
-During a drag, the renderer samples the original deformed grids at lower density, with simpler lighting. A worker computes the full arrangement while the main thread displays short-range elastic movement. The pointer release runs the final collision check, restores all surface detail and recomputes shadows. This can take longer than a motion frame, especially in densely packed vases.
+Tapping a flower highlights only its visible surfaces. The WebGL renderer reuses the scene depth and shadow map. The software renderer keeps an object ID and the original shaded color for each visible pixel. Switching to the vase picker restores the previous highlight without rendering the bouquet again.
 
-With Chromium installed, run `npm run test:render` for the live drag, background collision, undo and export checks. Set CHROMIUM_PATH to use a different local Chromium installation. Run `npm run bench` to measure the built game. To compare against a previous build, run `node performance.cjs /path/to/old/index.html 16`, then `node performance.cjs index.html 16` on the same machine. The benchmark reports interactive frame throughput and the separate release time for a 37-stem bouquet. It replays pointer movements at desktop and mobile viewport sizes. The mobile viewport uses the same computer's graphics driver, so it cannot estimate the speed of a particular phone.
+During movement the game samples the deformed meshes at lower density. WebGL uses hardware-filtered shadow comparisons. The software renderer samples shadows on the moving vertices, refreshing them on collision updates and as the bouquet turns. It saves the color and depth of the surfaces outside the elastic field so only affected triangles need to move between collision updates. A worker solves the arrangement in the background. Releasing a stem validates the placement and renders the full meshes with high-resolution shadows. This step may take longer in dense arrangements.
+
+## Browser checks
+
+Use Chromium, or set CHROMIUM_PATH to the path to its executable.
+
+- `npm run test:render` checks the flower highlight, shadow restoration after a vase tap, lighting during a turn, a long drag, background collision handling, undo and photo export. It runs with automatic renderer selection and forced WebGL.
+- `npm run bench:selection` reports median processing time in milliseconds across seven flower and vase taps. It includes picking, pointer handlers and canvas work. Screen refresh, deferred tray layout and compositing add to the time before an update appears.
+- `node performance.cjs index.html 48` measures continuous rotation and flower dragging with 48 pointer moves each, followed by the time to finish the edit. The benchmark uses the 37-stem starter bouquet at desktop and mobile viewport sizes.
+
+Both benchmarks accept a previous standalone HTML file as the first argument for comparisons on the same machine. The mobile viewport uses the host computer's graphics driver. Testing on a phone is needed for device-specific frame rates.

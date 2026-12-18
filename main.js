@@ -71,13 +71,15 @@ function highlights(){
   let k=card.dataset.key,on=state.pot===k||state.bow===k
   card.classList.toggle('on',on)
   if(k in pots||bows.includes(k))card.setAttribute('aria-pressed',String(on))
-  card.lastChild.replaceChildren(icon(on?Check:Plus))
+  if(card.lastChild.dataset.active!==String(on)){
+   card.lastChild.dataset.active=String(on);card.lastChild.replaceChildren(icon(on?Check:Plus))
+  }
  }
 }
+const cardSets=[]
 function tab(i){
  Array.from(document.querySelector('nav').children).forEach((el,j)=>el.setAttribute('aria-pressed',i===j))
- list.replaceChildren()
- Object.keys(categories[i][2]).forEach((k,j)=>{
+ if(!cardSets[i])cardSets[i]=Object.keys(categories[i][2]).map((k,j)=>{
   const el=document.createElement('button')
   el.dataset.key=k;el.className='card';el.setAttribute('aria-label',(i===3?'Choose ':i===2&&bows.includes(k)?'Toggle ':'Add ')+names[k])
   el.style.setProperty('--tint',i===1?['#deeee0','#eaf0d7','#f0efcf'][j%3]:pastel[j])
@@ -85,9 +87,10 @@ function tab(i){
   const badge=document.createElement('span');badge.className='badge'
   el.append(img,names[k],badge)
   el.onclick=()=>add(k)
-  list.append(el)
+  return el
  })
- list.scrollLeft=0;highlights();arrows()
+ if(list.firstChild!==cardSets[i][0])list.replaceChildren(...cardSets[i])
+ highlights();requestAnimationFrame(()=>{list.scrollLeft=0;arrows()})
 }
 categories.forEach(([name,sym],i)=>{
  const btn=document.createElement('button');btn.append(icon(sym),name);btn.onclick=()=>tab(i);document.querySelector('nav').append(btn)
@@ -99,13 +102,19 @@ function paint(fit){
  lastValid=structuredClone(state)
  return true
 }
-function update(){
+function selectionUI(){
  if(!current()&&selected!=='bow')selected=null
  $('edit').hidden=selected===null;hint.hidden=selected!==null
  $('name').textContent=names[current()?.type||state.bow]||''
  for(let id of ['larger','smaller','twist','forward','backward'])$(id).hidden=selected==='bow'
  $('larger').disabled=current()?.scale>=1.55
  $('smaller').disabled=current()?.scale<=.55
+}
+function select(id){
+ selected=id;view.select(id);selectionUI()
+}
+function update(){
+ selectionUI()
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
  $('clear').disabled=!state.stems.length&&!state.bow
  highlights()
@@ -189,7 +198,7 @@ $('remove').onclick=()=>edit(p=>{if(p)state.stems.splice(state.stems.indexOf(p),
 $('twist').onclick=()=>edit(p=>p.turn+=Math.PI/6)
 $('smaller').onclick=()=>edit(p=>p.scale=clamp(p.scale-.15,.55,1.55))
 $('larger').onclick=()=>edit(p=>p.scale=clamp(p.scale+.15,.55,1.55))
-$('done').onclick=()=>{selected=null;update()}
+$('done').onclick=()=>select(null)
 $('mix').onclick=()=>{
  checkpoint()
  const pick=a=>a[Math.floor(Math.random()*a.length)]
@@ -220,15 +229,16 @@ scene.onpointerdown=e=>{
  if(drag||e.button!==0||!e.isPrimary)return
  let id=view.hit(e.clientX,e.clientY)
  scene.setPointerCapture(e.pointerId)
- drag={id,pid:e.pointerId,x:e.clientX,y:e.clientY,before:structuredClone(state),moving:false}
+ drag={id,pid:e.pointerId,x:e.clientX,y:e.clientY,before:null,moving:false}
 }
 scene.onpointermove=e=>{
  if(!drag||drag.pid!==e.pointerId)return
  if(typeof drag.id==='number'&&!state.stems.some(s=>s.seed===drag.id)){drag=null;return}
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
- if(!drag.moving&&Math.hypot(dx,dy)<5)return
+ if(!drag.moving&&Math.hypot(dx,dy)<(e.pointerType==='touch'?9:5))return
  const stem=typeof drag.id==='number'
  if(!drag.moving){
+  drag.before=structuredClone(state)
   if(stem)checkpoint(drag.before)
   selected=stem?drag.id:null;drag.moving=true
   $('edit').hidden=true;hint.hidden=true
@@ -243,11 +253,15 @@ scene.onpointermove=e=>{
  }
  drawLater()
 }
-scene.onpointerup=scene.onpointercancel=e=>{
+scene.onpointerup=scene.onpointercancel=scene.onlostpointercapture=e=>{
  if(!drag||e.pointerId!==drag.pid)return
  if(!drag.moving){
-   selected=drag.id==='bow'||typeof drag.id==='number'?drag.id:null
-   if(drag.id==='vase')tab(3)
+   const id=drag.id
+   drag=null
+   if(e.type!=='pointerup')return
+   select(id==='bow'||typeof id==='number'?id:null)
+   if(id==='vase')tab(3)
+   return
  }
  if(scheduled){cancelAnimationFrame(scheduled);scheduled=0}
  drag=null;update()
@@ -265,7 +279,7 @@ $('help').onclick=()=>{
  if(location.protocol==='file:')$('inside').querySelector('.guide').nextElementSibling?.parentElement.replaceChildren($('inside').firstElementChild,$('inside').querySelector('.guide'))
 }
 $('save').onclick=()=>{
- selected=null;update()
+ select(null)
  const photo=document.createElement('canvas'),ctx=photo.getContext('2d')
  photo.width=1400;photo.height=1600
  const [width,height]=dimensions(),photoUnits=Math.max(8.9,(width*2+.18)*8/7,height/.823),f=photo.height/photoUnits,dy=photo.height*.88
@@ -290,7 +304,7 @@ $('save').onclick=()=>{
  bg.src=getComputedStyle($('shop')).backgroundImage.slice(5,-2)
 }
 document.addEventListener('keydown',e=>{
- if(modal.open)return
+ if(modal.open||drag)return
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
  if(e.key==='Escape')$('done').click()
  if(e.key==='Delete'||e.key==='Backspace')$('remove').click()

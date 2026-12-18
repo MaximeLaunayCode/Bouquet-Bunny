@@ -1,21 +1,30 @@
 import {softwarePath,rasterizer} from './raster.js'
-import {motionVertex,motionFragment,motionGeometry} from './motion.js'
+import {motionGeometry,copySample} from './motion.js'
 import {arrange,separated} from './spacing.js'
 import * as T from 'three'
 import {plant,vase,ribbon,bows,greens,pots,V,flowers} from './garden.js'
 const vert=`
  attribute vec3 color;
+ uniform vec3 shift,anchor;
  uniform mat4 lightVP;
  varying vec3 col, n, sh;
  void main(){
-   vec4 p=modelMatrix*vec4(position,1.);
+   vec3 diff=position-anchor;
+   float q=1.+.285*dot(diff,diff);
+   float falloff=smoothstep(2.51,max(3.2,anchor.y-.4),position.y)/(q*q);
+   falloff*=clamp((falloff-.19)*7.,0.,1.);
+   vec4 p=modelMatrix*vec4(position+shift*falloff,1.);
    col=color;
    n=mat3(modelMatrix)*normal;
    sh=(lightVP*p).xyz*.5+.5;
    gl_Position=projectionMatrix*viewMatrix*p;
  }`
 const frag=`
+ #ifdef INTERACTIVE
+ uniform highp sampler2DShadow depths;
+ #else
  uniform sampler2D depths;
+ #endif
  uniform vec3 light;
  uniform float shine,glow;
  varying vec3 col,n,sh;
@@ -25,6 +34,15 @@ const frag=`
   float facing=max(0.,dot(normal,eye));
   float lit=dot(normal,light);
   float shade=0.;
+  #ifdef INTERACTIVE
+  // Each hardware comparison filters four depth tests.
+  float z=sh.z-.00155;
+  shade=1.-.25*(
+    texture(depths,vec3(sh.xy+vec2(.0024,.001),z))+
+    texture(depths,vec3(sh.xy+vec2(-.001,.0024),z))+
+    texture(depths,vec3(sh.xy+vec2(-.0024,-.001),z))+
+    texture(depths,vec3(sh.xy+vec2(.001,-.0024),z)));
+  #else
   vec2 offset=vec2(0.,1.);
   for(int i=1;i<=16;i++){
    offset=mat2(-.73737,.67549,-.67549,-.73737)*offset;
@@ -32,6 +50,7 @@ const frag=`
    float depth=texture2D(depths,sh.xy+offset*sqrt(t)*.00114).x;
    shade+=smoothstep(.00045,.0028,sh.z-depth)*.0625;
   }
+  #endif
   float sky=normal.y*.5+.5;
   float diff=.769+.151*sky+.21*lit+.045*abs(lit);
   float spec=pow(max(0.,dot(normal,normalize(eye+light))),shine>0.5?54.:13.);
@@ -55,20 +74,26 @@ export function createView(canvas,thumb=false){
  const size=thumb?768:window.innerWidth<650?1024:1536
  const shadow=new T.WebGLRenderTarget(size,size)
  shadow.depthTexture=new T.DepthTexture(size,size,T.UnsignedIntType)
- const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
+ const movingShadow=new T.WebGLRenderTarget(768,768)
+ movingShadow.depthTexture=new T.DepthTexture(768,768,T.UnsignedIntType)
+ movingShadow.depthTexture.compareFunction=T.LessEqualCompare
+ movingShadow.depthTexture.minFilter=movingShadow.depthTexture.magFilter=T.LinearFilter
+ const shift=V(),anchor=V()
+ const depth=new T.ShaderMaterial({vertexShader:vert,fragmentShader:'void main(){gl_FragColor=vec4(1.);}',
+   colorWrite:false,side:T.DoubleSide,uniforms:{shift:{value:shift},anchor:{value:anchor}}})
  const vp=new T.Matrix4().multiplyMatrices(lightcam.projectionMatrix,lightcam.matrixWorldInverse)
  const materials=[0,.85,.39].map(shine=>new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,
- uniforms:{lightVP:{value:vp},depths:{value:shadow.depthTexture},light:{value:light},shine:{value:shine},glow:{value:0}}}))
+ uniforms:{shift:{value:shift},anchor:{value:anchor},lightVP:{value:vp},depths:{value:shadow.depthTexture},light:{value:light},shine:{value:shine},glow:{value:0}}}))
  const active=new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,uniforms:{...materials[0].uniforms,glow:{value:1}}})
  const cpu=wasm&&rasterizer(canvas,wasm,camera,lightcam)
- const fast=!!cpu||
-    (navigator.hardwareConcurrency||6)<=4
- const shift=V(),anchor=V()
+ const fast=!!cpu||(navigator.hardwareConcurrency||6)<=4
  const motionScene=new T.Scene()
- const simple=[0,.85,.39,0].map((shine,i)=>new T.ShaderMaterial({
-   vertexShader:motionVertex,fragmentShader:motionFragment,side:T.DoubleSide,
-   uniforms:{shine:{value:shine},focus:{value:i===3?1:0},light:{value:light},anchor:{value:anchor},shift:{value:shift}}
+ // The moving and settled frames share lighting, materials and light space.
+ const moving=[...materials,active].map(m=>new T.ShaderMaterial({
+   vertexShader:vert,fragmentShader:frag,defines:{INTERACTIVE:1},
+   side:T.DoubleSide,uniforms:{...m.uniforms,depths:{value:movingShadow.depthTexture}}
  }))
+ let selected=null
  const ray=new T.Raycaster()
  let W,H,px,angle=0,layoutKey
  function frame(w,h,units,bottom,center=0){
@@ -85,10 +110,13 @@ export function createView(canvas,thumb=false){
  function render(){
    shift.set(0,0,0)
    if(cpu){group.updateMatrixWorld(true);return cpu.render(group,false,anchor,shift)}
-   scene.overrideMaterial=depth
-   renderer.setRenderTarget(shadow);renderer.render(scene,lightcam)
-   scene.overrideMaterial=null
-   renderer.setRenderTarget(null);renderer.render(scene,camera)
+   drawGL(scene)
+ }
+ function drawGL(target){
+   target.overrideMaterial=depth
+   renderer.setRenderTarget(target===motionScene?movingShadow:shadow);renderer.render(target,lightcam)
+   target.overrideMaterial=null
+   renderer.setRenderTarget(null);renderer.render(target,camera)
  }
  function add(data,key){
    const geo=key==='vase'?vase(data):key==='bow'?ribbon(data.bow||data,data.pot):plant(data,thumb)
@@ -102,8 +130,33 @@ export function createView(canvas,thumb=false){
    m.geometry.dispose();group.remove(m)
  }
  let worker=null,busy=false,pending=null,gesture=null,workerPose=null,workerChanged=false
+ function prepareMeshes(sel){
+   for(const m of group.children){
+     if(!m.proxy){
+       m.proxy=new T.Mesh(motionGeometry(m.geometry,fast),moving[0])
+       m.proxy.userData.bounds=m.geometry.boundingBox
+       m.proxy.frustumCulled=false
+       motionScene.add(m.proxy)
+     }
+     if(m.proxy.dirty){
+       const g=m.proxy.geometry
+       for(const name of ['position','normal']){
+         copySample(g.userData.ids,m.geometry.attributes[name].array,g.attributes[name].array)
+         g.attributes[name].needsUpdate=true
+       }
+       m.proxy.dirty=false
+     }
+     m.proxy.material=moving[m.name===sel?3:m.name==='vase'?1:m.name==='bow'?2:0]
+   }
+ }
  function prepare(stems){
    if(thumb||typeof DRAG_WORKER==='undefined')return
+   // Build once at idle so the first gesture doesn't pay for mesh sampling
+   // and shader compilation. A gesture that starts sooner does this on demand.
+   if(!gesture){
+     prepareMeshes(null)
+     if(renderer)renderer.compileAsync(motionScene,camera)
+   }
    let url
    try{
      url=URL.createObjectURL(new Blob([DRAG_WORKER],{type:'text/javascript'}))
@@ -134,14 +187,19 @@ export function createView(canvas,thumb=false){
              normal.array.set(data[i].subarray(position.array.length))
              position.needsUpdate=normal.needsUpdate=true
            }
-           workerPose=p;workerChanged=true
+           workerPose=p;workerChanged=true;motionScene.userData.relight=true
            if(!pending)motion(state,sel,origin,true)
          }
        }
      }
      if(pending){
        const next=pending;pending=null
-       if(next.origin===gesture)requestPose(next.state,next.sel,next.origin)
+       if(next.origin===gesture){
+         const target=next.state.stems.find(s=>s.seed===next.sel)
+         if(target&&(target.x!==workerPose.x||target.y!==workerPose.y||target.z!==workerPose.z))
+           requestPose(next.state,next.sel,next.origin)
+         else motion(next.state,next.sel,next.origin,true)
+       }
      }
    }
    worker.postMessage({stems,fast})
@@ -165,24 +223,16 @@ export function createView(canvas,thumb=false){
      }
      shift.clampLength(0,Math.min(.46,Math.max(.15,(old.y-2.6)*.31)))
    }
-   for(const m of group.children){
-     if(!m.proxy){
-       m.proxy=new T.Mesh(motionGeometry(m.geometry,fast),simple[0])
-       m.proxy.userData.bounds=m.geometry.boundingBox
-       m.proxy.frustumCulled=false
-       motionScene.add(m.proxy)
-     }
-     m.proxy.material=simple[m.name===sel?3:m.name==='vase'?1:m.name==='bow'?2:0]
-   }
+   prepareMeshes(sel)
    motionScene.rotation.y=state.angle
-   if(cpu)cpu.render(motionScene,true,anchor,shift)
-   else renderer.render(motionScene,camera)
+   if(cpu)cpu.render(motionScene,true,anchor,shift,sel!=null)
+   else drawGL(motionScene)
  }
  function sync(state,sel,fit){
    gesture=null;pending=null
    if(workerChanged){
      for(const m of group.children)if(typeof m.name==='number'&&m.proxy){
-       motionScene.remove(m.proxy);m.proxy.geometry.dispose();m.proxy=null
+       m.proxy.dirty=true
      }
      workerChanged=false
    }
@@ -205,12 +255,12 @@ export function createView(canvas,thumb=false){
        return false
      }
      for(const m of group.children)if(typeof m.name==='number'&&m.proxy){
-       motionScene.remove(m.proxy);m.proxy.geometry.dispose();m.proxy=null
+       m.proxy.dirty=true
      }
      layoutKey=key
    }
    for(let m of [...group.children])if(!keep.has(m))remove(m)
-   angle=state.angle;group.rotation.y=angle
+   selected=sel;angle=state.angle;group.rotation.y=angle
    if(fit)fit()
    render()
    return true
@@ -229,9 +279,64 @@ export function createView(canvas,thumb=false){
    }
    return [width,height]
  }
+ function select(key){
+   if(key===selected)return
+   const old=group.getObjectByName(selected),next=group.getObjectByName(key)
+   if(old)old.material=old.userData.original
+   if(next)next.material=active
+   selected=key
+   if(cpu)return cpu.select(key)
+   // The retained depth buffer clips the highlight to visible surfaces.
+   // Preserve the shaded pixels of every other plant, including their shadows.
+   if(!old&&!next)return
+   for(const m of group.children)m.visible=m===old||m===next
+   renderer.autoClear=false
+   try{renderer.render(scene,camera)}
+   finally{
+     renderer.autoClear=true
+     for(const m of group.children)m.visible=true
+   }
+ }
  function hit(x,y){
-  ray.setFromCamera(new T.Vector2(x/W*2-1,1-y/H*2),camera)
-  return ray.intersectObjects(group.children,false)[0]?.object.name
+   if(cpu)return cpu.hit(x,y)
+   ray.setFromCamera(new T.Vector2(x/W*2-1,1-y/H*2),camera)
+   const local=ray.ray.applyMatrix4(new T.Matrix4().copy(group.matrixWorld).invert())
+   const point=V(),a=V(),b=V(),c=V(),box=new T.Box3()
+   let best=Infinity,key
+   for(const m of group.children){
+     const g=m.geometry
+     if(!g.boundingBox)g.computeBoundingBox()
+     if(!local.intersectsBox(g.boundingBox))continue
+     // Each patch has contiguous vertices and triangles. Cache its box
+     // across taps and camera turns, rebuilding only after deformation.
+     const attr=g.attributes.position,pos=attr.array,idx=g.index.array
+     const {patches}=g.userData
+     const boxes=g.userData.boxes??=new Float32Array(patches.length*6)
+     if(g.userData.boxVersion!==attr.version){
+       let j=0
+       for(const [first,w,h] of patches){
+         box.makeEmpty()
+         for(let k=first,last=k+(w+1)*(h+1);k<last;k++)box.expandByPoint(point.fromArray(pos,k*3))
+         box.min.toArray(boxes,j);box.max.toArray(boxes,j+3);j+=6
+       }
+       g.userData.boxVersion=attr.version
+     }
+     let index=0,j=0
+     for(const [,w,h] of patches){
+       const end=index+6*w*h
+       box.min.fromArray(boxes,j);box.max.fromArray(boxes,j+3);j+=6
+       if(!local.intersectsBox(box)){index=end;continue}
+       const y0=local.origin.y,dy=local.direction.y
+       for(;index<end;index+=3){
+         a.fromArray(pos,idx[index]*3);b.fromArray(pos,idx[index+1]*3);c.fromArray(pos,idx[index+2]*3)
+         if(local.intersectTriangle(a,b,c,false,point)){
+           const t=(point.y-y0)/dy
+           if(t<best){key=m.name;best=t}
+         }
+       }
+     }
+   }
+   return key
  }
  function thumbImage(type){
    const isPot=type in pots,isBow=bows.includes(type),sprig=type in greens||['lavender','breath','blue','pearl'].includes(type)
@@ -249,5 +354,5 @@ export function createView(canvas,thumb=false){
    remove(m)
    return uri
  }
- return {sync,prepare,motion,frame,dimensions,hit,render,thumbImage,group,get px(){return px}}
+ return {sync,select,prepare,motion,frame,dimensions,hit,render,thumbImage,group,get px(){return px}}
 }

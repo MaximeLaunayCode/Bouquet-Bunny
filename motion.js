@@ -7,8 +7,8 @@ export function sampleGrid(patches,fast){
   for(const [first,w,h,loop] of patches){
     let cols,rows
     if(w>=100){
-      cols=Math.min(w,fast?78:144)
-      rows=Math.min(h,fast?18:48)
+      cols=Math.min(w,fast?104:156)
+      rows=Math.min(h,fast?24:60)
     }else if(loop){
       if(h===1&&w===4)continue // leaf veins
       if(h===3&&w===5&&fast)continue // individual pollen grains
@@ -48,35 +48,3 @@ export function motionGeometry(src,fast){
   g.userData.ids=ids
   return g
 }
-
-// Localised motion in bouquet coordinates. Neighbours in contact travel
-// together and stems remain anchored to the rim of the vase.
-export const motionVertex=`
-  attribute vec3 color;
-  uniform vec3 shift,anchor,light;
-  uniform float focus,shine;
-  varying vec3 frontColor,backColor;
-  vec3 lit(vec3 n,vec3 c){
-    float sun=dot(n,light);
-    float sky=.5+.5*n.y;
-    float spec=pow(max(0.,dot(n,normalize(vec3(0.,.208,.978)+light))),shine>.5?54.:13.);
-    vec3 outColor=c*(vec3(.99,.949,.968)*(.76+.15*sky+.21*sun+.045*abs(sun))+vec3(.04,.035,.01)*sky);
-    outColor+=vec3(1.,.91,.73)*(.055+shine*.34)*spec;
-    outColor+=vec3(.074,.042,.032)*(1.-sky);
-    return outColor-max(outColor-.9,vec3(0.))*.44+focus*vec3(.09,.072,.054);
-  }
-  void main(){
-    vec3 diff=position-anchor;
-    float q=1.+.285*dot(diff,diff);
-    float falloff=smoothstep(2.51,max(3.2,anchor.y-.4),position.y)/(q*q);
-    vec3 p=position+shift*falloff;
-    vec3 n=mat3(modelMatrix)*normal;
-    float ao=mix(.96,1.,shine);
-    frontColor=lit(n,color*ao);
-    backColor=lit(-n,color*ao);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-  }`
-export const motionFragment=`
-  varying vec3 frontColor,backColor;
-  void main(){gl_FragColor=vec4(gl_FrontFacing?frontColor:backColor,1.);}
-`

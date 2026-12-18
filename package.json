@@ -7,7 +7,8 @@
     "thumbnails": "node icons.cjs",
     "test": "node collision.test.mjs",
     "test:render": "node render.test.cjs",
-    "bench": "node performance.cjs"
+    "bench": "node performance.cjs",
+    "bench:selection": "node latency.cjs"
   },
   "keywords": [],
   "author": "",
