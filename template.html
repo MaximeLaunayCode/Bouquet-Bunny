@@ -6,9 +6,10 @@
 <div id="stage">
  <div id="shop"></div><div id="sun"></div><div id="shadow"></div>
  <div id="viewport"><canvas width="0" height="0" id="overview" aria-hidden="true" hidden></canvas>
- <canvas id="scene" role="img" aria-label="Your 3D bouquet. Drag empty space to turn it or drag a flower to move it. Pinch or scroll to zoom."></canvas></div>
+ <canvas id="scene" role="img" aria-label="Your 3D bouquet. Drag empty space to turn it or drag a flower to move it. Pinch or scroll to zoom. Drag empty space to pan when zoomed in."></canvas></div>
  <div id="dust"></div>
  <div id="zoom" class="panel" role="group" aria-label="View controls">
+  <button id="panView" title="Pan over flowers" aria-pressed="false" hidden></button>
   <button id="zoomIn" title="Zoom in"></button>
   <button id="fit" title="Reset zoom" aria-label="Reset zoom" disabled>100%</button>
   <button id="zoomOut" title="Zoom out"></button>

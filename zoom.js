@@ -7,6 +7,12 @@ export function cameraControls(scene,view,canStart,interrupt){
  let W,H,px,base,width,pose=full(),drawn=full(),timer=0
  const fingers=new Map()
  let pinch=null,pan=null
+ const hand=$('panView')
+ function setHand(on){
+   hand.setAttribute('aria-pressed',String(on))
+   scene.classList.toggle('panning',on)
+ }
+ hand.onclick=()=>setHand(!scene.classList.contains('panning'))
  const preview=$('overview')
  const transform=({x,y,z})=>'translate('+x+'px,'+y+'px) scale('+z+')'
  function bound(z,x,y){
@@ -27,9 +33,11 @@ export function cameraControls(scene,view,canStart,interrupt){
    $('fit').disabled=z===1
    const hint=$('hint')
    const zoomed=z>1
+   hand.hidden=!zoomed
+   if(!zoomed)setHand(false)
    if(hint.classList.contains('zoomed')!==zoomed){
      hint.classList.toggle('zoomed',zoomed)
-     hint.lastChild.textContent=zoomed?(matchMedia('(pointer:coarse)').matches?'Two fingers to pan':'Shift + drag to pan'):'Drag to rotate'
+     hint.lastChild.textContent=zoomed?'Drag to pan':'Drag to rotate'
    }
    $('fit').textContent=Math.round(z*100)+'%'
  }
@@ -106,17 +114,31 @@ export function cameraControls(scene,view,canStart,interrupt){
    const [a,b]=fingers.values()
    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
  }
+ function arrow(key){
+   const delta={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[key]
+   if(!delta||pose.z===1||pinch||pan)return false
+   const distance=Math.min(W,H)*.1
+   change(bound(pose.z,pose.x+delta[0]*distance,pose.y+delta[1]*distance))
+   return true
+ }
+ function backgroundPan(start,e){
+   if(pose.z===1)return false
+   pan={id:e.pointerId,x:start.x,y:start.y,start:pose}
+   return move(e)
+ }
  function down(e){
    if(e.pointerType==='touch'){
      fingers.set(e.pointerId,location(e))
      scene.setPointerCapture(e.pointerId)
      if(fingers.size===2){
+       pan=null
        interrupt()
        pinch={...pair(),start:pose}
      }
      if(pinch)return true
    }
-   if((e.button===1||e.shiftKey&&e.button===0)&&pose.z>1&&canStart()){
+   const direct=e.button===0&&(e.shiftKey||scene.classList.contains('panning'))
+   if((e.button===1||direct)&&pose.z>1&&canStart()&&!pan&&!pinch){
      e.preventDefault()
      scene.setPointerCapture(e.pointerId)
      pan={id:e.pointerId,...location(e),start:pose}
@@ -150,5 +172,5 @@ export function cameraControls(scene,view,canStart,interrupt){
    if(pan&&pan.id===e.pointerId){pan=null;settle();return true}
    return false
  }
- return {frame,step,settle,down,move,up,invalidate}
+ return {frame,step,arrow,backgroundPan,settle,down,move,up,invalidate}
 }

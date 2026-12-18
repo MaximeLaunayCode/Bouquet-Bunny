@@ -1,12 +1,12 @@
 import {cameraControls} from './zoom'
-import {ZoomIn,ZoomOut,createElement,Flower2,Leaf,Sparkles,Amphora,Undo2,Redo2,Trash2,VolumeX,Volume2,Camera,ChevronLeft,ChevronRight,Rotate3d,Plus,Minus,X,Check,CircleHelp,Dices,RotateCw,Download,BringToFront,SendToBack} from 'lucide'
+import {Hand,ZoomIn,ZoomOut,createElement,Flower2,Leaf,Sparkles,Amphora,Undo2,Redo2,Trash2,VolumeX,Volume2,Camera,ChevronLeft,ChevronRight,Rotate3d,Plus,Minus,X,Check,CircleHelp,Dices,RotateCw,Download,BringToFront,SendToBack} from 'lucide'
 import {createView} from './view'
 import {initial,standard} from './presets'
 import {flowers,greens,decor,pots,bows} from './garden'
 import thumbs from './icons.json'
 const $=id=>document.getElementById(id)
 const icon=node=>createElement(node,{'aria-hidden':'true'})
-for(let [id,node] of Object.entries({zoomIn:ZoomIn,zoomOut:ZoomOut,help:CircleHelp,sound:VolumeX,save:Camera,undo:Undo2,redo:Redo2,clear:Trash2,mix:Dices,prev:ChevronLeft,next:ChevronRight,close:X,smaller:Minus,larger:Plus,twist:RotateCw,forward:BringToFront,backward:SendToBack,remove:Trash2,done:Check})){
+for(let [id,node] of Object.entries({panView:Hand,zoomIn:ZoomIn,zoomOut:ZoomOut,help:CircleHelp,sound:VolumeX,save:Camera,undo:Undo2,redo:Redo2,clear:Trash2,mix:Dices,prev:ChevronLeft,next:ChevronRight,close:X,smaller:Minus,larger:Plus,twist:RotateCw,forward:BringToFront,backward:SendToBack,remove:Trash2,done:Check})){
  $(id).prepend(icon(node));$(id).setAttribute('aria-label',$(id).title)
 }
 const scene=$('scene'),list=$('list'),modal=$('modal'),hint=$('hint')
@@ -251,6 +251,10 @@ scene.onpointermove=e=>{
  if(typeof drag.id==='number'&&!state.stems.some(s=>s.seed===drag.id)){drag=null;return}
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(!drag.moving&&Math.hypot(dx,dy)<(e.pointerType==='touch'?9:5))return
+ if(!drag.moving&&drag.id==null&&zoom.backgroundPan(drag,e)){
+   drag=null
+   return
+ }
  const stem=typeof drag.id==='number'
  if(!drag.moving){
   drag.before=structuredClone(state)
@@ -292,7 +296,7 @@ $('clear').onclick=()=>{
  $('confirm').onclick=()=>{modal.close();checkpoint();state.stems=[];state.bow=null;state.angle=0;selected=null;update()}
 }
 $('help').onclick=()=>{
- show(`<h2>How to play</h2><div class="guide"><p><b>Pick a stem.</b> Tap any flower or greenery to add it. Swipe the tray for more choices.</p><p><b>Arrange it.</b> Drag a bloom to move it. Tap one to resize, turn or remove it. The overlapping squares move it deeper or closer. Drag the table or vase to rotate the bouquet.</p><p><b>Look closer.</b> Pinch, scroll or use the magnifiers to zoom. Move two fingers together or hold Shift and drag to pan. Tap the percentage or press 0 to see the full bouquet. Photos always include the whole arrangement.</p><p><b>Make it yours.</b> Try a vase or bow. Tap the same bow again to untie it. The dice makes a surprise arrangement. Use the bin to start fresh.</p><p>Your bouquet is saved in this browser when local storage is available. Use the camera to keep a photo.</p></div><a download="Bloomroom.html" href="index.html">Download offline game</a> · <a download href="Bloomroom-source.zip">Source</a>`)
+ show(`<h2>How to play</h2><div class="guide"><p><b>Pick a stem.</b> Tap any flower or greenery to add it. Swipe the tray for more choices.</p><p><b>Arrange it.</b> Drag a bloom to move it. Tap one to resize, turn or remove it. The overlapping squares move it deeper or closer. Drag the vase to rotate the bouquet.</p><p><b>Look closer.</b> Pinch, scroll or use the magnifiers to zoom. Drag empty space or use the arrow keys to pan while zoomed in. Turn on the hand to pan over flowers, then turn it off to arrange them again. Two fingers or Shift + drag also work. Tap the percentage or press 0 to see the full bouquet. Photos always include the whole arrangement.</p><p><b>Make it yours.</b> Try a vase or bow. Tap the same bow again to untie it. The dice makes a surprise arrangement. Use the bin to start fresh.</p><p>Your bouquet is saved in this browser when local storage is available. Use the camera to keep a photo.</p></div><a download="Bloomroom.html" href="index.html">Download offline game</a> · <a download href="Bloomroom-source.zip">Source</a>`)
  if(location.protocol==='file:')$('inside').querySelector('.guide').nextElementSibling?.parentElement.replaceChildren($('inside').firstElementChild,$('inside').querySelector('.guide'))
 }
 $('save').onclick=()=>{
@@ -322,6 +326,7 @@ $('save').onclick=()=>{
 }
 document.addEventListener('keydown',e=>{
  if(modal.open||drag)return
+ if(zoom.arrow(e.key)){e.preventDefault();return}
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&['+','=','-','0'].includes(e.key)){
    e.preventDefault();zoom.step(e.key==='0'?0:e.key==='-'?1/1.3:1.3)
    return

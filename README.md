@@ -6,11 +6,11 @@ A single-player 3D flower arranging game for touchscreens and computers. Use a m
 
 - Pick a flower, plant, or decoration in the tray. Swipe the tray or use the arrows to see more.
 - Drag a flower to reposition it. Select a stem to resize or turn it. The two overlapping-square controls move a stem farther away or closer to you.
-- Drag empty space or the vase to rotate the arrangement. A tap on the vase opens the vase picker.
-- Scroll over a flower, pinch, or use the magnifiers to zoom up to 3.5×. Move two fingers together or hold Shift while dragging to pan. A middle-button drag also works. Tap the percentage to fit the whole bouquet again. The keyboard shortcuts are +, − and 0. Zoom only changes the view. Saved photos still include the whole arrangement.
+- Drag the vase to rotate the arrangement. At full view you can also drag empty space to rotate. A tap on the vase opens the vase picker.
+- Scroll over a flower, pinch, or use the magnifiers to zoom up to 3.5×. While zoomed in, drag empty space or use the four arrow keys to pan. Tap the hand to pan over flowers with one finger or the mouse. Tap it again to resume arranging. Two-finger panning and Shift + drag also work. A middle-button drag also works. Tap the percentage to fit the whole bouquet again. The keyboard shortcuts are +, − and 0. Zoom only changes the view. Saved photos still include the whole arrangement.
 - Tap an active bow again to untie it. The bin clears the arrangement after confirmation. The dice creates a surprise arrangement. Undo and redo work within the current session.
 - The upper right music control starts a quiet melody. The camera saves a 1400 × 1600 JPEG. You can also press and hold the finished image on mobile.
-- Left and right arrow keys rotate the arrangement. Escape deselects. Delete removes the selected stem. Ctrl or Command Z undoes an edit. Add Shift to redo.
+- At full view the left and right arrow keys rotate the arrangement. Escape deselects. Delete removes the selected stem. Ctrl or Command Z undoes an edit. Add Shift to redo.
 
 The last arrangement persists in local browser storage when available. Photos and stems stay on your device. Each vase holds up to 60 stems. Petals compress and curl at contact, branches bend, and leaves roll away from nearby objects. They recover as you separate the plants. The vase and hard ornaments stay rigid. If a placement would cause intersections, the last valid arrangement stays in place. The number of stems that fit depends on their size and placement. If a legacy arrangement cannot fit, the original is backed up in local storage under bloomroom-studio-v1-original before the game reopens the stems that fit.
 

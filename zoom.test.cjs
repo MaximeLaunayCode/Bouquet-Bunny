@@ -50,6 +50,40 @@ const assert=require('node:assert/strict')
      await settle()
      assert.ok((await at()).px>start.px*1.6)
    }
+   const center=await at()
+   const client=mobile&&await p.context().newCDPSession(p)
+   async function slide(x,y,dx,dy){
+     if(mobile){
+       const finger=(type,x,y)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:0}]})
+       await finger('touchStart',x,y)
+       await finger('touchMove',x+dx,y+dy)
+       await finger('touchEnd')
+     }else{
+       await p.mouse.move(x,y)
+       await p.mouse.down()
+       await p.mouse.move(x+dx,y+dy)
+       await p.mouse.up()
+     }
+   }
+   await slide(20,88,24,20)
+   assert.ok(Math.abs((await at()).x-center.x-24)<2,'background drag')
+   await p.locator('#panView').click()
+   const base=await at()
+   for(const [dx,dy] of [[-25,0],[0,-30],[25,0],[0,30]]){
+     const from=await at()
+     await slide(from.x,from.y,dx,dy)
+     const to=await at()
+     assert.ok(Math.abs(to.x-from.x-dx)<2&&Math.abs(to.y-from.y-dy)<2,'hand drag')
+   }
+   await p.locator('#panView').click()
+   for(const key of ['ArrowRight','ArrowDown','ArrowUp','ArrowLeft']){
+     const last=await at()
+     await p.keyboard.press(key)
+     const next=await at()
+     assert.ok(Math.hypot(next.x-last.x,next.y-last.y)>10,'pan '+key)
+   }
+   await settle()
+   assert.deepEqual(await at(),base)
    await snap('zoom')
    assert.deepEqual(await state(),original)
    assert.equal(await p.locator('#undo').isDisabled(),true)
