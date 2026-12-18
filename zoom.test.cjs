@@ -160,6 +160,23 @@ const assert=require('node:assert/strict')
      assert.ok(covered,'scene cut off beside the inventory')
    }
    if(mobile){
+     // Pan to the extreme where unconfined artwork used to make Safari
+     // shrink the entire interface to 1/3.5 of the screen width.
+     await p.evaluate(()=>{
+       for(let i=0;i<5;i++)document.querySelector('#zoomIn').click()
+       for(let i=0;i<20;i++)document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}))
+     })
+     const checkWidth=async()=>{
+       const metrics=await p.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,
+         document.querySelector('#scene').clientWidth,visualViewport.scale])
+       assert.deepEqual(metrics,[390,390,390,1])
+     }
+     await checkWidth()
+     await settle()
+     await checkWidth()
+     assert.equal(await p.locator('#fit').textContent(),'350%')
+     await p.locator('#fit').click()
+     await settle()
      await p.locator('#clear').click()
      await p.locator('#confirm').click()
      await p.locator('[data-key="zantedeschia"]').click()

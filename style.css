@@ -6,10 +6,13 @@
    sample this layer through its translucent bars during viewport changes. */
 html{--art:url(SHOP);--above:0px;--below:0px;background:#f8deb4 var(--art) center / cover no-repeat;min-height:100lvh;overflow:hidden;overscroll-behavior:none}
 /* Keep the scenery in the document so iOS can composite it beneath
-   browser controls. Only the camera viewport clips the zoomed canvas. */
+   browser controls. Clip scaled layers independently of the page. */
 body{position:relative;margin:0;color:var(--ink);font:16px DM,Arial,sans-serif;overflow:visible;width:100vw;height:100dvh;user-select:none;overscroll-behavior:none}
 #stage,#shop,#shadow,#scene,#sun,#dust{position:absolute;inset:0;pointer-events:none}
 #stage{bottom:var(--under);overflow:hidden}
+/* The wrapper owns the extra vertical coverage for Safari. The scaled
+   artwork must never enlarge the document or change the page zoom. */
+#backdrop{position:absolute;inset:calc(0px - var(--above)) 0 calc(0px - var(--under) - var(--below));overflow:hidden;contain:paint}
 #shop{background:var(--art) center top no-repeat}
 #sun{background:linear-gradient(to bottom,#fff3d92e,transparent 50%),linear-gradient(to right,#ffeeb333,transparent 30%,transparent 70%,#ffe8da22)}
 #scene{touch-action:none;width:100%;height:100%;cursor:grab;pointer-events:auto}
@@ -116,7 +119,7 @@ dialog .row{justify-content:center}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* The table continues under the inventory at every window height. */
 #stage{overflow:visible}
-#shop{--table:calc((100dvh - var(--under)) * .685);--sceneWidth:max(100vw,calc(var(--table)*1.75));top:calc(0px - var(--above));bottom:calc(0px - var(--under) - var(--below));background-size:var(--sceneWidth) calc((var(--table) + var(--above)) / .615)}
+#shop{--table:calc((100dvh - var(--under)) * .685);--sceneWidth:max(100vw,calc(var(--table)*1.75));background-size:var(--sceneWidth) calc((var(--table) + var(--above)) / .615)}
 #shop:after{content:'';position:absolute;inset:calc(var(--table) + var(--above) - .5px) 0 0;background-image:inherit;background-repeat:no-repeat;background-position:center bottom;background-size:var(--sceneWidth) calc((100dvh + var(--below) - var(--table)) / .385)}
 /* Keep animated specks behind both the live canvas and the zoom preview. */
 #dust{overflow:hidden;isolation:isolate}
@@ -140,7 +143,7 @@ dialog .row{justify-content:center}
 
 /* The tray floats above the full scene. Keep both camera layers and the
    contact shadow visible in the margins beside and below it. */
-#viewport{position:absolute;inset:0 0 calc(0px - var(--under));overflow:clip}
+#viewport{position:absolute;inset:0 0 calc(0px - var(--under));overflow:hidden;overflow:clip;contain:paint}
 #scene,#overview{transform-origin:0 0}
 #shop{transform-origin:0 var(--above)}
 /* Keep the table seam and the zoom origin aligned with the play area.
