@@ -2,10 +2,13 @@
 @font-face{font-family:Fraunces;src:url(FONTF)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--ink:#57382e;--rose:#d95c73;--cream:#fffaf0;--edge:clamp(15px,2.4vw,48px);--tray:clamp(168px,22.5vh,212px);--gap:clamp(12px,2.6vh,28px);--under:calc(var(--tray) + var(--gap) + env(safe-area-inset-bottom));--button:48px;--soft:0 6px 19px #68331322,0 2px 3px #8f51211a;--tile:clamp(99px,12.7vh,127px)}
-body{margin:0;color:var(--ink);font:16px DM,Arial,sans-serif;background:#f8deb4;overflow:hidden;width:100vw;height:100dvh;user-select:none;overscroll-behavior:none}
+/* Paint the browser canvas as well as the playable viewport. Safari can
+   sample this layer through its translucent bars during viewport changes. */
+html{--art:url(SHOP);--above:0px;--below:0px;background:var(--art) center / cover no-repeat;min-height:100lvh;overflow:hidden}
+body{position:relative;margin:0;color:var(--ink);font:16px DM,Arial,sans-serif;overflow:visible;width:100vw;height:100dvh;user-select:none;overscroll-behavior:none}
 #stage,#shop,#shadow,#scene,#sun,#dust{position:absolute;inset:0;pointer-events:none}
 #stage{bottom:var(--under);overflow:hidden}
-#shop{background:url(SHOP) center top / 100% 100% no-repeat;bottom:-13%}
+#shop{background:var(--art) center top no-repeat}
 #sun{background:linear-gradient(to bottom,#fff3d92e,transparent 50%),linear-gradient(to right,#ffeeb333,transparent 30%,transparent 70%,#ffe8da22)}
 #scene{touch-action:none;width:100%;height:100%;cursor:grab;pointer-events:auto}
 #scene:active{cursor:grabbing}
@@ -81,7 +84,6 @@ dialog .row{justify-content:center}
 @media(max-width:800px){.card{flex-basis:calc((100% - 40px)/5)}#mix span{display:none}#mix{padding:0;width:48px}nav button{padding:0 13px}}
 @media(max-width:680px){
  :root{--tray:172px;--gap:12px;--button:41px;--tile:101px;--edge:12px}
- #shop{background-size:auto 100%;bottom:-10%}
  #brand{font-size:24px;gap:5px}
  .row{gap:7px}.primary{padding:0 14px}header .primary span{display:none}header .primary{padding:0;width:var(--button)}
  #picker{border-radius:23px;width:calc(100% - 16px)}
@@ -112,8 +114,8 @@ dialog .row{justify-content:center}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* The table continues under the inventory at every window height. */
 #stage{overflow:visible}
-#shop{--table:calc((100dvh - var(--under)) * .685);--sceneWidth:max(100vw,calc(var(--table)*1.75));bottom:calc(0px - var(--under));background-size:var(--sceneWidth) calc(var(--table) / .615)}
-#shop:after{content:'';position:absolute;inset:calc(var(--table) - .5px) 0 0;background-image:inherit;background-repeat:no-repeat;background-position:center bottom;background-size:var(--sceneWidth) calc((100dvh - var(--table)) / .385)}
+#shop{--table:calc((100dvh - var(--under)) * .685);--sceneWidth:max(100vw,calc(var(--table)*1.75));top:calc(0px - var(--above));bottom:calc(0px - var(--under) - var(--below));background-size:var(--sceneWidth) calc((var(--table) + var(--above)) / .615)}
+#shop:after{content:'';position:absolute;inset:calc(var(--table) + var(--above) - .5px) 0 0;background-image:inherit;background-repeat:no-repeat;background-position:center bottom;background-size:var(--sceneWidth) calc((100dvh + var(--below) - var(--table)) / .385)}
 #dust{overflow:hidden}
 @media(max-width:680px){
  #shop{--sceneWidth:max(100vw,calc(var(--table)*1.83))}
@@ -133,9 +135,22 @@ dialog .row{justify-content:center}
 @media(max-height:520px) and (orientation:landscape){#edit{height:36px}}
 
 #viewport{position:absolute;inset:0;overflow:hidden}
-#scene,#overview,#shop{transform-origin:0 0}
+#scene,#overview{transform-origin:0 0}
+#shop{transform-origin:0 var(--above)}
+/* Keep the table seam and the zoom origin aligned with the play area.
+   Only the scenery extends beyond the controls into Safari's chrome. */
+@supports (-webkit-touch-callout:none){
+ @media (display-mode:browser){
+  html{--above:max(60px,(100lvh - 100dvh)*.4);--below:max(100px,(100lvh - 100dvh)*.7)}
+ }
+}
+@media (orientation:landscape){
+ header{left:max(var(--edge),env(safe-area-inset-left));right:max(var(--edge),env(safe-area-inset-right))}
+ #actions{left:max(var(--edge),50% - 560px,env(safe-area-inset-left));right:max(var(--edge),50% - 560px,env(safe-area-inset-right))}
+ #picker{width:min(calc(100% - 2 * max(var(--edge),env(safe-area-inset-left),env(safe-area-inset-right))),1120px)}
+}
 #overview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#zoom{position:absolute;right:max(var(--edge),50% - 560px);bottom:calc(50% - 46px);border-radius:26px;padding:3px;display:grid;justify-items:center;pointer-events:auto}
+#zoom{position:absolute;right:max(var(--edge),50% - 560px,env(safe-area-inset-right));bottom:calc(50% - 46px);border-radius:26px;padding:3px;display:grid;justify-items:center;pointer-events:auto}
 #zoom button{width:42px}
 #zoom #fit{font-size:12px;color:#a64859;height:32px}
 #zoom #fit:disabled{opacity:.75;color:var(--ink)}
