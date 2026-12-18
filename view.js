@@ -1,3 +1,5 @@
+import {softwarePath,rasterizer} from './raster.js'
+import {motionVertex,motionFragment,motionGeometry} from './motion.js'
 import {arrange,separated} from './spacing.js'
 import * as T from 'three'
 import {plant,vase,ribbon,bows,greens,pots,V,flowers} from './garden.js'
@@ -43,7 +45,8 @@ const frag=`
   gl_FragColor=vec4(c,1.);
  }`
 export function createView(canvas,thumb=false){
- const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'})
+ const wasm=!thumb&&softwarePath()
+ const renderer=wasm?null:new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),group=new T.Group()
  scene.add(group)
  const camera=new T.OrthographicCamera(-4,4,4,-4,.1,45),lightcam=new T.OrthographicCamera(-5,5,5,-5,.1,26)
@@ -57,12 +60,22 @@ export function createView(canvas,thumb=false){
  const materials=[0,.85,.39].map(shine=>new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,
  uniforms:{lightVP:{value:vp},depths:{value:shadow.depthTexture},light:{value:light},shine:{value:shine},glow:{value:0}}}))
  const active=new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,uniforms:{...materials[0].uniforms,glow:{value:1}}})
+ const cpu=wasm&&rasterizer(canvas,wasm,camera,lightcam)
+ const fast=!!cpu||
+    (navigator.hardwareConcurrency||6)<=4
+ const shift=V(),anchor=V()
+ const motionScene=new T.Scene()
+ const simple=[0,.85,.39,0].map((shine,i)=>new T.ShaderMaterial({
+   vertexShader:motionVertex,fragmentShader:motionFragment,side:T.DoubleSide,
+   uniforms:{shine:{value:shine},focus:{value:i===3?1:0},light:{value:light},anchor:{value:anchor},shift:{value:shift}}
+ }))
  const ray=new T.Raycaster()
  let W,H,px,angle=0,layoutKey
  function frame(w,h,units,bottom,center=0){
   W=w;H=h;px=h/units
   const factor=thumb?1:Math.min(2,window.devicePixelRatio||1,Math.sqrt(2350000/(w*h)))
-  renderer.setPixelRatio(factor);renderer.setSize(w,h,false)
+  if(cpu)cpu.frame(w,h,Math.min(2,Math.sqrt(2350000/(w*h))))
+  else{renderer.setPixelRatio(factor);renderer.setSize(w,h,false)}
   camera.top=units*(1-bottom);camera.bottom=-units*bottom
   camera.left=-w/px/2+center;camera.right=w/px/2+center
   camera.position.set(0,4.25,20)
@@ -70,6 +83,8 @@ export function createView(canvas,thumb=false){
   return px
  }
  function render(){
+   shift.set(0,0,0)
+   if(cpu){group.updateMatrixWorld(true);return cpu.render(group,false,anchor,shift)}
    scene.overrideMaterial=depth
    renderer.setRenderTarget(shadow);renderer.render(scene,lightcam)
    scene.overrideMaterial=null
@@ -82,8 +97,95 @@ export function createView(canvas,thumb=false){
    group.add(m)
    return m
  }
- function remove(m){m.geometry.dispose();group.remove(m)}
+ function remove(m){
+   if(m.proxy){motionScene.remove(m.proxy);m.proxy.geometry.dispose()}
+   m.geometry.dispose();group.remove(m)
+ }
+ let worker=null,busy=false,pending=null,gesture=null,workerPose=null,workerChanged=false
+ function prepare(stems){
+   if(thumb||typeof DRAG_WORKER==='undefined')return
+   let url
+   try{
+     url=URL.createObjectURL(new Blob([DRAG_WORKER],{type:'text/javascript'}))
+     worker=new Worker(url)
+     worker.onerror=()=>{worker?.terminate();worker=null;busy=false}
+     worker.postMessage({stems,fast,warm:true})
+   }catch{worker=null}
+   finally{if(url)URL.revokeObjectURL(url)}
+ }
+ function requestPose(state,sel,origin){
+   if(!worker||sel==null)return
+   if(busy){pending={state,sel,origin};return}
+   const stems=structuredClone(state.stems)
+   busy=true
+   worker.onmessage=({data})=>{
+     busy=false
+     if(gesture===origin&&data){
+       const p=stems.find(s=>s.seed===sel)
+       const target=state.stems.find(s=>s.seed===sel)
+       if(target){
+         // Discard a delayed result if it would take us farther from the cursor.
+         const distance=o=>Math.hypot(o.x-target.x,o.y-target.y,o.z-target.z)
+         if(distance(p)<=distance(workerPose)+.04){
+           for(let i=0;i<stems.length;i++){
+             const g=group.getObjectByName(stems[i].seed).proxy.geometry
+             const {position,normal}=g.attributes
+             position.array.set(data[i].subarray(0,position.array.length))
+             normal.array.set(data[i].subarray(position.array.length))
+             position.needsUpdate=normal.needsUpdate=true
+           }
+           workerPose=p;workerChanged=true
+           if(!pending)motion(state,sel,origin,true)
+         }
+       }
+     }
+     if(pending){
+       const next=pending;pending=null
+       if(next.origin===gesture)requestPose(next.state,next.sel,next.origin)
+     }
+   }
+   worker.postMessage({stems,fast})
+ }
+ function motion(state,sel,origin,resolved=false){
+   shift.set(0,0,0)
+   if(sel!=null){
+     if(gesture!==origin){
+       gesture=origin
+       workerPose=origin.stems.find(s=>s.seed===sel)
+     }
+     const old=workerPose,p=state.stems.find(s=>s.seed===sel)
+     if(!old||!p)return
+     anchor.set(old.x,old.y,old.z)
+     shift.set(p.x-old.x,p.y-old.y,p.z-old.z)
+     // Bound the elastic prediction while the exact contact solver catches up.
+     if(!resolved&&worker&&shift.length()*px>.5)requestPose(state,sel,origin)
+     if(!worker&&shift.length()>.45){
+       if(sync(state,sel)){workerPose={...p};gesture=origin}
+       return
+     }
+     shift.clampLength(0,Math.min(.46,Math.max(.15,(old.y-2.6)*.31)))
+   }
+   for(const m of group.children){
+     if(!m.proxy){
+       m.proxy=new T.Mesh(motionGeometry(m.geometry,fast),simple[0])
+       m.proxy.userData.bounds=m.geometry.boundingBox
+       m.proxy.frustumCulled=false
+       motionScene.add(m.proxy)
+     }
+     m.proxy.material=simple[m.name===sel?3:m.name==='vase'?1:m.name==='bow'?2:0]
+   }
+   motionScene.rotation.y=state.angle
+   if(cpu)cpu.render(motionScene,true,anchor,shift)
+   else renderer.render(motionScene,camera)
+ }
  function sync(state,sel,fit){
+   gesture=null;pending=null
+   if(workerChanged){
+     for(const m of group.children)if(typeof m.name==='number'&&m.proxy){
+       motionScene.remove(m.proxy);m.proxy.geometry.dispose();m.proxy=null
+     }
+     workerChanged=false
+   }
    let keep=new Set()
    const item=(obj,key)=>{
     let m=group.getObjectByName(key),s=JSON.stringify(obj)
@@ -101,6 +203,9 @@ export function createView(canvas,thumb=false){
      if(!separated(plants,heads)){
        layoutKey=null
        return false
+     }
+     for(const m of group.children)if(typeof m.name==='number'&&m.proxy){
+       motionScene.remove(m.proxy);m.proxy.geometry.dispose();m.proxy=null
      }
      layoutKey=key
    }
@@ -144,5 +249,5 @@ export function createView(canvas,thumb=false){
    remove(m)
    return uri
  }
- return {sync,frame,dimensions,hit,render,thumbImage,group,get px(){return px}}
+ return {sync,prepare,motion,frame,dimensions,hit,render,thumbImage,group,get px(){return px}}
 }

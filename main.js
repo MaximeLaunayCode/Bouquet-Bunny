@@ -213,7 +213,7 @@ let drag=null,scheduled=0
 function drawLater(){
  if(!scheduled)scheduled=requestAnimationFrame(()=>{
    scheduled=0
-   if(!paint())flash('Too close · Try another spot')
+   if(drag)view.motion(state,selected,drag.before)
  })
 }
 scene.onpointerdown=e=>{
@@ -301,4 +301,6 @@ for(let i=0;i<27;i++){
  $('dust').append(el)
 }
 tab(0);resize();update()
+if(window.requestIdleCallback)requestIdleCallback(()=>view.prepare(state.stems),{timeout:1000})
+else setTimeout(()=>view.prepare(state.stems),180)
 window.addEventListener('resize',resize)

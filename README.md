@@ -30,3 +30,11 @@ The tests check the rendered triangles with a bounding volume hierarchy, indepen
 The checked-in icons.json contains transparent thumbnails rendered from the models. To regenerate after changing the models, set CHROMIUM_PATH to your Chromium executable (default /usr/bin/chromium), run npm run thumbnails and build again. Build tools require network access during initial package installation. Play requires no external services.
 
 The licenses for Three.js, Lucide, DM Sans and Fraunces are included in THIRD-PARTY.txt and in the built game.
+
+## Rendering and performance
+
+Hardware-accelerated browsers use Three.js and WebGL 2. Browsers exposing a software graphics driver or no WebGL 2 can render the same meshes using a depth buffer and shadow map in WebAssembly. `raster.ts` is compiled with AssemblyScript during the build. The compiled renderer, the collision worker and the game assets are bundled into the offline HTML.
+
+During a drag, the renderer samples the original deformed grids at lower density, with simpler lighting. A worker computes the full arrangement while the main thread displays short-range elastic movement. The pointer release runs the final collision check, restores all surface detail and recomputes shadows. This can take longer than a motion frame, especially in densely packed vases.
+
+With Chromium installed, run `npm run test:render` for the live drag, background collision, undo and export checks. Set CHROMIUM_PATH to use a different local Chromium installation. Run `npm run bench` to measure the built game. To compare against a previous build, run `node performance.cjs /path/to/old/index.html 16`, then `node performance.cjs index.html 16` on the same machine. The benchmark reports interactive frame throughput and the separate release time for a 37-stem bouquet. It replays pointer movements at desktop and mobile viewport sizes. The mobile viewport uses the same computer's graphics driver, so it cannot estimate the speed of a particular phone.

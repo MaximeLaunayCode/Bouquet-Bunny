@@ -12,7 +12,7 @@ const local=(p,dir,tw=0)=>{
  return (x,y,z)=>V(x,y,z).applyQuaternion(q).add(p)
 }
 function builder(seed){
- let P=[],C=[],I=[],N=[]
+ let P=[],C=[],I=[],N=[],patches=[]
  const parts={heads:[],leaves:[],twigs:[],spine:[]}
  function head(base,draw,small=false){
    const start=P.length
@@ -31,6 +31,7 @@ function builder(seed){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  function grid(w,h,point,loop=false){
   const n=P.length/3,step=w+1
+  patches.push([n,w,h,loop])
   for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
     const [p,c]=point(i/w,j/h);P.push(p.x,p.y,p.z);C.push(...color(c))
     let k=n+j*step+i
@@ -57,6 +58,7 @@ function builder(seed){
  }
  function finish(){
    let g=new BufferGeometry()
+   g.userData.patches=patches
    g.setIndex(I)
    g.setAttribute('position',new Float32BufferAttribute(P,3))
    g.setAttribute('color',new Float32BufferAttribute(C,3))

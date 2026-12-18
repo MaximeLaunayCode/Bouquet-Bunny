@@ -5,7 +5,9 @@
   "scripts": {
     "build": "node build.cjs",
     "thumbnails": "node icons.cjs",
-    "test": "node collision.test.mjs"
+    "test": "node collision.test.mjs",
+    "test:render": "node render.test.cjs",
+    "bench": "node performance.cjs"
   },
   "keywords": [],
   "author": "",
@@ -20,6 +22,7 @@
   },
   "private": true,
   "devDependencies": {
+    "assemblyscript": "^0.28.21",
     "three-mesh-bvh": "^0.10.1"
   }
 }

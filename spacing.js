@@ -1,4 +1,4 @@
-import {Vector3} from 'three'
+import {Box3,Vector3} from 'three'
 
 // Interval bounds along fixed directions enclose every triangle of a flower.
 // One clear interval suffices to separate a pair, even for flat or tilted blooms.
@@ -66,8 +66,17 @@ function flexHeads(heads,geometries,pressure){
     const arr=g.attributes.position.array
     for(const h of heads){
       if(!h.loads.length||['pearl','heart','star','berries'].includes(type))continue
+      const loads=h.loads.sort((a,b)=>b.depth-a.depth).slice(0,3)
+      // Cache the local shape only. A rigid translation changes the world
+      // bounds but does not change the surface under the same contact loads.
+      const key=pressure+'|'+loads.map(({n,depth})=>[n.x,n.y,n.z,depth].join()).join('|')
+      if(h.saved?.key===key){
+        arr.set(h.saved.shape,h.start)
+        h.lo=h.saved.lo;h.hi=h.saved.hi;h.flexed=true
+        continue
+      }
       arr.set(source.subarray(h.start,h.end),h.start)
-      for(const {n,depth} of h.loads.sort((a,b)=>b.depth-a.depth).slice(0,3)){
+      for(const {n,depth} of loads){
         const idx=axes.findIndex(d=>Math.abs(d.dot(n))>.999999)
         const extent=(axes[idx].dot(n)>0?h.hi[idx]:-h.lo[idx])-h.base.dot(n)
         if(extent<.045)continue
@@ -87,6 +96,7 @@ function flexHeads(heads,geometries,pressure){
         }
       }
       measure(h,arr)
+      h.saved={key,shape:arr.slice(h.start,h.end),lo:h.lo,hi:h.hi}
       h.flexed=true
     }
   }
@@ -391,7 +401,39 @@ function slots(geometries){
   }
   return assigned
 }
-export function arrange(geometries,pressure=1){
+// Compute area-weighted normals directly over the contiguous buffers and
+// collect bounds in the same pass. Avoid temporary objects per triangle.
+function finishSurface(g,preview){
+  const indices=g.index.array,p=g.attributes.position.array,n=g.attributes.normal.array
+  n.fill(0)
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3
+    const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2]
+    const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2]
+    const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx
+    n[a]+=x;n[a+1]+=y;n[a+2]+=z
+    n[b]+=x;n[b+1]+=y;n[b+2]+=z
+    n[c]+=x;n[c+1]+=y;n[c+2]+=z
+  }
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+  for(let i=0;i<n.length;i+=3){
+    const x=n[i],y=n[i+1],z=n[i+2]
+    const f=1/(Math.sqrt(x*x+y*y+z*z)||1)
+    n[i]=x*f;n[i+1]=y*f;n[i+2]=z*f
+    if(!preview){
+      x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i])
+      y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1])
+      z0=Math.min(z0,p[i+2]);z1=Math.max(z1,p[i+2])
+    }
+  }
+  if(preview)return
+  g.attributes.normal.needsUpdate=true
+  g.boundingBox??=new Box3()
+  g.boundingBox.min.set(x0,y0,z0)
+  g.boundingBox.max.set(x1,y1,z1)
+  g.boundingBox.getBoundingSphere(g.boundingSphere)
+}
+export function arrange(geometries,pressure=1,preview=false){
   const heads=[]
   let space=new Space()
   for(const g of geometries){
@@ -434,11 +476,9 @@ export function arrange(geometries,pressure=1){
   for(const g of geometries){
     for(const part of g.userData.parts.leaves)leaf(space,g,part)
     g.attributes.position.needsUpdate=true
-    g.computeVertexNormals()
-    g.computeBoundingSphere()
-    g.computeBoundingBox()
+    finishSurface(g,preview)
   }
-  if(pressure&&!separated(geometries,heads))return arrange(geometries,pressure===1?.5:0)
+  if(pressure&&!separated(geometries,heads))return arrange(geometries,pressure===1?.5:0,preview)
   return heads
 }
 
