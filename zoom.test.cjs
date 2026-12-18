@@ -86,6 +86,18 @@ const assert=require('node:assert/strict')
    const returned=await at()
    assert.equal(returned.px,base.px)
    assert.ok(Math.hypot(returned.x-base.x,returned.y-base.y)<.01,"pan drifted after opposite arrow keys")
+   if(mobile){
+     const surface=await p.evaluate(()=>{
+       const root=getComputedStyle(document.documentElement)
+       const scene=document.querySelector('#scene').getBoundingClientRect()
+       const shop=document.querySelector('#shop').getBoundingClientRect()
+       return {fixed:getComputedStyle(document.body).position==='fixed',
+         color:root.backgroundColor,full:scene.bottom>=innerHeight&&shop.bottom>=innerHeight}
+     })
+     assert.equal(surface.fixed,false)
+     assert.equal(surface.color,'rgb(248, 222, 180)')
+     assert.ok(surface.full)
+   }
    await snap('zoom')
    assert.deepEqual(await state(),original)
    assert.equal(await p.locator('#undo').isDisabled(),true)

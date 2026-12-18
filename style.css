@@ -4,8 +4,10 @@
 :root{--ink:#57382e;--rose:#d95c73;--cream:#fffaf0;--edge:clamp(15px,2.4vw,48px);--tray:clamp(168px,22.5vh,212px);--gap:clamp(12px,2.6vh,28px);--under:calc(var(--tray) + var(--gap) + env(safe-area-inset-bottom));--button:48px;--soft:0 6px 19px #68331322,0 2px 3px #8f51211a;--tile:clamp(99px,12.7vh,127px)}
 /* Paint the browser canvas as well as the playable viewport. Safari can
    sample this layer through its translucent bars during viewport changes. */
-html{--art:url(SHOP);--above:0px;--below:0px;background:var(--art) center / cover no-repeat;min-height:100lvh;overflow:hidden}
-body{position:fixed;inset:0;margin:0;color:var(--ink);font:16px DM,Arial,sans-serif;overflow:visible;width:100vw;height:100dvh;user-select:none;overscroll-behavior:none}
+html{--art:url(SHOP);--above:0px;--below:0px;background:#f8deb4 var(--art) center / cover no-repeat;min-height:100lvh;overflow:hidden;overscroll-behavior:none}
+/* Keep the scenery in the document so iOS can composite it beneath
+   browser controls. Only the camera viewport clips the zoomed canvas. */
+body{position:relative;margin:0;color:var(--ink);font:16px DM,Arial,sans-serif;overflow:visible;width:100vw;height:100dvh;user-select:none;overscroll-behavior:none}
 #stage,#shop,#shadow,#scene,#sun,#dust{position:absolute;inset:0;pointer-events:none}
 #stage{bottom:var(--under);overflow:hidden}
 #shop{background:var(--art) center top no-repeat}
