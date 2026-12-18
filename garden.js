@@ -106,7 +106,31 @@ function builder(seed){
      ball(f(s*rad*r*sin(a),s*(height+rad*h*.63),s*rad*r*cos(a)),sz,sz*1.35,sz,mix(c,ct,rand()),D(a,r,h),5,3)
    }
   }
-  if(['peony','rose','tulip','ranunculus'].includes(type)){
+  if(type==='zantedeschia'){
+    // A single spiral spathe opens at the front and rolls back into a
+    // pointed tip. The outer lip overlaps the inner lip at the throat.
+    grid(72,32,(u,t)=>{
+      const side=2*u-1,back=pow(cos(side*pi/2),2)
+      const theta=pi+side*(pi+.58-.68*t*t)+.21*t
+      const tip=pow(back,9),lip=pow(t,5)
+      const r=.084+.27*t+.28*lip+side*(.018+.065*t)-.19*tip*lip
+      const height=t*(.72+.54*back+.49*tip+.17*side)-lip*.15*(1-tip)
+      const x=r*sin(theta)+.17*tip*lip,z=r*cos(theta)-.12*tip*lip
+      const vein=.024*cos(26*theta+2*t)*sin(pi*t)
+      const c=mix('#8db741',base,min(1,t*2.35))
+      return [f(x*s,height*s,z*s),tint(mix(c,edge,t*t),.8+.2*t+vein+.055*side)]
+    })
+    // Golden spadix with a rounded tip and tiny raised florets.
+    grid(24,36,(u,t)=>{
+      const a=u*tau,r=.085*(1-.38*t)*sqrt(min(1,(1-t)*16))
+      return [f(s*r*sin(a),s*(.22+.92*t),s*r*cos(a)),mix('#d47a09',heart,t)]
+    },true)
+    for(let i=0;i<130;i++){
+      const t=.28+.68*i/130,a=i*2.4,r=.084*(1-.38*t)
+      const q=f(s*r*sin(a),s*(.22+.92*t),s*r*cos(a))
+      ball(q,s*.013,s*.018,s*.013,mix('#ed9c0b',heart,rand()),n,5,3)
+    }
+  }else if(['peony','rose','tulip','ranunculus'].includes(type)){
     let rose=type==='rose',tulip=type==='tulip',peony=type==='peony'
     // radial start, radial end, maximum bulge, tip height, half angular width
     const layers=tulip?[[3,.02,.65,.27,1.35,1.24],[3,.04,.47,.33,1.43,1.26]]:
@@ -177,7 +201,8 @@ export const flowers={
  ranunculus:['Ranunculus',.535,'#f98b2a','#ffdf77','#bd5236'],
  gerbera:['Gerbera',.67,'#e33345','#ff9864','#902e2c'],
  blue:['Forget-me-not',.18,'#6152d6','#92cafa','#ffcf4d'],
- breath:["Baby’s breath",.105,'#f4e3ba','#fffef6','#f9d880']
+ breath:["Baby’s breath",.105,'#f4e3ba','#fffef6','#f9d880'],
+ zantedeschia:['Zantedeschia',.84,'#fff6ca','#fffdf8','#ffdd55']
 }
 export const greens={eucalyptus:'Eucalyptus',fern:'Fern',olive:'Olive',ruscus:'Ruscus',willow:'Willow',berries:'Berries',wheat:'Wheat'}
 export const pots={flute:'Fluted',celadon:'Celadon',blush:'Blush',clay:'Terracotta',porcelain:'Porcelain',sky:'Sky blue',lilac:'Lilac'}
@@ -189,7 +214,7 @@ export function plant({type,x,y,z,seed=1,scale=1,turn=0,lean},thumb=false){
  const p=V(x,y,z),R=Math.hypot(x,z),a=Math.atan2(x,z)+turn
  const sprig=type in greens||['lavender','breath','blue','pearl'].includes(type)
  const col=['#72934a','#70933d','#638441','#809941'][seed%4]
- const n=vec(thumb?.18:a,thumb?.83:lean??min(.96,.43+.196*R),type==='tulip'?1.66:thumb?.66:.42+rand()*.23).normalize()
+ const n=vec(thumb?.18:a,thumb?.83:lean??min(.96,.43+.196*R),type==='tulip'?1.66:type==='zantedeschia'?.87:thumb?.66:.42+rand()*.23).normalize()
  B.parts.facing=n
  const root=V(x*.15,2.4,z*.15),d=p.clone().sub(root)
  const bend=vec(a+1.57,.14*(rand()-.5))
@@ -246,7 +271,7 @@ export function plant({type,x,y,z,seed=1,scale=1,turn=0,lean},thumb=false){
    }
    head(p,()=>{
    ball(take(p,n,-.05),.109,.123,.109,col,n)
-   flower(type,p,n,flowers[type][1]*scale,flowers[type].slice(2),seed*1.22)
+   flower(type,p,n,flowers[type][1]*scale,flowers[type].slice(2),type==='zantedeschia'?(thumb?.18:a):seed*1.22)
    })
  }else{
    const f=local(p,vec(thumb?0:a,1,.27),0),gold='#d99c36'

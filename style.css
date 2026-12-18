@@ -5,7 +5,7 @@
 /* Paint the browser canvas as well as the playable viewport. Safari can
    sample this layer through its translucent bars during viewport changes. */
 html{--art:url(SHOP);--above:0px;--below:0px;background:var(--art) center / cover no-repeat;min-height:100lvh;overflow:hidden}
-body{position:relative;margin:0;color:var(--ink);font:16px DM,Arial,sans-serif;overflow:visible;width:100vw;height:100dvh;user-select:none;overscroll-behavior:none}
+body{position:fixed;inset:0;margin:0;color:var(--ink);font:16px DM,Arial,sans-serif;overflow:visible;width:100vw;height:100dvh;user-select:none;overscroll-behavior:none}
 #stage,#shop,#shadow,#scene,#sun,#dust{position:absolute;inset:0;pointer-events:none}
 #stage{bottom:var(--under);overflow:hidden}
 #shop{background:var(--art) center top no-repeat}
@@ -136,7 +136,9 @@ dialog .row{justify-content:center}
 @media(min-width:681px) and (max-width:793px){body:has(#edit:not([hidden])) #tools{visibility:hidden}}
 @media(max-height:520px) and (orientation:landscape){#edit{height:36px}}
 
-#viewport{position:absolute;inset:0;overflow:hidden}
+/* The tray floats above the full scene. Keep both camera layers and the
+   contact shadow visible in the margins beside and below it. */
+#viewport{position:absolute;inset:0 0 calc(0px - var(--under));overflow:clip}
 #scene,#overview{transform-origin:0 0}
 #shop{transform-origin:0 var(--above)}
 /* Keep the table seam and the zoom origin aligned with the play area.
@@ -173,3 +175,5 @@ dialog .row{justify-content:center}
 @media(max-height:420px) and (orientation:landscape){
  #zoom #panView{position:absolute;right:calc(100% + 6px);background:var(--cream);box-shadow:var(--soft)}
 }
+
+.card[data-key="zantedeschia"]{font-size:12px;background-color:#e3efdb}

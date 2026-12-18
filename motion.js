@@ -8,7 +8,7 @@ export function sampleGrid(patches,fast){
     let cols,rows
     // Preserve the actual contour of picks, butterfly wings and bow loops.
     // These are not tubes, even where the parameterization wraps around.
-    if(w===60||(w===24&&!loop)||w===18||w===112){
+    if(w===72||w===24&&h===36||w===60||(w===24&&!loop)||w===18||w===112){
       cols=w;rows=h
     }else if(w>=100){
       cols=Math.min(w,fast?104:156)

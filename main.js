@@ -55,13 +55,13 @@ const zoom=cameraControls(scene,view,()=>!drag&&!modal.open,()=>{
 let W,H,extent
 const dimensions=view.dimensions
 function resize(evt){
- W=scene.clientWidth;H=scene.clientHeight
+ W=scene.clientWidth;H=$('stage').clientHeight
  let basePad=H<380?26:W<680?69:74
  let topPad=W<680?65:Math.min(41,H*.042)
  let [width,height]=dimensions(); extent=[width,height]
  let px=Math.min((H-basePad-topPad)/height,W/(width*2))
  const bottom=(basePad+Math.max(0,H-basePad-topPad-height*px)*.45)/H
- zoom.frame(W,H,px,bottom,width)
+ zoom.frame(W,H,px,bottom,width,scene.clientHeight)
  if(evt) view.render();arrows()
 }
 function flash(message){

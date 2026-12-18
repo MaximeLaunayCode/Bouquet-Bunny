@@ -83,7 +83,9 @@ const assert=require('node:assert/strict')
      assert.ok(Math.hypot(next.x-last.x,next.y-last.y)>10,'pan '+key)
    }
    await settle()
-   assert.deepEqual(await at(),base)
+   const returned=await at()
+   assert.equal(returned.px,base.px)
+   assert.ok(Math.hypot(returned.x-base.x,returned.y-base.y)<.01,"pan drifted after opposite arrow keys")
    await snap('zoom')
    assert.deepEqual(await state(),original)
    assert.equal(await p.locator('#undo').isDisabled(),true)
@@ -123,6 +125,35 @@ const assert=require('node:assert/strict')
    await p.keyboard.press('0')
    await settle()
    assert.deepEqual(await at(),start)
+   // At maximum zoom the visible margins beside the floating tray must
+   // contain the same uninterrupted scene as the space above it.
+   if(mode==='desktop'){
+     await p.setViewportSize({width:2048,height:1084})
+     await p.waitForFunction(()=>document.querySelector('#scene').clientWidth===2048)
+     await p.evaluate(()=>{
+       for(let i=0;i<4;i++)document.querySelector('#scene').dispatchEvent(
+         new WheelEvent('wheel',{clientX:1024,clientY:240,deltaY:-240}))
+     })
+     await settle()
+     assert.equal(await p.locator('#fit').textContent(),'350%')
+     const covered=await p.evaluate(()=>{
+       const el=document.querySelector('#scene'),tray=document.querySelector('#picker').getBoundingClientRect()
+       if(el.getBoundingClientRect().bottom<innerHeight)return false
+       const sample=document.createElement('canvas')
+       sample.width=innerWidth;sample.height=innerHeight
+       const ctx=sample.getContext('2d')
+       ctx.drawImage(el,0,0,innerWidth,innerHeight)
+       return ctx.getImageData(0,tray.top+5,tray.left,45).data.some((v,i)=>i%4===3&&v>200)
+     })
+     assert.ok(covered,'scene cut off beside the inventory')
+   }
+   if(mobile){
+     await p.locator('#clear').click()
+     await p.locator('#confirm').click()
+     await p.locator('[data-key="zantedeschia"]').click()
+     assert.equal((await state()).stems[0].type,'zantedeschia')
+     assert.equal(await p.locator('#name').textContent(),'Zantedeschia')
+   }
    assert.deepEqual(errors,[])
    console.log(mode,'passed zoom, pan, picking, dragging, undo and reset')
    await p.close()

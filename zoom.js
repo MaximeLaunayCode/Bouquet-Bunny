@@ -4,7 +4,7 @@ export function cameraControls(scene,view,canStart,interrupt){
  const $=id=>document.getElementById(id)
  const full=()=>({z:1,x:0,y:0})
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
- let W,H,px,base,width,pose=full(),drawn=full(),timer=0
+ let W,H,renderHeight,px,base,width,pose=full(),drawn=full(),timer=0
  const fingers=new Map()
  let pinch=null,pan=null
  const hand=$('panView')
@@ -27,7 +27,7 @@ export function cameraControls(scene,view,canStart,interrupt){
    const shadow=$('shadow').style
    shadow.fontSize=(px*z)+'px'
    shadow.left=(W/2*z+x)+'px'
-   shadow.bottom=(H-base*z-y)+'px'
+   shadow.bottom=(renderHeight-base*z-y)+'px'
    $('zoomIn').disabled=z>=3.5
    $('zoomOut').disabled=z<=1
    $('fit').disabled=z===1
@@ -48,14 +48,17 @@ export function cameraControls(scene,view,canStart,interrupt){
    scene.style.opacity=''
    preview.hidden=true
    const {x,y,z}=pose
-   view.frame(W,H,H/(px*z),1-(base*z+y)/H,(W/2-W/2*z-x)/(px*z))
+   view.frame(W,renderHeight,renderHeight/(px*z),1-(base*z+y)/renderHeight,(W/2-W/2*z-x)/(px*z))
    decorate()
  }
  function invalidate(){
    if(timer)apply()
    if(preview.width)preview.width=0
  }
- function frame(w,h,scale,bottom,halfWidth){
+ // Fit and pan within the space above the tray, but project all the way
+ // to the bottom of the display in both the preview and settled frames.
+ function frame(w,h,scale,bottom,halfWidth,screenHeight){
+   renderHeight=screenHeight
    if(preview.width)preview.width=0
    if(W&&H)pose={z:pose.z,x:pose.x*w/W,y:pose.y*h/H}
    W=w;H=h;px=scale;base=H*(1-bottom);width=halfWidth
@@ -73,7 +76,7 @@ export function cameraControls(scene,view,canStart,interrupt){
    // switching to a simpler model or clipping newly revealed edges on zoom-out.
    if(!timer&&(drawn.z===1||!preview.width)){
      if(drawn.z!==1){
-       view.frame(W,H,H/px,1-base/H)
+       view.frame(W,renderHeight,renderHeight/px,1-base/renderHeight)
        view.render()
      }
      preview.width=scene.width;preview.height=scene.height

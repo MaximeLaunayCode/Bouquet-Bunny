@@ -355,7 +355,8 @@ export function createView(canvas,thumb=false){
    else {
     let s=flowers[type]?.[1]||.61,h=sprig?2.82:Math.max(1.66,s*2.88)
     if(type==='tulip')h=2.39
-    let top=sprig?(['breath','pearl','blue','berries'].includes(type)?5.62:5.09):4.5+h*(type==='tulip'?.413:.395)
+    if(type==='zantedeschia')h=2.54
+    let top=type==='zantedeschia'?6.04:sprig?(['breath','pearl','blue','berries'].includes(type)?5.62:5.09):4.5+h*(type==='tulip'?.413:.395)
     frame(216,164,h,1-top/h,.27)
    }
    render()
