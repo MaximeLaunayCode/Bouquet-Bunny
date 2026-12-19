@@ -1,0 +1,48 @@
+import Foundation
+
+public struct Placement: Sendable {
+    public let revision: Int
+    public let accepted: Bool
+    // Each plane stores a unit direction toward a neighbour and the distance
+    // to the shared boundary, relative to the centre of this flower.
+    public let contacts: [UUID: [SIMD4<Float>]]
+}
+
+public actor PlacementSolver {
+    public static let limit = 60
+    public init() {}
+
+    public func solve(_ stems: [Stem], revision: Int) -> Placement {
+        Self.evaluate(stems, revision: revision)
+    }
+
+    public static func isValid(_ stems: [Stem]) -> Bool {
+        evaluate(stems, revision: 0).accepted
+    }
+
+    private static func evaluate(_ stems: [Stem], revision: Int) -> Placement {
+        let rejected = Placement(revision: revision, accepted: false, contacts: [:])
+        guard stems.count <= limit, Set(stems.map(\.id)).count == stems.count else { return rejected }
+        var planes: [UUID: [SIMD4<Float>]] = [:]
+        for (index, a) in stems.enumerated() {
+            let p = a.position
+            guard (0.6...1.4).contains(a.scale), a.turn.isFinite, a.color <= 0xffffff,
+                  abs(p.x) <= 3, abs(p.z) <= 2, (3.5...6.6).contains(p.y),
+                  p.y - a.radius > 2.5 else { return rejected }
+            for b in stems.prefix(index) {
+                let delta = b.position - p
+                let squared = delta * delta
+                let distance = sqrt(squared.x + squared.y + squared.z)
+                let reach = a.radius + b.radius
+                guard distance >= 0.55 * reach else { return rejected }
+                if distance < reach {
+                    let direction = delta / distance
+                    let fraction = distance / reach
+                    planes[a.id, default: []].append(SIMD4(direction, a.radius * fraction))
+                    planes[b.id, default: []].append(SIMD4(-direction, b.radius * fraction))
+                }
+            }
+        }
+        return Placement(revision: revision, accepted: true, contacts: planes)
+    }
+}

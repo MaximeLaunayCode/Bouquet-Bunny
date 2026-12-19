@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+@testable import BloomCore
+
+@Test func roundTripAndRevisionHistory() throws {
+    let original = Bouquet.starter()
+    let edited = original.replacingStems(with: Array(original.stems.dropLast()))
+    let data = try JSONEncoder().encode(edited)
+    #expect(try Bouquet.read(data) == edited)
+    #expect(edited.id == original.id)
+    #expect(edited.parents == [original.revision])
+    #expect(edited.revision != original.revision)
+    #expect(PlacementSolver.isValid(original.stems))
+    for key in ["schemaVersion", "generatorVersion"] {
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object[key] = 2
+        let future = try JSONSerialization.data(withJSONObject: object)
+        #expect(throws: Bouquet.ReadError.unsupportedVersion) { try Bouquet.read(future) }
+    }
+}
+
+@Test func validatesLimitAndRejectsImpossibleEdits() {
+    var stems = (0..<60).map { i in
+        let point = SIMD3<Float>(Float(i % 6) - 2.5, 3.6 + Float(i / 6 % 5) * 0.7, Float(i / 30))
+        return Stem(.daisy, at: point, seed: UInt32(i), scale: 0.6)
+    }
+    #expect(PlacementSolver.isValid(stems))
+    stems.append(Stem(.daisy, at: [0, 5, -1], seed: 60))
+    #expect(!PlacementSolver.isValid(stems))
+    #expect(!PlacementSolver.isValid([stems[0], stems[0]]))
+    stems[0].position = stems[1].position
+    #expect(!PlacementSolver.isValid(Array(stems.prefix(2))))
+    stems[0].scale = .nan
+    #expect(!PlacementSolver.isValid([stems[0]]))
+}
+
+@Test func contactAndFullRecovery() async throws {
+    let solver = PlacementSolver()
+    let a = Stem(.peony, at: [0, 4.4, 1], seed: 90)
+    let b = Stem(.peony, at: [1, 4.4, 1], seed: 91)
+    let contact = await solver.solve([a, b], revision: 10)
+    #expect(contact.accepted && contact.revision == 10)
+    let surface = Surface.petals(for: a)
+    let compressed = surface.flexed(against: try #require(contact.contacts[a.id]))
+    #expect(compressed != surface.vertices)
+    #expect(compressed.allSatisfy { $0.position.x <= 0.50001 })
+    let recovery = await solver.solve([a], revision: 11)
+    #expect(surface.flexed(against: recovery.contacts[a.id] ?? []) == surface.vertices)
+}
+
+@Test(arguments: Species.allCases)
+func reproduciblePetals(_ species: Species) throws {
+    let stem = Stem(species, at: [0, 4.7, 0], seed: 9)
+    let surface = Surface.petals(for: stem)
+    let reopened = try JSONDecoder().decode(Stem.self, from: JSONEncoder().encode(stem))
+    #expect(surface == Surface.petals(for: reopened))
+    #expect(MemoryLayout<Vertex>.stride == 32)
+    #expect(surface.indices.allSatisfy { Int($0) < surface.vertices.count })
+    #expect(surface.vertices.allSatisfy { $0.normal.x.isFinite && $0.position.y.isFinite })
+}
