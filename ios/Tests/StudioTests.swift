@@ -1,0 +1,36 @@
+import BloomCore
+import SwiftData
+import Testing
+@testable import Bloomroom
+
+@MainActor
+struct StudioTests {
+    @Test func dragCreatesOneRevisionAndRejectsOverlap() async throws {
+        let gallery = try Gallery(inMemory: true)
+        let model = try StudioModel(gallery: gallery)
+        let first = model.recipe.stems[0]
+        await model.drag(id: first.id, translation: [-0.1, 0, 0], finished: false)
+        #expect(!model.canUndo)
+        await model.drag(id: first.id, translation: [-0.2, 0, 0], finished: true)
+        let moved = model.recipe
+        #expect(moved.stems[0].position.x < first.position.x)
+        #expect(try gallery.latest() == moved)
+        let overlap = moved.stems[1].position - moved.stems[0].position
+        await model.drag(id: first.id, translation: overlap, finished: true)
+        #expect(model.recipe == moved && model.preview == nil)
+        #expect(try gallery.container.mainContext.fetchCount(FetchDescriptor<SavedRevision>()) == 2)
+        await model.undo()
+        #expect(model.recipe.stems.first == first && !model.canUndo)
+        await model.redo()
+        #expect(model.recipe.stems == moved.stems)
+        #expect(try gallery.latest().revision == model.recipe.revision)
+    }
+
+    @Test func galleryKeepsSiblingRevisions() throws {
+        let parent = Bouquet.starter()
+        let left = parent.replacingStems(with: [])
+        let right = parent.replacingStems(with: Array(parent.stems.prefix(1)))
+        let records = try [left, parent, right].map { try SavedRevision($0) }
+        #expect(Gallery.heads(records) == [left, right])
+    }
+}

@@ -30,3 +30,28 @@ jobs:
           xcodebuild -version
           swift --version
           swift test --package-path BloomCore
+      - name: Generate project and prepare Metal compiler
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          if ! xcrun metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+      - name: Compile unsigned release for iPhone
+        run: |
+          xcodebuild -project Bloomroom.xcodeproj -scheme Bloomroom \
+            -configuration Release -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Run Swift Testing and XCTest on an iPhone simulator
+        run: |
+          xcodebuild -project Bloomroom.xcodeproj -scheme Bloomroom \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -parallel-testing-enabled NO -resultBundlePath Tests.xcresult test
+      - name: Save simulator test report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bloomroom-tests
+          path: ios/Tests.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

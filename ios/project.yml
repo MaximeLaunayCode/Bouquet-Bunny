@@ -1,0 +1,74 @@
+name: Bloomroom
+options:
+  minimumXcodeGenVersion: 2.42.0
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  BloomCore:
+    path: BloomCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    GENERATE_INFOPLIST_FILE: YES
+    BLOOMROOM_BUNDLE_ID: com.maximelaunay.bloomroom
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Bloomroom:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: ../shop.webp
+        buildPhase: resources
+    dependencies:
+      - package: BloomCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BLOOMROOM_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: Bloomroom
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIBackgroundModes: remote-notification
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.games
+    attributes:
+      SystemCapabilities:
+        com.apple.iCloud:
+          enabled: 1
+        com.apple.Push:
+          enabled: 1
+        com.apple.BackgroundModes:
+          enabled: 1
+  BloomroomTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: $(BLOOMROOM_BUNDLE_ID).tests
+    dependencies:
+      - target: Bloomroom
+      - package: BloomCore
+  BloomroomUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: $(BLOOMROOM_BUNDLE_ID).uitests
+      TEST_TARGET_NAME: Bloomroom
+    dependencies:
+      - target: Bloomroom
+schemes:
+  Bloomroom:
+    build:
+      targets:
+        Bloomroom: all
+    test:
+      targets: [BloomroomTests, BloomroomUITests]
+      gatherCoverageData: true
+    archive:
+      config: Release
