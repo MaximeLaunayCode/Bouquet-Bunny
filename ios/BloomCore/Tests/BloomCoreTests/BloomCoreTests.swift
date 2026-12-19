@@ -70,3 +70,35 @@ func reproduciblePetals(_ species: Species) throws {
     #expect(PlacementSolver.isValid(stems))
     #expect(await solver.suggest(.daisy, seed: 70, among: stems) == nil)
 }
+
+@Test func seededGrowthSurvivesReopening() async throws {
+    let solver = PlacementSolver()
+    let a = try #require(await solver.suggest(.daisy, seed: 420, among: []))
+    let b = try #require(await solver.suggest(.daisy, seed: 2026, among: []))
+    let base = Surface.petals(for: Stem(.daisy, at: [0,5,0], seed: 87))
+    let recipe = Bouquet(title: "Twins", stems: [a])
+    let copy = try Bouquet.read(JSONEncoder().encode(recipe))
+    #expect(base.grown(for: a) == base.grown(for: copy.stems[0]))
+    #expect(base.grown(for: a).vertices != base.grown(for: b).vertices)
+    #expect(base.grown(for: Starter.stems[1]) == base)
+}
+
+@Test func stalkAndLeafPressureRecovers() async {
+    let solver = PlacementSolver()
+    let tall = Stem(.daisy, at: [0,6,0], seed: 42)
+    let low = Stem(.peony, at: [0.3,4,0], seed: 9)
+    let pressed = await solver.solve([tall,low], revision: 1)
+    #expect(pressed.accepted)
+    #expect((pressed.bends[tall.id]?.x ?? 0) < 0)
+    let away = await solver.solve([tall], revision: 2)
+    #expect(away.bends.isEmpty)
+    let anchor = Vertex([0,-2,0,0], [1,0,0,0], .one)
+    let stalk = Vertex([0,-1,0,0.5], [1,0,0,0], .one)
+    let leaf = Vertex([1,-1,0,0.5], [0,1,0,-1], .one)
+    let surface = Surface(vertices: [anchor,stalk,leaf], indices: [0,1,2])
+    let bent = surface.flexed(against: [], delta: [1,0,0], bow: [0,0,0.25])
+    #expect(bent[0].position == [-1,-2,0])
+    #expect(bent[1].position.z == 0.25)
+    #expect(bent[2].position.z == 0.5)
+    #expect(surface.flexed(against: []) == surface.vertices)
+}

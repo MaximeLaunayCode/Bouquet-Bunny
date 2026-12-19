@@ -75,3 +75,30 @@ import Foundation
     #expect(peony.vertices.count == 9368)
     #expect(peony.flexed(against: []) == peony.vertices)
 }
+
+import Metal
+import RealityKit
+
+@MainActor @Test func movingOccluderChangesMetalShadows() throws {
+    let renderer = try #require(ShadowRenderer())
+    let surface = Surface.petals(for: Stem(.peony, at: [0,5,0], seed: 33))
+    let receiver = try PetalMesh(surface: surface, renderer: renderer)
+    let caster = try PetalMesh(surface: surface, renderer: renderer)
+    receiver.position = [0,5,0]
+    func visibility(_ offset: SIMD3<Float>) throws -> Float {
+        caster.position = receiver.position + offset
+        let command = try #require(renderer.render([receiver,caster], yaw: 0))
+        command.waitUntilCompleted()
+        try #require(command.status == .completed)
+        var shade: Float = 0
+        receiver.mesh.withUnsafeBytes(bufferIndex: 0) { bytes in
+            let values = bytes.bindMemory(to: SIMD4<Float>.self)
+            for i in stride(from: 2, to: values.count, by: 3) { shade += values[i].w }
+        }
+        return shade
+    }
+    let occluded = try visibility([-0.72,0.87,0.53])
+    let uncovered = try visibility([3,0,0])
+    #expect(occluded > uncovered + 1)
+    #expect(try visibility([-0.72,0.87,0.53]) == occluded)
+}

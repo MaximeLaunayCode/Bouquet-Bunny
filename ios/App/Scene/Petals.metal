@@ -13,15 +13,65 @@ kernel void flexPetals(device const Vertex *rest [[buffer(0)]],
                        constant float4 *planes [[buffer(2)]],
                        constant uint &count [[buffer(3)]],
                        constant float3 &delta [[buffer(4)]],
+                       constant float3 &bow [[buffer(5)]],
                        uint i [[thread_position_in_grid]]) {
     Vertex v = rest[i];
-    float factor = 1.0;
-    for (uint j = 0; j < count && v.normal.w > 0; ++j) {
-        float d = dot(v.position.xyz, planes[j].xyz);
-        if (d > planes[j].w) factor = min(factor, planes[j].w / d);
+    float mask = v.normal.w, t = v.position.w;
+    float3 p = v.position.xyz, n = v.normal.xyz;
+    for (uint j = 0; j < count && mask == 1; ++j) {
+        float3 axis = planes[j].xyz;
+        float limit = planes[j].w;
+        float d = dot(p, axis);
+        float width = max(.01f, limit * .18f);
+        float u = saturate((d - limit + width) / (2 * width));
+        p -= axis * (max(0.f, d - limit - width) + width*u*u);
+        n += axis * (u * .6f);
     }
-    // The entity follows the head. Counteract its translation at the vase rim.
-    v.position.xyz = v.position.xyz * factor + delta * (v.position.w - 1);
+    float curl = max(0.f, -mask);
+    p += delta * (t - 1) + bow * (4 * t * (1 - t) + curl * curl);
+    if (mask < 0) n -= bow * (curl * 1.5);
+    if (mask == 0) n.y -= dot(n, delta + bow * (4 - 8*t)) * .4;
+    v.position.xyz = p;
+    v.normal.xyz = n / max(.00001f, length(n));
+    output[i] = v;
+}
+
+// xyz is the entity's local translation, w is the bouquet yaw. Orthographic
+// projection keeps the light stationary when the player rotates the vase.
+static float3 projectLight(float3 local, float4 pose) {
+    float3 p = local + pose.xyz;
+    float c = cos(pose.w), s = sin(pose.w);
+    p = float3(c*p.x + s*p.z, p.y - 3.8, c*p.z - s*p.x);
+    float3 light = normalize(float3(-.72,.87,.53));
+    float3 right = normalize(cross(float3(0,1,0),light));
+    float3 up = cross(light,right);
+    return float3(dot(p,right)/5, dot(p,up)/5, .5 - dot(p,light)/16);
+}
+
+vertex float4 shadowPosition(device const Vertex *points [[buffer(0)]],
+                             constant float4 &pose [[buffer(1)]],
+                             uint i [[vertex_id]]) {
+    return float4(projectLight(points[i].position.xyz, pose), 1);
+}
+
+kernel void applyShadows(device const Vertex *posed [[buffer(0)]],
+                         device Vertex *output [[buffer(1)]],
+                         constant float4 &pose [[buffer(2)]],
+                         depth2d<float> depths [[texture(0)]],
+                         uint i [[thread_position_in_grid]]) {
+    constexpr sampler compare(coord::normalized, address::clamp_to_edge,
+                              filter::linear, compare_func::less_equal);
+    Vertex v = posed[i];
+    float3 clip = projectLight(v.position.xyz, pose);
+    float2 uv = clip.xy * float2(.5,-.5) + .5;
+    float visible = 0;
+    float2 offset = float2(0,1);
+    for (int j=1; j<=16; ++j) {
+        offset = float2(-.73737*offset.x-.67549*offset.y, .67549*offset.x-.73737*offset.y);
+        float2 sampleUV = uv + offset * sqrt(float(j)) * .00114;
+        visible += depths.sample_compare(compare, sampleUV, clip.z - .0025f, level(0));
+    }
+    v.color.w = 1 - visible / 16;
     output[i] = v;
 }
 

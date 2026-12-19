@@ -44,16 +44,19 @@ public struct Stem: Identifiable, Codable, Equatable, Sendable {
     public let color: UInt32
     public let seed: UInt32
     public let template: Int?
+    // Absent in older recipes, whose tray meshes must stay unchanged.
+    public let growthVersion: Int?
     public var position: SIMD3<Float>
     public var scale: Float
     public var turn: Float
     public var radius: Float { species.radius * scale }
 
-    public init(_ species: Species, at position: SIMD3<Float>, seed: UInt32, scale: Float = 1, turn: Float = 0, template: Int? = nil) {
+    public init(_ species: Species, at position: SIMD3<Float>, seed: UInt32, scale: Float = 1, turn: Float = 0, template: Int? = nil, growthVersion: Int? = nil) {
         id = UUID()
         self.species = species
         color = species.color
         self.seed = seed
+        self.growthVersion = growthVersion
         self.template = template
         self.position = position
         self.scale = scale
@@ -109,6 +112,9 @@ public struct Bouquet: Identifiable, Codable, Equatable, Sendable {
             throw ReadError.unsupportedVersion
         }
         let recipe = try decoder.decode(Self.self, from: data)
+        guard recipe.stems.allSatisfy({ $0.growthVersion == nil || $0.growthVersion == 1 }) else {
+            throw ReadError.unsupportedVersion
+        }
         guard PlacementSolver.isValid(recipe.stems) else { throw ReadError.invalidPlacement }
         return recipe
     }

@@ -48,5 +48,27 @@ final class StudioUITests: XCTestCase {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.lifetime = .keepAlways
         add(screenshot)
+
+        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+        }
+        func capture(_ name: String) {
+            let frame = XCTAttachment(screenshot: app.screenshot())
+            frame.name = name
+            frame.lifetime = .keepAlways
+            add(frame)
+        }
+        point(0.5, 0.32).press(forDuration: 0.2, thenDragTo: point(0.76, 0.27))
+        XCTAssertTrue(app.buttons["Done editing"].waitForExistence(timeout: 10))
+        capture("Bent stalk")
+        for total in 2...3 {
+            app.buttons["add-daisy"].tap()
+            XCTAssertTrue(count.waitForExistence(timeout: 20))
+            XCTAssertTrue(count.wait(for: \.label, toEqual: "\(total) / 60", timeout: 15))
+        }
+        app.buttons["Done editing"].tap()
+        capture("Three daisies")
+        point(0.5, 0.62).press(forDuration: 0.2, thenDragTo: point(0.65, 0.62))
+        capture("Rotated daisies")
     }
 }

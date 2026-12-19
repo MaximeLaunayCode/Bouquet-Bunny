@@ -77,11 +77,39 @@ for(const [id,g] of shapes.entries()) {
     vertices.set([p.getX(i)-origin.x,p.getY(i)-origin.y,p.getZ(i)-origin.z,t*t*(3-2*t),
       n.getX(i),n.getY(i),n.getZ(i),0,c.getX(i),c.getY(i),c.getZ(i),visibility[id][i]],i*12)
   }
-  if(parts) for(const block of [...parts.heads,...parts.leaves]){
-    const weight=parts.heads.includes(block)?1:vertices[block.start*4+3]
-    for(let j=block.start/3;j<block.end/3;j++){
-      vertices[j*12+3]=weight
-      if(parts.heads.length===1 && parts.heads[0]===block) vertices[j*12+7]=1
+  if(parts) {
+    // All vertices around a stalk ring must follow the same centreline.
+    const collar=parts.spine.findIndex(p=>p.y>=2.4)
+    for(let row=0; row<parts.spine.length; row++){
+      const t=Math.max(0,(row-collar)/(parts.spine.length-1-collar))
+      for(let j=0;j<10;j++) vertices[(10*row+j)*12+3]=t
+    }
+    const progress=y=>Math.max(0,Math.min(1,(y-2.56)/(origin.y-2.56)))
+    const rigid=['heart','star','monarch','pearl'].includes(parts.type)
+    for(const block of parts.heads){
+      const main=parts.heads.length===1
+      const weight=main?1:progress(block.base.y+block.offset.y)
+      for(let j=block.start/3;j<block.end/3;j++){
+        vertices[j*12+3]=weight
+        vertices[j*12+7]=main && !rigid?1:2
+      }
+    }
+    for(const block of parts.leaves){
+      const base=new Vector3().fromBufferAttribute(p,block.start/3)
+      const weight=progress(base.y)
+      for(let j=block.start/3;j<block.end/3;j++){
+        const length=new Vector3().fromBufferAttribute(p,j).distanceTo(base)
+        vertices[j*12+3]=weight
+        vertices[j*12+7]=-Math.min(1,length/(block.length || 1))
+      }
+    }
+    for(const twig of parts.twigs) {
+      const stride=(twig.end-twig.start)/3/(twig.rows+1)
+      for(let i=twig.start/3;i<twig.end/3;i+=stride){
+        let y=0
+        for(let j=0;j<stride;j++) y+=p.getY(i+j)
+        for(let j=0;j<stride;j++) vertices[(i+j)*12+3]=progress(y/stride)
+      }
     }
   }
   if(!vertices.every(Number.isFinite)) throw Error('Invalid vertices')

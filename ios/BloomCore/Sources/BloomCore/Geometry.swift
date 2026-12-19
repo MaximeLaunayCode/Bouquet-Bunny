@@ -26,7 +26,7 @@ public struct Surface: Equatable, Sendable {
     public private(set) var indices: [UInt32] = []
 
     private init() {}
-    fileprivate init(vertices: [Vertex], indices: [UInt32]) {
+    init(vertices: [Vertex], indices: [UInt32]) {
         self.vertices = vertices
         self.indices = indices
     }
@@ -102,17 +102,33 @@ public struct Surface: Equatable, Sendable {
         return surface
     }
 
-    // CPU fallback and reference for the Metal kernel. Always start at rest.
-    public func flexed(against planes: [SIMD4<Float>], delta: SIMD3<Float> = .zero) -> [Vertex] {
+    // CPU fallback, also used to check the Metal equations without a GPU.
+    public func flexed(against planes: [SIMD4<Float>], delta: SIMD3<Float> = .zero,
+                       bow: SIMD3<Float> = .zero) -> [Vertex] {
         vertices.map { vertex in
-            let p = vertex.position
-            var factor: Float = 1
-            for plane in planes where vertex.direction.w > 0 {
-                let d = p.x * plane.x + p.y * plane.y + p.z * plane.z
-                if d > plane.w { factor = min(factor, plane.w / d) }
+            let t = vertex.point.w
+            let mask = vertex.direction.w
+            var p = vertex.position
+            var n = vertex.normal
+            if mask == 1 {
+                for plane in planes {
+                    let axis = SIMD3(plane.x, plane.y, plane.z)
+                    let d = dot3(p, axis)
+                    let width = max(0.01, plane.w * 0.18)
+                    if d > plane.w - width {
+                        // Smoothly round the edge into the separating plane.
+                        let u = min(1, (d - plane.w + width) / (2 * width))
+                        p -= axis * (max(0, d - plane.w - width) + width * u * u)
+                        n += axis * (u * 0.6)
+                    }
+                }
             }
-            let offset = delta * (vertex.point.w - 1)
-            return Vertex(SIMD4(p * factor + offset, vertex.point.w), vertex.direction, vertex.color)
+            let curl = max(0, -mask)
+            p += delta * (t - 1) + bow * (4 * t * (1 - t) + curl * curl)
+            if mask < 0 { n -= bow * (curl * 1.5) }
+            if mask == 0 { n.y -= dot3(n, delta + bow * (4 - 8 * t)) * 0.4 }
+            if n != vertex.normal { n /= max(0.00001, sqrt(dot3(n, n))) }
+            return Vertex(SIMD4(p, t), SIMD4(n, mask), vertex.color)
         }
     }
 }

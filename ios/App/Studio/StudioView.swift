@@ -159,6 +159,7 @@ struct StudioView: View {
             vaseReady = false
             do {
                 try await scene.installVase(model.recipe.vase, ribbon: model.recipe.ribbon)
+                scene.update(model, height: height)
                 vaseReady = true
             } catch is CancellationError {
                 return

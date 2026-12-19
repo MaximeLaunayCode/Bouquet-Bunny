@@ -9,10 +9,12 @@ final class StudioModel {
     private var request = 0
     private var undoStack: [Bouquet] = []
     private var redoStack: [Bouquet] = []
-    private var acceptedContacts: [UUID: [SIMD4<Float>]] = [:]
+    private var acceptedPose: Placement?
+    private var pose: Placement?
+    var bends: [UUID: SIMD3<Float>] { pose?.bends ?? [:] }
     private(set) var recipe: Bouquet
     private(set) var preview: [Stem]?
-    private(set) var contacts: [UUID: [SIMD4<Float>]] = [:]
+    var contacts: [UUID: [SIMD4<Float>]] { pose?.contacts ?? [:] }
     private(set) var saving = false
     var selected: UUID?
     var message: String?
@@ -32,8 +34,8 @@ final class StudioModel {
         request += 1
         recipe = bouquet
         preview = nil
-        contacts = [:]
-        acceptedContacts = [:]
+        pose = nil
+        acceptedPose = nil
         selected = nil
         yaw = 0
         zoom = 1
@@ -41,8 +43,8 @@ final class StudioModel {
         redoStack = []
         let solution = await solver.solve(bouquet.stems, revision: request)
         guard solution.revision == request else { return }
-        contacts = solution.contacts
-        acceptedContacts = contacts
+        pose = solution
+        acceptedPose = pose
     }
 
     func create() async {
@@ -82,7 +84,7 @@ final class StudioModel {
         preview = candidate
         let solution = await solver.solve(candidate, revision: request)
         guard solution.revision == request else { return }
-        contacts = solution.contacts
+        pose = solution
     }
 
     enum Edit { case change, undo, redo }
@@ -132,7 +134,7 @@ final class StudioModel {
         let solution = await solver.solve(candidate, revision: request)
         guard solution.revision == request else { return }
         preview = nil
-        contacts = acceptedContacts
+        pose = acceptedPose
         guard solution.accepted else {
             message = "That flower won’t fit there."
             return
@@ -160,8 +162,8 @@ final class StudioModel {
             undoStack.append(recipe)
         }
         recipe = next
-        acceptedContacts = solution.contacts
-        contacts = solution.contacts
+        acceptedPose = solution
+        pose = solution
         if !candidate.contains(where: { $0.id == selected }) { selected = nil }
     }
 }

@@ -12,7 +12,10 @@ final class BouquetScene {
 
     let root = Entity()
     let camera = PerspectiveCamera()
-    private let compute = PetalCompute()
+    private let renderer = ShadowRenderer()
+    private var vesselMeshes: [PetalMesh] = []
+    private var lastYaw: Float?
+    private var lastSelected: UUID?
     private var flowers: [UUID: Flower] = [:]
     private var vessel: Entity?
     private let garden: Garden?
@@ -41,19 +44,23 @@ final class BouquetScene {
     func installVase(_ style: Bouquet.Vase, ribbon: Bouquet.Ribbon?) async throws {
         guard let garden else { throw CocoaError(.fileReadCorruptFile) }
         guard let index = Catalog.vessels[style.rawValue] else { throw CocoaError(.fileReadCorruptFile) }
-        let vase = try PetalMesh(surface: garden.models[index].surface, compute: nil)
+        let vase = try PetalMesh(surface: garden.models[index].surface, renderer: renderer)
         let ceramic = ModelEntity(mesh: try await MeshResource(from: vase.mesh), materials: [try material(shine: 0.85)])
         ceramic.name = "vase"
         ceramic.components.set(InputTargetComponent())
         ceramic.components.set(CollisionComponent(shapes: [
             ShapeResource.generateBox(size: [1.7, 2.45, 1.7]).offsetBy(translation: [0, 1.22, 0])
         ]))
+        var meshes = [vase]
         if let ribbon, let bowIndex = Catalog.vessels[style.rawValue + "-" + ribbon.rawValue] {
-            let bow = try PetalMesh(surface: garden.models[bowIndex].surface, compute: nil)
+            let bow = try PetalMesh(surface: garden.models[bowIndex].surface, renderer: renderer)
+            meshes.append(bow)
             ceramic.addChild(ModelEntity(mesh: try await MeshResource(from: bow.mesh), materials: [try material(shine: 0.39)]))
         }
         try Task.checkCancellation()
         vessel?.removeFromParent()
+        vesselMeshes = meshes
+        lastYaw = nil
         vessel = ceramic
         root.addChild(ceramic)
     }
@@ -75,7 +82,7 @@ final class BouquetScene {
                 throw CocoaError(.fileReadCorruptFile)
             }
             let model = garden.models[index]
-            let petals = try PetalMesh(surface: model.surface, compute: compute)
+            let petals = try PetalMesh(surface: model.surface.grown(for: stem), renderer: renderer)
             let mesh = try await MeshResource(from: petals.mesh)
             try Task.checkCancellation()
             let entity = ModelEntity(mesh: mesh, materials: [try material()])
@@ -86,6 +93,7 @@ final class BouquetScene {
             additions[stem.id] = Flower(entity: entity, petals: petals, origin: model.origin)
         }
         try Task.checkCancellation()
+        lastYaw = nil
         for (id, flower) in additions {
             flowers[id] = flower
             root.addChild(flower.entity)
@@ -97,13 +105,33 @@ final class BouquetScene {
         camera.orientation = simd_quatf(angle: -atan(Float(4.25) / 20), axis: [1, 0, 0])
         camera.position = [0, 3.55, 0] + camera.orientation.act([0, 0, camera.position.z])
         root.orientation = simd_quatf(angle: model.yaw, axis: [0, 1, 0])
+        var dirty = lastYaw != model.yaw
+        var parts = vesselMeshes
         for stem in model.stems {
             guard let flower = flowers[stem.id] else { continue }
-            flower.entity.position = stem.position
-            if let color = try? material(selected: model.selected == stem.id) {
+            let part = flower.petals
+            let planes = model.contacts[stem.id] ?? []
+            let bow = model.bends[stem.id] ?? .zero
+            if part.position != stem.position || part.planes != planes || part.bow != bow {
+                flower.entity.position = stem.position
+                part.position = stem.position
+                part.planes = planes
+                part.bow = bow
+                part.delta = stem.position - flower.origin
+                dirty = true
+            }
+            if (lastSelected != model.selected || lastYaw == nil),
+               (lastSelected == stem.id || model.selected == stem.id),
+               let color = try? material(selected: model.selected == stem.id) {
                 flower.entity.model?.materials = [color]
             }
-            flower.petals.update(model.contacts[stem.id] ?? [], delta: stem.position - flower.origin, compute: compute)
+            parts.append(part)
+        }
+        lastSelected = model.selected
+        guard dirty else { return }
+        lastYaw = model.yaw
+        if renderer?.render(parts, yaw: model.yaw) == nil {
+            for part in parts { part.updateCPU() }
         }
     }
 }
