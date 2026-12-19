@@ -7,6 +7,10 @@ final class StudioUITests: XCTestCase {
         app.launch()
         let gallery = app.buttons["Gallery"]
         XCTAssertTrue(gallery.waitForExistence(timeout: 20))
+        let starter = XCTAttachment(screenshot: app.screenshot())
+        starter.name = "Starter bouquet"
+        starter.lifetime = .keepAlways
+        add(starter)
         gallery.tap()
         app.buttons["New bouquet"].tap()
         let count = app.staticTexts["stemCount"]

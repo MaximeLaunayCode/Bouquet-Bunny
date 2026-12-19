@@ -16,6 +16,21 @@ public actor PlacementSolver {
         Self.evaluate(stems, revision: revision)
     }
 
+    // Search in the front plane first, then expand in depth for crowded vases.
+    public func suggest(_ species: Species, seed: UInt32, among stems: [Stem]) -> Stem? {
+        guard stems.count < Self.limit else { return nil }
+        var flower = Stem(species, at: [0, 5, 0], seed: seed)
+        for z: Float in [0, 1, -1, 2, -2] {
+            for y: Float in [5, 4, 6, 3.5, 6.6] {
+                for x: Float in [0, -1, 1, -2, 2, -3, 3] {
+                    flower.position = [x, y, z]
+                    if Self.isValid([flower] + stems) { return flower }
+                }
+            }
+        }
+        return nil
+    }
+
     public static func isValid(_ stems: [Stem]) -> Bool {
         evaluate(stems, revision: 0).accepted
     }

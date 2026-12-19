@@ -58,18 +58,15 @@ final class StudioModel {
             message = "This vase holds up to 60 stems."
             return
         }
-        // Try the empty spaces nearest the centre first.
-        for point: SIMD3<Float> in [[0, 5, 0], [0, 3.65, 0], [-2, 4, 0], [2, 4, 0],
-                                    [0, 6.5, 0], [-1.4, 6.35, 0], [2, 6.2, 0], [0, 5, 1.8]] {
-            let stem = Stem(species, at: point, seed: .random(in: 1...65535))
-            let candidate = recipe.stems + [stem]
-            if PlacementSolver.isValid(candidate) {
-                await commit(candidate)
-                if recipe.stems.last?.id == stem.id { selected = stem.id }
-                return
-            }
+        let current = request
+        let stem = await solver.suggest(species, seed: .random(in: 1...65535), among: recipe.stems)
+        guard current == request else { return }
+        guard let stem else {
+            message = "Move a flower to make space."
+            return
         }
-        message = "Move a flower to make space."
+        await commit(recipe.stems + [stem])
+        if recipe.stems.last?.id == stem.id { selected = stem.id }
     }
 
     func drag(id: UUID, translation: SIMD3<Float>, finished: Bool) async {

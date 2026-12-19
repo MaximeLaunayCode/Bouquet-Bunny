@@ -58,3 +58,14 @@ func reproduciblePetals(_ species: Species) throws {
     #expect(surface.indices.allSatisfy { Int($0) < surface.vertices.count })
     #expect(surface.vertices.allSatisfy { $0.normal.x.isFinite && $0.position.y.isFinite })
 }
+
+@Test func findsRoomInCrowdedVase() async throws {
+    let solver = PlacementSolver()
+    var stems = Bouquet.starter().stems
+    while stems.count < PlacementSolver.limit {
+        let next = await solver.suggest(.daisy, seed: UInt32(stems.count), among: stems)
+        stems.append(try #require(next))
+    }
+    #expect(PlacementSolver.isValid(stems))
+    #expect(await solver.suggest(.daisy, seed: 70, among: stems) == nil)
+}

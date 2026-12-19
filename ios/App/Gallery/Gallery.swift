@@ -21,8 +21,11 @@ final class Gallery {
 
     init(inMemory: Bool = false) throws {
         let database: ModelConfiguration.CloudKitDatabase
+        var storeName = "Gallery"
         #if BLOOMROOM_CLOUD
         if !inMemory, let identifier = Bundle.main.bundleIdentifier {
+            // Opting into a development container must never upload a local gallery.
+            storeName = "CloudGallery"
             database = .private("iCloud." + identifier)
         } else {
             database = .none
@@ -30,7 +33,7 @@ final class Gallery {
         #else
         database = .none
         #endif
-        let config = ModelConfiguration("Gallery", isStoredInMemoryOnly: inMemory, cloudKitDatabase: database)
+        let config = ModelConfiguration(storeName, isStoredInMemoryOnly: inMemory, cloudKitDatabase: database)
         container = try ModelContainer(for: SavedRevision.self, configurations: config)
     }
 

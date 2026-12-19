@@ -1,4 +1,4 @@
-// Pass only when building with a provisioned iCloud App ID.
+// Running this configuration on a device requires a provisioned iCloud App ID.
 CODE_SIGN_ENTITLEMENTS = Config/Bloomroom.entitlements
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) BLOOMROOM_CLOUD
 APS_ENVIRONMENT = development
