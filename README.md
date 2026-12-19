@@ -2,6 +2,8 @@
 
 A single-player 3D flower arranging game for touchscreens and computers. Use a modern browser with WebGL 2 enabled. The packaged HTML contains its assets and runs offline. On phones, opening the hosted game in a browser is usually easiest.
 
+See the [native iOS architecture and roadmap](docs/ios-architecture.md) for the proposed Apple app. The instructions below cover the current web game.
+
 ## Play
 
 - Pick a flower, plant, or decoration in the tray. Swipe the tray or use the arrows to see more.
