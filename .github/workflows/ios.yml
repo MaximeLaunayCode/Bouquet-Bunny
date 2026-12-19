@@ -22,7 +22,7 @@ jobs:
       run:
         working-directory: ios
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check toolchain and test the flower engine
@@ -43,7 +43,7 @@ jobs:
             -configuration Release -destination 'generic/platform=iOS' \
             -xcconfig Config/Cloud.xcconfig CODE_SIGNING_ALLOWED=NO build
       - name: Boot the latest available iPhone simulator
-        timeout-minutes: 5
+        timeout-minutes: 12
         run: |
           device=$(xcrun simctl list devices available --json | python3 -c '
           import json, sys
@@ -76,7 +76,7 @@ jobs:
           xcrun xcresulttool export attachments --path UI.xcresult --output-path Screenshots
       - name: Save simulator test report and screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Bloomroom-tests
           path: |

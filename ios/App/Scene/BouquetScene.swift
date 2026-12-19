@@ -65,6 +65,9 @@ final class BouquetScene {
             flower.stalk.removeFromParent()
             flowers[id] = nil
         }
+        // Prepare the whole group off-scene. MeshResource creation suspends and a
+        // new recipe may cancel this task before the last flower is ready.
+        var additions: [UUID: Flower] = [:]
         for stem in stems where flowers[stem.id] == nil {
             let petals = try PetalMesh(surface: .petals(for: stem), compute: compute)
             let mesh = try await MeshResource(from: petals.mesh)
@@ -79,9 +82,15 @@ final class BouquetScene {
             pollen.position.z = (stem.species == .peony ? 0.38 : 0.08) * stem.radius
             head.addChild(pollen)
             let stalk = ModelEntity(mesh: stalkMesh, materials: [material(0x648657)])
-            root.addChild(stalk)
-            root.addChild(head)
-            flowers[stem.id] = Flower(head: head, stalk: stalk, petals: petals, material: color)
+            let flower = Flower(head: head, stalk: stalk, petals: petals, material: color)
+            position(flower, at: stem.position)
+            additions[stem.id] = flower
+        }
+        try Task.checkCancellation()
+        for (id, flower) in additions {
+            flowers[id] = flower
+            root.addChild(flower.stalk)
+            root.addChild(flower.head)
         }
     }
 
@@ -91,14 +100,21 @@ final class BouquetScene {
         bow.isEnabled = model.recipe.ribbon != nil
         for stem in model.stems {
             guard let flower = flowers[stem.id] else { continue }
-            flower.head.position = stem.position
-            let base = SIMD3<Float>(stem.position.x * 0.1, 2.4, stem.position.z * 0.1)
-            let axis = stem.position - base
-            flower.stalk.position = (base + stem.position) / 2
-            flower.stalk.scale.y = simd_length(axis)
-            flower.stalk.orientation = simd_quatf(from: [0, 1, 0], to: simd_normalize(axis))
+            position(flower, at: stem.position)
             flower.head.model?.materials = [model.selected == stem.id ? material(0xffbe83) : flower.material]
             flower.petals.update(model.contacts[stem.id] ?? [], compute: compute)
+        }
+    }
+
+    private func position(_ flower: Flower, at point: SIMD3<Float>) {
+        flower.head.position = point
+        let base = SIMD3<Float>(point.x * 0.1, 2.4, point.z * 0.1)
+        let axis = point - base
+        let length = simd_length(axis)
+        flower.stalk.position = (base + point) / 2
+        flower.stalk.scale.y = length
+        if length > 0 {
+            flower.stalk.orientation = simd_quatf(from: [0, 1, 0], to: axis / length)
         }
     }
 

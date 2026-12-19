@@ -33,6 +33,10 @@ final class Gallery {
         #else
         database = .none
         #endif
+        if !inMemory {
+            _ = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                            appropriateFor: nil, create: true)
+        }
         let config = ModelConfiguration(storeName, isStoredInMemoryOnly: inMemory, cloudKitDatabase: database)
         container = try ModelContainer(for: SavedRevision.self, configurations: config)
     }

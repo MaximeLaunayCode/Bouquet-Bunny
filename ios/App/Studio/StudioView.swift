@@ -6,6 +6,8 @@ import SwiftUI
 struct StudioView: View {
     @Bindable var model: StudioModel
     @State private var scene = BouquetScene()
+    @State private var renderedIDs: [UUID]?
+    @State private var vaseReady = false
     @State private var galleryVisible = false
     @State private var startAngle: Float?
     @State private var startZoom: Float?
@@ -28,7 +30,16 @@ struct StudioView: View {
             .padding(.horizontal)
             GeometryReader { proxy in
                 let height = max(8, 7.7 * Float(proxy.size.height / max(1, proxy.size.width))) / model.zoom
+                let unit = proxy.size.height / CGFloat(height)
                 stage(height: height, pixels: max(1, proxy.size.height))
+                    .background {
+                        Ellipse()
+                            .fill(.brown.opacity(0.42))
+                            .frame(width: unit * 2.3, height: unit * 0.42)
+                            .blur(radius: 0.12 * unit)
+                            .offset(y: unit * 3.55)
+                    }
+                    .clipped()
             }
             HStack {
                 HStack(spacing: 0) {
@@ -54,9 +65,13 @@ struct StudioView: View {
                 HStack {
                     Text("Flowers").font(.headline)
                     Spacer()
-                    Text("\(model.recipe.stems.count) / \(PlacementSolver.limit)")
-                        .font(.caption.monospacedDigit())
-                        .accessibilityIdentifier("stemCount")
+                    if vaseReady && renderedIDs == model.recipe.stems.map(\.id) {
+                        Text("\(model.recipe.stems.count) / \(PlacementSolver.limit)")
+                            .font(.caption.monospacedDigit())
+                            .accessibilityIdentifier("stemCount")
+                    } else {
+                        ProgressView().controlSize(.small).accessibilityLabel("Arranging flowers")
+                    }
                 }
                 HStack {
                     ForEach(Species.allCases, id: \.self) { species in
@@ -107,15 +122,19 @@ struct StudioView: View {
             content.camera = .virtual
             content.add(scene.camera)
             content.add(scene.root)
-            do { try await scene.installVase() }
-            catch { model.message = "Couldn’t load the vase." }
+            do {
+                try await scene.installVase()
+                vaseReady = true
+            } catch { model.message = "Couldn’t load the vase." }
         } update: { _ in
             scene.update(model, height: height)
         }
         .task(id: model.recipe.stems.map(\.id)) {
             do {
-                try await scene.reconcile(model.recipe.stems)
+                let stems = model.recipe.stems
+                try await scene.reconcile(stems)
                 scene.update(model, height: height)
+                renderedIDs = stems.map(\.id)
             } catch is CancellationError {
                 return
             } catch { model.message = "Couldn’t load the flower meshes." }
