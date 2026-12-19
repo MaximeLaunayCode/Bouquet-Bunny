@@ -16,7 +16,7 @@ final class PetalCompute {
         self.pipeline = pipeline
     }
 
-    func update(mesh: LowLevelMesh, rest: any MTLBuffer, planes: [SIMD4<Float>]) -> Bool {
+    func update(mesh: LowLevelMesh, rest: any MTLBuffer, planes: [SIMD4<Float>], delta: SIMD3<Float>) -> Bool {
         guard let command = queue.makeCommandBuffer(),
               let encoder = command.makeComputeCommandEncoder() else { return false }
         let output = mesh.replace(bufferIndex: 0, using: command)
@@ -30,6 +30,8 @@ final class PetalCompute {
             encoder.setBytes(bytes.baseAddress!, length: bytes.count, index: 2)
         }
         encoder.setBytes(&count, length: MemoryLayout<UInt32>.size, index: 3)
+        var translation = delta
+        encoder.setBytes(&translation, length: 16, index: 4)
         encoder.dispatchThreads(
             MTLSize(width: mesh.vertexCapacity, height: 1, depth: 1),
             threadsPerThreadgroup: MTLSize(width: pipeline.threadExecutionWidth, height: 1, depth: 1)
@@ -45,6 +47,7 @@ final class PetalMesh {
     let mesh: LowLevelMesh
     private let surface: Surface
     private let rest: (any MTLBuffer)?
+    private var displacement = SIMD3<Float>.zero
     private var contacts: [SIMD4<Float>] = []
 
     init(surface: Surface, compute: PetalCompute?) throws {
@@ -56,7 +59,8 @@ final class PetalMesh {
             vertexCapacity: surface.vertices.count,
             vertexAttributes: [
                 .init(semantic: .position, format: .float3, offset: 0),
-                .init(semantic: .normal, format: .float3, offset: MemoryLayout<SIMD3<Float>>.stride)
+                .init(semantic: .normal, format: .float3, offset: 16),
+                .init(semantic: .color, format: .float4, offset: 32)
             ],
             vertexLayouts: [.init(bufferIndex: 0, bufferStride: MemoryLayout<Vertex>.stride)],
             indexCapacity: surface.indices.count,
@@ -70,15 +74,16 @@ final class PetalMesh {
             surface.vertices.withUnsafeBytes { target.copyMemory(from: $0) }
         }
         mesh.parts.replaceAll([.init(indexCount: surface.indices.count,
-                                     bounds: BoundingBox(min: [-2, -2, -2], max: [2, 3, 2]))])
+                                     bounds: BoundingBox(min: [-9, -9, -9], max: [9, 9, 9]))])
     }
 
-    func update(_ planes: [SIMD4<Float>], compute: PetalCompute?) {
-        guard contacts != planes else { return }
+    func update(_ planes: [SIMD4<Float>], delta: SIMD3<Float>, compute: PetalCompute?) {
+        guard contacts != planes || displacement != delta else { return }
+        displacement = delta
         contacts = planes
-        if let rest, let compute, compute.update(mesh: mesh, rest: rest, planes: planes) { return }
+        if let rest, let compute, compute.update(mesh: mesh, rest: rest, planes: planes, delta: delta) { return }
         mesh.withUnsafeMutableBytes(bufferIndex: 0) { target in
-            surface.flexed(against: planes).withUnsafeBytes { target.copyMemory(from: $0) }
+            surface.flexed(against: planes, delta: delta).withUnsafeBytes { target.copyMemory(from: $0) }
         }
     }
 }

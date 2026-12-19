@@ -2,9 +2,9 @@ name: Bloomroom iOS
 
 on:
   push:
-    paths: ['ios/**', '.github/workflows/ios.yml', 'shop.webp']
+    paths: ['ios/**', '.github/workflows/ios.yml', 'shop.webp', 'garden.js', 'presets.js', 'spacing.js', 'package-lock.json']
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios.yml', 'shop.webp']
+    paths: ['ios/**', '.github/workflows/ios.yml', 'shop.webp', 'garden.js', 'presets.js', 'spacing.js', 'package-lock.json']
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,7 @@ jobs:
       - name: Generate project and prepare Metal compiler
         run: |
           brew install xcodegen
+          npm ci --prefix .. --ignore-scripts --no-audit --no-fund
           xcodegen generate
           if ! xcrun metal --version; then
             xcodebuild -downloadComponent MetalToolchain

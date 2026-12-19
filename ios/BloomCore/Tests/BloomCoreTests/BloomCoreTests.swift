@@ -4,6 +4,7 @@ import Testing
 
 @Test func roundTripAndRevisionHistory() throws {
     let original = Bouquet.starter()
+    #expect(original.stems.count == 37)
     let edited = original.replacingStems(with: Array(original.stems.dropLast()))
     let data = try JSONEncoder().encode(edited)
     #expect(try Bouquet.read(data) == edited)
@@ -13,7 +14,7 @@ import Testing
     #expect(PlacementSolver.isValid(original.stems))
     for key in ["schemaVersion", "generatorVersion"] {
         var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        object[key] = 2
+        object[key] = 3
         let future = try JSONSerialization.data(withJSONObject: object)
         #expect(throws: Bouquet.ReadError.unsupportedVersion) { try Bouquet.read(future) }
     }
@@ -48,13 +49,13 @@ import Testing
     #expect(surface.flexed(against: recovery.contacts[a.id] ?? []) == surface.vertices)
 }
 
-@Test(arguments: Species.allCases)
+@Test(arguments: Species.tray)
 func reproduciblePetals(_ species: Species) throws {
     let stem = Stem(species, at: [0, 4.7, 0], seed: 9)
     let surface = Surface.petals(for: stem)
     let reopened = try JSONDecoder().decode(Stem.self, from: JSONEncoder().encode(stem))
     #expect(surface == Surface.petals(for: reopened))
-    #expect(MemoryLayout<Vertex>.stride == 32)
+    #expect(MemoryLayout<Vertex>.stride == 48)
     #expect(surface.indices.allSatisfy { Int($0) < surface.vertices.count })
     #expect(surface.vertices.allSatisfy { $0.normal.x.isFinite && $0.position.y.isFinite })
 }

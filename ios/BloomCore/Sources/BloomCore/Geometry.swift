@@ -1,14 +1,35 @@
 import Foundation
 
-// Two 16-byte slots, shared with Petals.metal. Positions are local to the bloom.
+// Three 16-byte slots, shared with Petals.metal. Positions are local to the bloom.
 public struct Vertex: Equatable, Sendable {
-    public var position: SIMD3<Float>
-    public var normal: SIMD3<Float>
+    let point: SIMD4<Float>
+    let direction: SIMD4<Float>
+    let color: SIMD4<Float>
+    public var position: SIMD3<Float> { SIMD3(point.x, point.y, point.z) }
+    public var normal: SIMD3<Float> { SIMD3(direction.x, direction.y, direction.z) }
+
+    init(position: SIMD3<Float>, normal: SIMD3<Float>) {
+        point = SIMD4(position, 1)
+        direction = SIMD4(normal, 1)
+        color = [1, 1, 1, 0]
+    }
+
+    init(_ point: SIMD4<Float>, _ direction: SIMD4<Float>, _ color: SIMD4<Float>) {
+        self.point = point
+        self.direction = direction
+        self.color = color
+    }
 }
 
 public struct Surface: Equatable, Sendable {
     public private(set) var vertices: [Vertex] = []
     public private(set) var indices: [UInt32] = []
+
+    private init() {}
+    fileprivate init(vertices: [Vertex], indices: [UInt32]) {
+        self.vertices = vertices
+        self.indices = indices
+    }
 
     mutating func patch(columns: Int, rows: Int, point: (Float, Float) -> SIMD3<Float>) {
         let start = UInt32(vertices.count)
@@ -37,7 +58,7 @@ public struct Surface: Equatable, Sendable {
         switch stem.species {
         case .daisy: (count, width) = (18, 0.19)
         case .cosmos: (count, width) = (8, 0.44)
-        case .peony: (count, width) = (10, 0.47)
+        default: (count, width) = (10, 0.47)
         }
         let layers = stem.species == .peony ? 4 : 1
         for layer in 0..<layers {
@@ -82,15 +103,54 @@ public struct Surface: Equatable, Sendable {
     }
 
     // CPU fallback and reference for the Metal kernel. Always start at rest.
-    public func flexed(against planes: [SIMD4<Float>]) -> [Vertex] {
+    public func flexed(against planes: [SIMD4<Float>], delta: SIMD3<Float> = .zero) -> [Vertex] {
         vertices.map { vertex in
             let p = vertex.position
             var factor: Float = 1
-            for plane in planes {
+            for plane in planes where vertex.direction.w > 0 {
                 let d = p.x * plane.x + p.y * plane.y + p.z * plane.z
                 if d > plane.w { factor = min(factor, plane.w / d) }
             }
-            return Vertex(position: p * factor, normal: vertex.normal)
+            let offset = delta * (vertex.point.w - 1)
+            return Vertex(SIMD4(p * factor + offset, vertex.point.w), vertex.direction, vertex.color)
+        }
+    }
+}
+
+// A template stores positions relative to its head. The fourth components
+// carry bending weights and a mask for the petal contact compute pass.
+public struct Garden: Sendable {
+    public struct Template: Sendable {
+        public let origin: SIMD3<Float>
+        public let surface: Surface
+    }
+    public let models: [Template]
+    public init(data: Data) throws {
+        let starter = Starter.stems
+        models = try data.withUnsafeBytes { bytes in
+            var offset = 0
+            func read<T>(_ type: T.Type) throws -> T {
+                guard offset + MemoryLayout<T>.stride <= bytes.count else { throw CocoaError(.fileReadCorruptFile) }
+                defer { offset += MemoryLayout<T>.stride }
+                return bytes.loadUnaligned(fromByteOffset: offset, as: T.self)
+            }
+            var result: [Template] = []
+            for id in 0..<(starter.count + 2 + Species.tray.count) {
+                let count = Int(try read(UInt32.self))
+                let length = Int(try read(UInt32.self))
+                guard count > 0, length > 0, length % 3 == 0,
+                      offset + count * 48 + length * 4 <= bytes.count else { throw CocoaError(.fileReadCorruptFile) }
+                let vertices = try (0..<count).map { _ in
+                    try Vertex(read(SIMD4<Float>.self), read(SIMD4<Float>.self), read(SIMD4<Float>.self))
+                }
+                let indices = try (0..<length).map { _ in try read(UInt32.self) }
+                guard indices.allSatisfy({ $0 < count }) else { throw CocoaError(.fileReadCorruptFile) }
+                let origin: SIMD3<Float> = (1...starter.count).contains(id) ? starter[id - 1].position
+                    : id > starter.count + 1 ? [0, 5, 0] : .zero
+                result.append(Template(origin: origin, surface: Surface(vertices: vertices, indices: indices)))
+            }
+            guard offset == bytes.count else { throw CocoaError(.fileReadCorruptFile) }
+            return result
         }
     }
 }

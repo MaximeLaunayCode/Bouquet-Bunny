@@ -1,5 +1,6 @@
 name: Bloomroom
 options:
+  preGenCommand: node garden-assets.mjs --check
   minimumXcodeGenVersion: 2.42.0
   deploymentTarget:
     iOS: "18.0"

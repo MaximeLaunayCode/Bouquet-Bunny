@@ -1,13 +1,21 @@
 import Foundation
 
 public enum Species: String, Codable, CaseIterable, Sendable {
-    case daisy, cosmos, peony
+    case daisy, cosmos, peony, fern, tulip, eucalyptus, olive, ruscus, breath, lavender, ranunculus, blue
+
+    public static let tray: [Species] = [.daisy, .cosmos, .peony]
 
     public var color: UInt32 {
         switch self {
         case .daisy: 0xfffefa
         case .cosmos: 0xff9cc4
         case .peony: 0xff657d
+        case .tulip: 0xed4c49
+        case .lavender: 0x7744ad
+        case .blue: 0x6152d6
+        case .breath: 0xfffef6
+        case .ranunculus: 0xf98b2a
+        default: 0x72934a
         }
     }
 
@@ -16,6 +24,9 @@ public enum Species: String, Codable, CaseIterable, Sendable {
         case .daisy: 0.55
         case .cosmos: 0.625
         case .peony: 0.78
+        case .ranunculus: 0.535
+        case .tulip: 0.61
+        default: 0.18
         }
     }
 }
@@ -25,16 +36,18 @@ public struct Stem: Identifiable, Codable, Equatable, Sendable {
     public let species: Species
     public let color: UInt32
     public let seed: UInt32
+    public let template: Int?
     public var position: SIMD3<Float>
     public var scale: Float
     public var turn: Float
     public var radius: Float { species.radius * scale }
 
-    public init(_ species: Species, at position: SIMD3<Float>, seed: UInt32, scale: Float = 1, turn: Float = 0) {
+    public init(_ species: Species, at position: SIMD3<Float>, seed: UInt32, scale: Float = 1, turn: Float = 0, template: Int? = nil) {
         id = UUID()
         self.species = species
         color = species.color
         self.seed = seed
+        self.template = template
         self.position = position
         self.scale = scale
         self.turn = turn
@@ -62,21 +75,14 @@ public struct Bouquet: Identifiable, Codable, Equatable, Sendable {
         revision = UUID()
         parents = []
         schemaVersion = 1
-        generatorVersion = 1
+        generatorVersion = 2
         vase = .flute
         ribbon = .pink
         self.stems = stems
     }
 
     public static func starter() -> Self {
-        Self(title: "Morning light", stems: [
-            Stem(.daisy, at: [-1.64, 5.26, 0.37], seed: 20, scale: 1.09, turn: 0.79),
-            Stem(.cosmos, at: [1.63, 5.12, 0.31], seed: 21, turn: -0.89),
-            Stem(.peony, at: [-0.46, 5.57, 0.41], seed: 19, scale: 1.08, turn: 0.72),
-            Stem(.daisy, at: [0.83, 6.02, -0.35], seed: 9),
-            Stem(.cosmos, at: [-1.05, 4.12, 1.12], seed: 8),
-            Stem(.peony, at: [0.56, 4.32, 1.15], seed: 28)
-        ])
+        Self(title: "Morning light", stems: Starter.stems)
     }
 
     // Undo and redo create new descendants. A revision already in the gallery never changes.
@@ -92,7 +98,7 @@ public struct Bouquet: Identifiable, Codable, Equatable, Sendable {
         struct Versions: Decodable { let schemaVersion, generatorVersion: Int }
         let decoder = JSONDecoder()
         let versions = try decoder.decode(Versions.self, from: data)
-        guard versions.schemaVersion == 1, versions.generatorVersion == 1 else {
+        guard versions.schemaVersion == 1, (1...2).contains(versions.generatorVersion) else {
             throw ReadError.unsupportedVersion
         }
         let recipe = try decoder.decode(Self.self, from: data)

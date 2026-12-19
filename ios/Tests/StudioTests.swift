@@ -34,3 +34,16 @@ struct StudioTests {
         #expect(Gallery.heads(records) == [left, right])
     }
 }
+
+import Foundation
+
+@Test func fullResolutionStudioAssets() throws {
+    let url = try #require(Bundle.main.url(forResource: "Garden", withExtension: "bin"))
+    let garden = try Garden(data: Data(contentsOf: url))
+    #expect(garden.models.count == 42)
+    let vertices = garden.models[1...37].reduce(0) { $0 + $1.surface.vertices.count }
+    #expect(vertices == 191298)
+    let peony = garden.models[3].surface
+    #expect(peony.vertices.count == 9368)
+    #expect(peony.flexed(against: []) == peony.vertices)
+}

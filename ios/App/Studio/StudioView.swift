@@ -74,7 +74,7 @@ struct StudioView: View {
                     }
                 }
                 HStack {
-                    ForEach(Species.allCases, id: \.self) { species in
+                    ForEach(Species.tray, id: \.self) { species in
                         Button {
                             Task { await model.add(species) }
                         } label: {
