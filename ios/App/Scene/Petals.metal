@@ -46,5 +46,7 @@ void gardenSurface(realitykit::surface_parameters params) {
     c += float3(.074,.042,.032)*(1-sky);
     c -= max(c-float3(.9),float3(0))*.44;
     c += controls.y * float3(.09,.072,.054);
-    params.surface().set_emissive_color(half3(pow(saturate(c),float3(2.2))));
+    // Compensate for highlight compression in the RealityView output.
+    float3 linear = pow(saturate((c + .055) / 1.055),float3(2.4));
+    params.surface().set_emissive_color(half3(linear * (1.07 + .24 * linear)));
 }

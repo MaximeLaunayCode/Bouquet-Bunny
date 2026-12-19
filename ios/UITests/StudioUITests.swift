@@ -13,6 +13,21 @@ final class StudioUITests: XCTestCase {
         starter.name = "Starter bouquet"
         starter.lifetime = .keepAlways
         add(starter)
+        app.buttons["Vases"].tap()
+        app.buttons["add-celadon"].tap()
+        XCTAssertTrue(count.waitForExistence(timeout: 20))
+        app.buttons["Decor"].tap()
+        app.buttons["add-sage"].tap()
+        XCTAssertTrue(count.waitForExistence(timeout: 20))
+        app.buttons["Greenery"].tap()
+        XCTAssertTrue(app.buttons["add-fern"].waitForExistence(timeout: 10))
+        let alternate = XCTAttachment(screenshot: app.screenshot())
+        alternate.name = "Celadon and sage"
+        alternate.lifetime = .keepAlways
+        add(alternate)
+        app.buttons["Collapse tray"].tap()
+        app.buttons["Flowers"].tap()
+        XCTAssertTrue(app.buttons["add-daisy"].waitForExistence(timeout: 10))
         gallery.tap()
         app.buttons["New bouquet"].tap()
         XCTAssertTrue(count.waitForExistence(timeout: 20))

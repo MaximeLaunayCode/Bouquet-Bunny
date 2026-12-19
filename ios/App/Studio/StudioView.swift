@@ -14,107 +14,137 @@ struct StudioView: View {
     private let cream = Color(red: 1, green: 0.98, blue: 0.94)
     private let rose = Color(red: 0.85, green: 0.36, blue: 0.45)
 
+    @State private var shelf: Shelf = .flowers
+    @State private var folded = false
+    @State private var confirmingClear = false
+    @State private var showHelp = false
+    private var vesselID: String { model.recipe.vase.rawValue + "-" + (model.recipe.ribbon?.rawValue ?? "") }
+
     var body: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Image(systemName: "camera.macro").foregroundStyle(rose)
-                Text("Bloomroom").font(.system(.title, design: .serif).bold())
-                Spacer()
-                Button("Gallery", systemImage: "photo.on.rectangle.angled") {
-                    galleryVisible = true
-                }
-                .labelStyle(.iconOnly)
-                .frame(width: 44, height: 44)
-                .background(cream, in: Circle())
-            }
-            .padding(.horizontal)
+        VStack(spacing: 6) {
+            header
             GeometryReader { proxy in
-                let height = max(7.5, 6.4 * Float(proxy.size.height / max(1, proxy.size.width))) / model.zoom
+                let height = max(7.5, 6.32 * Float(proxy.size.height / max(1, proxy.size.width))) / model.zoom
                 let unit = proxy.size.height / CGFloat(height)
                 stage(height: height, pixels: max(1, proxy.size.height))
                     .background {
-                        Ellipse()
-                            .fill(.brown.opacity(0.42))
-                            .frame(width: unit * 2.3, height: unit * 0.42)
-                            .blur(radius: 0.12 * unit)
-                            .offset(y: unit * 3.55)
+                        ZStack {
+                            Ellipse().fill(.brown.opacity(0.24))
+                                .frame(width: unit * 4.1, height: unit * 0.53)
+                                .offset(x: unit * 0.48).blur(radius: 0.18 * unit)
+                            Ellipse().fill(Color(red: 0.42, green: 0.17, blue: 0.06).opacity(0.61))
+                                .frame(width: unit * 2.15, height: unit * 0.43)
+                                .blur(radius: 0.10 * unit)
+                        }
+                        .offset(y: unit * 3.52)
                     }
                     .clipped()
+                    .overlay(alignment: .bottomTrailing) { zoomTools.padding(.trailing, 14) }
             }
-            HStack {
-                HStack(spacing: 0) {
-                    Button("Undo", systemImage: "arrow.uturn.backward") { Task { await model.undo() } }
-                        .disabled(!model.canUndo)
-                    Button("Redo", systemImage: "arrow.uturn.forward") { Task { await model.redo() } }
-                        .disabled(!model.canRedo)
-                    Button("Remove flower", systemImage: "trash") { Task { await model.removeSelected() } }
-                        .disabled(model.selected == nil)
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(ToolButton())
-                .background(cream, in: Capsule())
-                Spacer()
-                Button(model.zoom.formatted(.percent.precision(.fractionLength(0)))) { model.zoom = 1 }
-                    .font(.subheadline.monospacedDigit().bold())
-                    .padding(.horizontal).frame(height: 44)
-                    .background(cream, in: Capsule())
-                    .accessibilityLabel("Reset zoom")
-            }
-            .padding(.horizontal)
-            VStack(spacing: 6) {
-                HStack {
-                    Text("Flowers").font(.headline)
-                    Spacer()
-                    if vaseReady && renderedIDs == model.recipe.stems.map(\.id) {
-                        Text("\(model.recipe.stems.count) / \(PlacementSolver.limit)")
-                            .font(.caption.monospacedDigit())
-                            .accessibilityIdentifier("stemCount")
-                    } else {
-                        ProgressView().controlSize(.small).accessibilityLabel("Arranging flowers")
-                    }
-                }
-                HStack {
-                    ForEach(Species.tray, id: \.self) { species in
-                        Button {
-                            Task { await model.add(species) }
-                        } label: {
-                            VStack(spacing: 0) {
-                                artwork(species.rawValue).scaledToFit().frame(height: 56)
-                                Text(species.rawValue.capitalized).font(.caption.bold())
-                            }
-                            .frame(maxWidth: .infinity).padding(.vertical, 6)
-                            .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 16))
-                        }
-                        .accessibilityLabel("Add " + species.rawValue)
-                        .accessibilityIdentifier("add-" + species.rawValue)
-                    }
-                }
-            }
-            .padding(14)
-            .background(cream, in: RoundedRectangle(cornerRadius: 26))
-            .padding(.horizontal)
-            .padding(.bottom, 4)
+            actions
+            CollectionTray(model: model, shelf: $shelf, folded: $folded)
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color(red: 0.34, green: 0.22, blue: 0.18))
         .disabled(model.saving)
-        .background {
-            GeometryReader { proxy in
-                artwork("shop").scaledToFill()
-                    .frame(width: proxy.size.width, height: proxy.size.height)
-                    .clipped().overlay(cream.opacity(0.15))
-            }
-            .background(cream).ignoresSafeArea()
-        }
+        .background { shop.ignoresSafeArea() }
         .task { await model.open(model.recipe) }
         .sheet(isPresented: $galleryVisible) { GalleryView(model: model) }
+        .confirmationDialog("Clear this bouquet?", isPresented: $confirmingClear, titleVisibility: .visible) {
+            Button("Remove all stems", role: .destructive) { Task { await model.clear() } }
+        }
+        .alert("How to arrange", isPresented: $showHelp) {
+            Button("Got it") {}
+        } message: {
+            Text("Pick a flower or decoration from the tray. Drag a stem to move it. Drag the vase to rotate, or tap it to choose another vase. Pinch to zoom. Tap a bow again to untie it. Your edits save automatically in Gallery.")
+        }
         .alert("Bloomroom", isPresented: Binding(get: { model.message != nil }, set: { _ in model.message = nil })) {
             Button("OK") { model.message = nil }
         } message: { Text(model.message ?? "") }
     }
 
-    private func artwork(_ name: String) -> Image {
-        Image(uiImage: UIImage(named: name + ".webp") ?? UIImage()).resizable()
+    private var shop: some View {
+        GeometryReader { proxy in
+            let table = (proxy.size.height - (folded ? 78 : 168)) * 0.685
+            let lower = proxy.size.height - table
+            let width = max(proxy.size.width, table * 1.83)
+            let plate = Image(uiImage: UIImage(named: "shop.webp") ?? UIImage()).resizable()
+            VStack(spacing: 0) {
+                plate.frame(width: width, height: table / 0.615)
+                    .frame(height: table, alignment: .top).clipped()
+                plate.frame(width: width, height: lower / 0.385)
+                    .frame(height: lower, alignment: .bottom).clipped()
+            }
+            .frame(width: proxy.size.width).clipped()
+            .overlay(LinearGradient(colors: [cream.opacity(0.18), .clear], startPoint: .top, endPoint: .center))
+        }
+        .background(cream)
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Image("Brand.png").resizable().frame(width: 32, height: 32)
+            Text("Bloomroom").font(.custom("Fraunces-SemiBold", size: 26)).tracking(-1.2)
+                .lineLimit(1).minimumScaleFactor(0.75).shadow(color: cream, radius: 5)
+            Spacer(minLength: 0)
+            Button("How to play", systemImage: "questionmark.circle") { showHelp = true }
+                .frame(width: 42, height: 42).background(cream, in: Circle())
+            Button("Gallery", systemImage: "photo.on.rectangle.angled") { galleryVisible = true }
+                .frame(width: 42, height: 42).foregroundStyle(.white)
+                .background(rose.gradient, in: Circle()).shadow(color: rose, radius: 1, y: 2)
+        }
+        .labelStyle(.iconOnly).font(.system(size: 19, weight: .medium))
+        .padding(.horizontal, 14)
+    }
+
+    private var zoomTools: some View {
+        VStack(spacing: 0) {
+            Button("Zoom in", systemImage: "plus.magnifyingglass") { model.zoom = min(3.5, model.zoom * 1.25) }
+                .disabled(model.zoom >= 3.5).frame(width: 40, height: 40)
+            Button(model.zoom.formatted(.percent.precision(.fractionLength(0)))) { model.zoom = 1 }
+                .font(.custom("DMSans-SemiBold", size: 12)).frame(height: 30)
+                .accessibilityLabel("Reset zoom")
+            Button("Zoom out", systemImage: "minus.magnifyingglass") { model.zoom = max(1, model.zoom / 1.25) }
+                .disabled(model.zoom <= 1).frame(width: 40, height: 40)
+        }
+        .labelStyle(.iconOnly).padding(2).background(cream, in: Capsule())
+        .shadow(color: .brown.opacity(0.17), radius: 5, y: 3)
+    }
+
+    private var actions: some View {
+        HStack {
+            HStack(spacing: 0) {
+                Button("Undo", systemImage: "arrow.uturn.backward") { Task { await model.undo() } }
+                    .disabled(!model.canUndo)
+                Button("Redo", systemImage: "arrow.uturn.forward") { Task { await model.redo() } }
+                    .disabled(!model.canRedo)
+                Divider().frame(height: 21)
+                Button(model.selected == nil ? "Clear bouquet" : "Remove flower", systemImage: "trash") {
+                    if model.selected == nil { confirmingClear = true }
+                    else { Task { await model.removeSelected() } }
+                }.foregroundStyle(rose).disabled(model.stems.isEmpty)
+            }
+            .background(cream, in: Capsule())
+            Spacer()
+            VStack(spacing: 1) {
+                Text(model.selected == nil ? "Drag to rotate" : "Drag to move")
+                    .font(.custom("DMSans-SemiBold", size: 13))
+                if vaseReady && renderedIDs == model.recipe.stems.map(\.id) {
+                    Text("\(model.recipe.stems.count) / \(PlacementSolver.limit)")
+                        .font(.caption2.monospacedDigit()).accessibilityIdentifier("stemCount")
+                } else { ProgressView().controlSize(.mini) }
+            }
+            Spacer()
+            if model.selected == nil {
+                Button("Surprise me", systemImage: "dice") { Task { await model.surprise() } }
+                    .foregroundStyle(rose).background(cream, in: Circle())
+            } else {
+                Button("Done editing", systemImage: "checkmark") { model.selected = nil }
+                    .foregroundStyle(.white).background(rose, in: Circle())
+            }
+        }
+        .labelStyle(.iconOnly).buttonStyle(ToolButton())
+        .padding(.horizontal, 14)
     }
 
     private func stage(height: Float, pixels: CGFloat) -> some View {
@@ -122,12 +152,17 @@ struct StudioView: View {
             content.camera = .virtual
             content.add(scene.camera)
             content.add(scene.root)
-            do {
-                try await scene.installVase()
-                vaseReady = true
-            } catch { model.message = "Couldn’t load the vase." }
         } update: { _ in
             scene.update(model, height: height)
+        }
+        .task(id: vesselID) {
+            vaseReady = false
+            do {
+                try await scene.installVase(model.recipe.vase, ribbon: model.recipe.ribbon)
+                vaseReady = true
+            } catch is CancellationError {
+                return
+            } catch { model.message = "Couldn’t load the vase." }
         }
         .task(id: model.recipe.stems.map(\.id)) {
             do {
@@ -149,6 +184,11 @@ struct StudioView: View {
                 }
             }
             .onEnded { value in
+                if value.entity.name == "vase", abs(value.translation.width) < 4, abs(value.translation.height) < 4 {
+                    shelf = .vases
+                    folded = false
+                    model.selected = nil
+                }
                 startAngle = nil
                 if let id = UUID(uuidString: value.entity.name) {
                     move(id, value.translation, height / Float(pixels), finished: true)
@@ -171,8 +211,9 @@ struct StudioView: View {
 }
 
 private struct ToolButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.frame(width: 44, height: 44).opacity(configuration.isPressed ? 0.5 : 1)
+        configuration.label.frame(width: 44, height: 44).opacity(!enabled ? 0.32 : configuration.isPressed ? 0.5 : 1)
     }
 }
 

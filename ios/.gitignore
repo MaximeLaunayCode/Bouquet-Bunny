@@ -11,3 +11,4 @@ build/
 *.mobileprovision
 *.p8
 App/Resources/Garden.bin
+App/Resources/*.webp

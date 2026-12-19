@@ -2,9 +2,9 @@ name: Bloomroom iOS
 
 on:
   push:
-    paths: ['ios/**', '.github/workflows/ios.yml', 'shop.webp', 'garden.js', 'presets.js', 'spacing.js', 'package-lock.json']
+    paths: ['ios/**', '.github/workflows/ios.yml', 'shop.webp', 'icons.json', 'garden.js', 'presets.js', 'spacing.js', 'package-lock.json']
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios.yml', 'shop.webp', 'garden.js', 'presets.js', 'spacing.js', 'package-lock.json']
+    paths: ['ios/**', '.github/workflows/ios.yml', 'shop.webp', 'icons.json', 'garden.js', 'presets.js', 'spacing.js', 'package-lock.json']
   workflow_dispatch:
 
 permissions:

@@ -7,8 +7,8 @@ final class StudioModel {
     let gallery: Gallery
     private let solver = PlacementSolver()
     private var request = 0
-    private var undoStack: [[Stem]] = []
-    private var redoStack: [[Stem]] = []
+    private var undoStack: [Bouquet] = []
+    private var redoStack: [Bouquet] = []
     private var acceptedContacts: [UUID: [SIMD4<Float>]] = [:]
     private(set) var recipe: Bouquet
     private(set) var preview: [Stem]?
@@ -88,18 +88,43 @@ final class StudioModel {
     enum Edit { case change, undo, redo }
 
     func undo() async {
-        if let previous = undoStack.last { await commit(previous, action: .undo) }
+        if let previous = undoStack.last { await commit(previous.stems, design: previous, action: .undo) }
     }
 
     func redo() async {
-        if let next = redoStack.last { await commit(next, action: .redo) }
+        if let next = redoStack.last { await commit(next.stems, design: next, action: .redo) }
     }
 
     func removeSelected() async {
         await commit(recipe.stems.filter { $0.id != selected })
     }
 
-    private func commit(_ candidate: [Stem], action: Edit = .change) async {
+    func choose(_ vase: Bouquet.Vase) async {
+        var design = recipe
+        design.vase = vase
+        await commit(design.stems, design: design)
+    }
+
+    func toggle(_ ribbon: Bouquet.Ribbon) async {
+        var design = recipe
+        design.ribbon = recipe.ribbon == ribbon ? nil : ribbon
+        await commit(design.stems, design: design)
+    }
+
+    func clear() async {
+        await commit([])
+    }
+
+    func surprise() async {
+        var design = recipe
+        design.vase = Bouquet.Vase.allCases.randomElement() ?? .flute
+        design.ribbon = Bouquet.Ribbon.allCases.randomElement()
+        let count = Int.random(in: 15...30)
+        let keep = Set(Starter.stems.map(\.seed).shuffled().prefix(count))
+        await commit(Starter.stems.filter { keep.contains($0.seed) }, design: design)
+    }
+
+    private func commit(_ candidate: [Stem], design: Bouquet? = nil, action: Edit = .change) async {
         guard !saving else { return }
         saving = true
         defer { saving = false }
@@ -112,8 +137,11 @@ final class StudioModel {
             message = "That flower won’t fit there."
             return
         }
-        guard candidate != recipe.stems else { return }
-        let next = recipe.replacingStems(with: candidate)
+        let style = design ?? recipe
+        guard candidate != recipe.stems || style.vase != recipe.vase || style.ribbon != recipe.ribbon else { return }
+        var next = recipe.replacingStems(with: candidate)
+        next.vase = style.vase
+        next.ribbon = style.ribbon
         do {
             try gallery.save(next)
         } catch {
@@ -122,14 +150,14 @@ final class StudioModel {
         }
         switch action {
         case .change:
-            undoStack.append(recipe.stems)
+            undoStack.append(recipe)
             redoStack.removeAll()
         case .undo:
             undoStack.removeLast()
-            redoStack.append(recipe.stems)
+            redoStack.append(recipe)
         case .redo:
             redoStack.removeLast()
-            undoStack.append(recipe.stems)
+            undoStack.append(recipe)
         }
         recipe = next
         acceptedContacts = solution.contacts

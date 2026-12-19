@@ -135,7 +135,7 @@ public struct Garden: Sendable {
                 return bytes.loadUnaligned(fromByteOffset: offset, as: T.self)
             }
             var result: [Template] = []
-            for id in 0..<(starter.count + 2 + Species.tray.count) {
+            for id in 0..<Catalog.count {
                 let count = Int(try read(UInt32.self))
                 let length = Int(try read(UInt32.self))
                 guard count > 0, length > 0, length % 3 == 0,
@@ -146,7 +146,7 @@ public struct Garden: Sendable {
                 let indices = try (0..<length).map { _ in try read(UInt32.self) }
                 guard indices.allSatisfy({ $0 < count }) else { throw CocoaError(.fileReadCorruptFile) }
                 let origin: SIMD3<Float> = (1...starter.count).contains(id) ? starter[id - 1].position
-                    : id > starter.count + 1 ? [0, 5, 0] : .zero
+                    : (39..<(39 + Species.tray.count)).contains(id) ? [0, 5, 0] : .zero
                 result.append(Template(origin: origin, surface: Surface(vertices: vertices, indices: indices)))
             }
             guard offset == bytes.count else { throw CocoaError(.fileReadCorruptFile) }

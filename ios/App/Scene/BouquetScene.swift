@@ -14,7 +14,7 @@ final class BouquetScene {
     let camera = PerspectiveCamera()
     private let compute = PetalCompute()
     private var flowers: [UUID: Flower] = [:]
-    private let bow = Entity()
+    private var vessel: Entity?
     private let garden: Garden?
     private let shader: CustomMaterial?
 
@@ -38,19 +38,24 @@ final class BouquetScene {
         return result
     }
 
-    func installVase() async throws {
+    func installVase(_ style: Bouquet.Vase, ribbon: Bouquet.Ribbon?) async throws {
         guard let garden else { throw CocoaError(.fileReadCorruptFile) }
-        let vase = try PetalMesh(surface: garden.models[0].surface, compute: nil)
+        guard let index = Catalog.vessels[style.rawValue] else { throw CocoaError(.fileReadCorruptFile) }
+        let vase = try PetalMesh(surface: garden.models[index].surface, compute: nil)
         let ceramic = ModelEntity(mesh: try await MeshResource(from: vase.mesh), materials: [try material(shine: 0.85)])
         ceramic.name = "vase"
         ceramic.components.set(InputTargetComponent())
         ceramic.components.set(CollisionComponent(shapes: [
             ShapeResource.generateBox(size: [1.7, 2.45, 1.7]).offsetBy(translation: [0, 1.22, 0])
         ]))
-        let ribbon = try PetalMesh(surface: garden.models[38].surface, compute: nil)
-        bow.addChild(ModelEntity(mesh: try await MeshResource(from: ribbon.mesh), materials: [try material(shine: 0.39)]))
+        if let ribbon, let bowIndex = Catalog.vessels[style.rawValue + "-" + ribbon.rawValue] {
+            let bow = try PetalMesh(surface: garden.models[bowIndex].surface, compute: nil)
+            ceramic.addChild(ModelEntity(mesh: try await MeshResource(from: bow.mesh), materials: [try material(shine: 0.39)]))
+        }
+        try Task.checkCancellation()
+        vessel?.removeFromParent()
+        vessel = ceramic
         root.addChild(ceramic)
-        root.addChild(bow)
     }
 
     func reconcile(_ stems: [Stem]) async throws {
@@ -92,7 +97,6 @@ final class BouquetScene {
         camera.orientation = simd_quatf(angle: -atan(Float(4.25) / 20), axis: [1, 0, 0])
         camera.position = [0, 3.55, 0] + camera.orientation.act([0, 0, camera.position.z])
         root.orientation = simd_quatf(angle: model.yaw, axis: [0, 1, 0])
-        bow.isEnabled = model.recipe.ribbon != nil
         for stem in model.stems {
             guard let flower = flowers[stem.id] else { continue }
             flower.entity.position = stem.position

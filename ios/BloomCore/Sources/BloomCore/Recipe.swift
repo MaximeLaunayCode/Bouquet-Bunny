@@ -3,7 +3,10 @@ import Foundation
 public enum Species: String, Codable, CaseIterable, Sendable {
     case daisy, cosmos, peony, fern, tulip, eucalyptus, olive, ruscus, breath, lavender, ranunculus, blue
 
-    public static let tray: [Species] = [.daisy, .cosmos, .peony]
+    case sunflower, rose, lily, aster, poppy, gerbera, zantedeschia
+    case willow, berries, wheat, monarch, pearl, heart, star
+
+    public static let tray = Catalog.tray
 
     public var color: UInt32 {
         switch self {
@@ -24,6 +27,10 @@ public enum Species: String, Codable, CaseIterable, Sendable {
         case .daisy: 0.55
         case .cosmos: 0.625
         case .peony: 0.78
+        case .sunflower, .lily: 0.78
+        case .rose, .gerbera, .monarch: 0.67
+        case .aster, .poppy, .heart, .star: 0.54
+        case .zantedeschia: 0.84
         case .ranunculus: 0.535
         case .tulip: 0.61
         default: 0.18
@@ -55,8 +62,8 @@ public struct Stem: Identifiable, Codable, Equatable, Sendable {
 }
 
 public struct Bouquet: Identifiable, Codable, Equatable, Sendable {
-    public enum Vase: String, Codable, Sendable { case flute }
-    public enum Ribbon: String, Codable, Sendable { case pink }
+    public enum Vase: String, Codable, CaseIterable, Sendable { case flute, celadon, blush, clay, porcelain, sky, lilac }
+    public enum Ribbon: String, Codable, CaseIterable, Sendable { case pink, cream, sage, wine }
     public enum ReadError: Error { case unsupportedVersion, invalidPlacement }
 
     public let id: UUID

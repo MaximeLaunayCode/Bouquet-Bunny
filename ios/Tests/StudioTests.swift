@@ -26,6 +26,20 @@ struct StudioTests {
         #expect(try gallery.latest().revision == model.recipe.revision)
     }
 
+    @Test func vaseAndRibbonChangesSurviveHistory() async throws {
+        let gallery = try Gallery(inMemory: true)
+        let model = try StudioModel(gallery: gallery)
+        await model.choose(.porcelain)
+        await model.toggle(.sage)
+        await model.toggle(.sage)
+        #expect(model.recipe.ribbon == nil)
+        await model.undo()
+        #expect(model.recipe.ribbon == .sage)
+        #expect(model.recipe.vase == .porcelain)
+        await model.redo()
+        #expect(try gallery.latest() == model.recipe)
+    }
+
     @Test func galleryKeepsSiblingRevisions() throws {
         let parent = Bouquet.starter()
         let left = parent.replacingStems(with: [])
@@ -40,7 +54,17 @@ import Foundation
 @Test func fullResolutionStudioAssets() throws {
     let url = try #require(Bundle.main.url(forResource: "Garden", withExtension: "bin"))
     let garden = try Garden(data: Data(contentsOf: url))
-    #expect(garden.models.count == 42)
+    #expect(garden.models.count == 98)
+    #expect(Set(Species.tray) == Set(Species.allCases))
+    for vase in Bouquet.Vase.allCases {
+        #expect(Catalog.vessels[vase.rawValue] != nil)
+        for ribbon in Bouquet.Ribbon.allCases {
+            #expect(Catalog.vessels[vase.rawValue + "-" + ribbon.rawValue] != nil)
+        }
+    }
+    for key in Catalog.names.keys {
+        #expect(Bundle.main.url(forResource: key, withExtension: "webp") != nil)
+    }
     let vertices = garden.models[1...37].reduce(0) { $0 + $1.surface.vertices.count }
     #expect(vertices == 191298)
     let peony = garden.models[3].surface
