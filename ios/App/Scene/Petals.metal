@@ -46,7 +46,13 @@ void gardenSurface(realitykit::surface_parameters params) {
     c += float3(.074,.042,.032)*(1-sky);
     c -= max(c-float3(.9),float3(0))*.44;
     c += controls.y * float3(.09,.072,.054);
-    // Compensate for highlight compression in the RealityView output.
+    // RealityView boosts chroma and compresses bright whites relative to
+    // the web framebuffer. Preserve the lighter petal edges and ceramic.
+    float peak = max(c.r, max(c.g, c.b));
+    float luma = dot(c, float3(.2126, .7152, .0722));
+    c = mix(c, float3(luma), .055f);
+    c = mix(c, float3(peak), controls.x > .1 && controls.x < .5 ? .19f : .115f);
     float3 linear = pow(saturate((c + .055) / 1.055),float3(2.4));
-    params.surface().set_emissive_color(half3(linear * (1.07 + .24 * linear)));
+    float whites = smoothstep(.60f, .92f, min(c.r, min(c.g, c.b)));
+    params.surface().set_emissive_color(half3(linear * (1.07 + .24 * linear + .23 * whites)));
 }

@@ -83,7 +83,7 @@ struct StudioView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Image("Brand.png").resizable().frame(width: 32, height: 32)
+            Image("Brand").resizable().accessibilityHidden(true).frame(width: 32, height: 32)
             Text("Bloomroom").font(.custom("Fraunces-SemiBold", size: 26)).tracking(-1.2)
                 .lineLimit(1).minimumScaleFactor(0.75).shadow(color: cream, radius: 5)
             Spacer(minLength: 0)
