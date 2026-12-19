@@ -29,7 +29,7 @@ struct StudioView: View {
             }
             .padding(.horizontal)
             GeometryReader { proxy in
-                let height = max(8, 7.7 * Float(proxy.size.height / max(1, proxy.size.width))) / model.zoom
+                let height = max(7.5, 6.4 * Float(proxy.size.height / max(1, proxy.size.width))) / model.zoom
                 let unit = proxy.size.height / CGFloat(height)
                 stage(height: height, pixels: max(1, proxy.size.height))
                     .background {

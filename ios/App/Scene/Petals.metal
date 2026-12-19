@@ -29,7 +29,7 @@ kernel void flexPetals(device const Vertex *rest [[buffer(0)]],
 // reference shader writes display RGB directly into the WebGL framebuffer.
 [[visible]]
 void gardenSurface(realitykit::surface_parameters params) {
-    float4 vertex = params.geometry().color();
+    float4 pigment = params.geometry().color();
     float4 controls = params.uniforms().custom_parameter();
     float3 n = normalize(params.geometry().normal());
     float3 eye = float3(0,.208,.978);
@@ -39,10 +39,10 @@ void gardenSurface(realitykit::surface_parameters params) {
     float lit = dot(n,light);
     float diff = .769 + .151*sky + .21*lit + .045*abs(lit);
     float spec = pow(max(0.f,dot(n,normalize(eye+light))),controls.x>.5 ? 54.f : 13.f);
-    float3 c = vertex.rgb*(float3(.99,.949,.968)*diff + float3(.04,.035,.01)*sky);
+    float3 c = pigment.rgb*(float3(.99,.949,.968)*diff + float3(.04,.035,.01)*sky);
     c += float3(1,.91,.73)*(.055+controls.x*.34)*spec;
     c += pow(max(0.f,1.f-dot(n,eye)),3.f)*float3(.19,.132,.102)*(.6+sky);
-    c *= mix(float3(1),float3(.79,.705,.766),vertex.a);
+    c *= mix(float3(1),float3(.79,.705,.766),pigment.a);
     c += float3(.074,.042,.032)*(1-sky);
     c -= max(c-float3(.9),float3(0))*.44;
     c += controls.y * float3(.09,.072,.054);
