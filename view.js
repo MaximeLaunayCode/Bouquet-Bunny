@@ -274,9 +274,9 @@ export function createView(canvas,thumb=false){
    render()
    return true
  }
- function dimensions(){
+ function dimensions(tight=false){
    // Measure the resolved bouquet before framing either the game or its photo.
-   let width=3.72,height=7.08
+   let width=tight?2.12:3.72,height=tight?5.15:7.08
    const c=Math.cos(angle),s=Math.sin(angle)
    for(const m of group.children){
      if(typeof m.name!=='number')continue

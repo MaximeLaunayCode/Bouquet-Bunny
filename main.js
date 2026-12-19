@@ -1,12 +1,12 @@
 import {cameraControls} from './zoom'
-import {Hand,ZoomIn,ZoomOut,createElement,Flower2,Leaf,Sparkles,Amphora,Undo2,Redo2,Trash2,VolumeX,Volume2,Camera,ChevronLeft,ChevronRight,Rotate3d,Plus,Minus,X,Check,CircleHelp,Dices,RotateCw,Download,BringToFront,SendToBack} from 'lucide'
+import {ChevronDown,Hand,ZoomIn,ZoomOut,createElement,Flower2,Leaf,Sparkles,Amphora,Undo2,Redo2,Trash2,VolumeX,Volume2,Camera,ChevronLeft,ChevronRight,Rotate3d,Plus,Minus,X,Check,CircleHelp,Dices,RotateCw,Download,BringToFront,SendToBack} from 'lucide'
 import {createView} from './view'
 import {initial,standard} from './presets'
 import {flowers,greens,decor,pots,bows} from './garden'
 import thumbs from './icons.json'
 const $=id=>document.getElementById(id)
 const icon=node=>createElement(node,{'aria-hidden':'true'})
-for(let [id,node] of Object.entries({panView:Hand,zoomIn:ZoomIn,zoomOut:ZoomOut,help:CircleHelp,sound:VolumeX,save:Camera,undo:Undo2,redo:Redo2,clear:Trash2,mix:Dices,prev:ChevronLeft,next:ChevronRight,close:X,smaller:Minus,larger:Plus,twist:RotateCw,forward:BringToFront,backward:SendToBack,remove:Trash2,done:Check})){
+for(let [id,node] of Object.entries({fold:ChevronDown,panView:Hand,zoomIn:ZoomIn,zoomOut:ZoomOut,help:CircleHelp,sound:VolumeX,save:Camera,undo:Undo2,redo:Redo2,clear:Trash2,mix:Dices,prev:ChevronLeft,next:ChevronRight,close:X,smaller:Minus,larger:Plus,twist:RotateCw,forward:BringToFront,backward:SendToBack,remove:Trash2,done:Check})){
  $(id).prepend(icon(node));$(id).setAttribute('aria-label',$(id).title)
 }
 const scene=$('scene'),list=$('list'),modal=$('modal'),hint=$('hint')
@@ -53,11 +53,21 @@ const zoom=cameraControls(scene,view,()=>!drag&&!modal.open,()=>{
  }
 })
 let W,H,extent
-const dimensions=view.dimensions
+const portrait=matchMedia('(max-width:680px) and (orientation:portrait)')
+const dimensions=()=>view.dimensions(portrait.matches)
+function foldTray(folded){
+ if(document.documentElement.classList.contains('folded')===folded)return
+ document.documentElement.classList.toggle('folded',folded)
+ $('fold').setAttribute('aria-expanded',String(!folded))
+ $('fold').setAttribute('aria-label',$('fold').title=folded?'Expand tray':'Collapse tray')
+ resize(true)
+}
+$('fold').onclick=()=>foldTray(!document.documentElement.classList.contains('folded'))
+portrait.onchange=()=>foldTray(false)
 function resize(evt){
  W=scene.clientWidth;H=$('stage').clientHeight
- let basePad=H<380?26:W<680?69:74
- let topPad=W<680?65:Math.min(41,H*.042)
+ let basePad=portrait.matches?55:H<380?26:W<680?69:74
+ let topPad=portrait.matches?document.querySelector('header').getBoundingClientRect().bottom+6:W<680?65:Math.min(41,H*.042)
  let [width,height]=dimensions(); extent=[width,height]
  let px=Math.min((H-basePad-topPad)/height,W/(width*2))
  const bottom=(basePad+Math.max(0,H-basePad-topPad-height*px)*.45)/H
@@ -88,6 +98,7 @@ function highlights(){
 }
 const cardSets=[]
 function tab(i){
+ foldTray(false)
  Array.from(document.querySelector('nav').children).forEach((el,j)=>el.setAttribute('aria-pressed',i===j))
  if(!cardSets[i])cardSets[i]=Object.keys(categories[i][2]).map((k,j)=>{
   const el=document.createElement('button')
@@ -303,7 +314,7 @@ $('save').onclick=()=>{
  select(null)
  const photo=document.createElement('canvas'),ctx=photo.getContext('2d')
  photo.width=1400;photo.height=1600
- const [width,height]=dimensions(),photoUnits=Math.max(8.9,(width*2+.18)*8/7,height/.823),f=photo.height/photoUnits,dy=photo.height*.88
+ const [width,height]=view.dimensions(),photoUnits=Math.max(8.9,(width*2+.18)*8/7,height/.823),f=photo.height/photoUnits,dy=photo.height*.88
  const bg=new Image()
  bg.onload=()=>{
    let w=photo.height*1.6
@@ -349,3 +360,8 @@ tab(0);resize();update()
 if(window.requestIdleCallback)requestIdleCallback(()=>view.prepare(state.stems),{timeout:1000})
 else setTimeout(()=>view.prepare(state.stems),180)
 window.addEventListener('resize',resize)
+// Safari can scroll into the scenery below the tray when focusing a card.
+// Keep the game anchored without interfering with the horizontal card list.
+window.addEventListener('scroll',()=>{
+ if(window.scrollY && (window.visualViewport?.scale??1)===1)window.scrollTo(0,0)
+},{passive:true})

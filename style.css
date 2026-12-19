@@ -1,10 +1,10 @@
 @font-face{font-family:DM;src:url(FONTDM)}
 @font-face{font-family:Fraunces;src:url(FONTF)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{--ink:#57382e;--rose:#d95c73;--cream:#fffaf0;--edge:clamp(15px,2.4vw,48px);--tray:clamp(168px,22.5vh,212px);--gap:clamp(12px,2.6vh,28px);--under:calc(var(--tray) + var(--gap) + env(safe-area-inset-bottom));--button:48px;--soft:0 6px 19px #68331322,0 2px 3px #8f51211a;--tile:clamp(99px,12.7vh,127px)}
+:root{--ink:#57382e;--rose:#d95c73;--cream:#fffaf0;--edge:clamp(15px,2.4vw,48px);--tray:clamp(168px,22.5vh,212px);--gap:clamp(12px,2.6vh,28px);--dock:calc(var(--gap) + env(safe-area-inset-bottom));--under:calc(var(--tray) + var(--dock));--button:48px;--soft:0 6px 19px #68331322,0 2px 3px #8f51211a;--tile:clamp(99px,12.7vh,127px)}
 /* Paint the browser canvas as well as the playable viewport. Safari can
    sample this layer through its translucent bars during viewport changes. */
-html{--art:url(SHOP);--above:0px;--below:0px;background:#f8deb4 var(--art) center / cover no-repeat;min-height:100lvh;overflow:hidden;overscroll-behavior:none}
+html{--art:url(SHOP);--above:0px;--below:0px;background:#f8deb4 var(--art) center / cover no-repeat;height:100dvh;overflow:hidden;overflow:clip;overscroll-behavior:none}
 /* Keep the scenery in the document so iOS can composite it beneath
    browser controls. Clip scaled layers independently of the page. */
 body{position:relative;margin:0;color:var(--ink);font:16px DM,Arial,sans-serif;overflow:visible;width:100vw;height:100dvh;user-select:none;overscroll-behavior:none}
@@ -48,7 +48,7 @@ header{isolation:isolate}
 #mix svg,#remove,#clear{color:#d35e71}
 #hint,#toast{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);gap:8px;font-size:14px;white-space:nowrap;color:#714728;text-shadow:0 1px 2px #fff6cf;line-height:30px}
 #hint svg{width:23px}
-#picker{position:absolute;bottom:calc(var(--gap) + env(safe-area-inset-bottom));height:var(--tray);left:50%;transform:translateX(-50%);border-radius:32px;width:min(calc(100% - 2 * var(--edge)),1120px);background:#fffaf0;box-shadow:0 13px 36px #71371a33,0 2px 3px #71371a16;display:flex;flex-direction:column;justify-content:space-evenly}
+#picker{position:absolute;bottom:var(--dock);height:var(--tray);left:50%;transform:translateX(-50%);border-radius:32px;width:min(calc(100% - 2 * var(--edge)),1120px);background:#fffaf0;box-shadow:0 13px 36px #71371a33,0 2px 3px #71371a16;display:flex;flex-direction:column;justify-content:space-evenly}
 body:before{content:"";position:absolute;bottom:0;height:calc(var(--under) + 2px);left:0;right:0;background:linear-gradient(180deg,#efbd83,#ecb177 70%,#d1945b)}
 nav{justify-content:center;gap:12px}
 nav button{padding:0 20px;height:clamp(37px,5vh,45px);font-size:16px;color:#81604e}
@@ -182,3 +182,21 @@ dialog .row{justify-content:center}
 }
 
 .card[data-key="zantedeschia"]{font-size:12px;background-color:#e3efdb}
+
+#fold{display:none}
+@media(max-width:680px) and (orientation:portrait){
+ :root{--dock:max(6px,min(34px,env(safe-area-inset-bottom)));--tray:clamp(116px,17dvh,136px);--tile:calc(var(--tray) - 48px)}
+ #picker{border-radius:20px;width:calc(100% - 12px)}
+ #picker nav{padding-right:36px}
+ #picker nav button{padding:0 5px;font-size:12px;gap:3px}
+ #fold{display:flex;position:absolute;right:3px;top:2px;min-width:34px;width:34px;height:34px;color:#855e4e}
+ .card{padding-bottom:4px}
+ .card img{height:calc(100% - 16px)}
+ #actions,#edit{bottom:calc(var(--under) + 6px)}
+ #zoom{bottom:59px}
+ :root.folded{--tray:44px}
+ .folded #strip{display:none}
+ .folded #fold{top:4px}
+ .folded #fold svg{transform:rotate(180deg)}
+}
+@media(max-width:380px) and (orientation:portrait){#picker nav button svg{display:none}}
