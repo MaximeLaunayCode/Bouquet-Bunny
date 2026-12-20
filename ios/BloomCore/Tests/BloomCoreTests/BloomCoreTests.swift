@@ -102,3 +102,25 @@ func reproduciblePetals(_ species: Species) throws {
     #expect(bent[2].position.z == 0.5)
     #expect(surface.flexed(against: []) == surface.vertices)
 }
+
+@Test func validationAgreesWithRelease() async {
+    let solver = PlacementSolver()
+    var stems = Starter.stems
+    for i in 0..<80 {
+        stems[0].position.x = -3.4 + Float(i)*0.09
+        let result = await solver.solve(stems,revision:i)
+        #expect(PlacementSolver.isValid(stems) == result.accepted)
+    }
+}
+
+@Test func localLeafCurlLeavesOtherAttachmentsIntact() {
+    let leaf = Vertex([1,-1,0,0.5], [0,1,0,-1], .one)
+    let other = Vertex([1,-1,0,0.7], [0,1,0,-1], .one)
+    let root = Vertex([0,-1,0,0.5], [0,1,0,0], .one)
+    let surface = Surface(vertices:[leaf,other,root],indices:[0,1,2])
+    let posed = surface.flexed(against:[],curls:[[0,0,0.2,0.5]])
+    #expect(posed[0].position.z == 0.2)
+    #expect(posed[1] == other)
+    #expect(posed[2] == root)
+    #expect(surface.flexed(against:[]) == surface.vertices)
+}

@@ -32,6 +32,7 @@ extension Surface {
         let growth = Growth(seed: stem.seed)
         let rigid = [.monarch, .heart, .star, .pearl].contains(stem.species)
         let clustered = vertices.contains { $0.direction.w == 2 }
+        let branch = stem.growthVersion == 2 && (Catalog.greenery.contains(stem.species) || stem.species == .pearl)
         let turn = stem.turn
         let tilt = rigid ? 0 : growth.tilt
         let c = cos(turn), s = sin(turn), a = cos(tilt), b = sin(tilt)
@@ -47,9 +48,15 @@ extension Surface {
             var p = v.position
             var n = v.normal
             let mask = v.direction.w
-            if clustered && !rigid {
+            if branch || (clustered && !rigid) {
                 // Branches and their multi-flower heads share a single twist
                 // about the stalk, keeping the attachment points together.
+                if stem.growthVersion == 2 {
+                    p.x *= stem.scale
+                    p.z *= stem.scale
+                    n.y *= stem.scale
+                    n /= max(0.00001,sqrt(dot3(n,n)))
+                }
                 let angle = turn * t
                 let u = cos(angle), v = sin(angle)
                 p = [u * p.x + v * p.z, p.y, u * p.z - v * p.x]
@@ -87,11 +94,28 @@ extension Surface {
         func rotate(_ p: SIMD3<Float>) -> SIMD3<Float> {
             [p.x*c-p.y*s,p.y*c+p.x*s,p.z]
         }
+        let origin = reference?.position ?? SIMD3<Float>(0,5,0)
+        let hasHead = vertices.contains { $0.direction.w == 1 }
+        var anchor = SIMD3<Float>.zero
+        var attachment: Float?
         let transformed = vertices.map { v -> Vertex in
-            guard v.direction.w != 0 else { return v }
             let t = v.point.w
-            let anchor = SIMD3<Float>(0,(t-1)*2.44,0)
-            let p = anchor + rotate(v.position-anchor)*ratio
+            guard t > 0 else { return v }
+            if !hasHead {
+                let pivot = (1-t) * SIMD3<Float>(-origin.x,2.56-origin.y,-origin.z)
+                let offset = v.position - pivot
+                let u = cos(angle*t), w = sin(angle*t)
+                let p = pivot + SIMD3(u*offset.x+w*offset.z,offset.y/ratio,u*offset.z-w*offset.x)*ratio
+                let n = SIMD3(u*v.normal.x+w*v.normal.z,v.normal.y*ratio,u*v.normal.z-w*v.normal.x)
+                return Vertex(SIMD4(p,t),SIMD4(n/max(0.00001,sqrt(dot3(n,n))),v.direction.w),v.color)
+            }
+            if v.direction.w == 0 {
+                anchor = v.position
+                attachment = t
+                return v
+            }
+            let pivot = v.direction.w < 0 && attachment == t ? anchor : .zero
+            let p = pivot + rotate(v.position-pivot)*ratio
             return Vertex(SIMD4(p,t),SIMD4(rotate(v.normal),v.direction.w),v.color)
         }
         return Surface(vertices: transformed,indices:indices)

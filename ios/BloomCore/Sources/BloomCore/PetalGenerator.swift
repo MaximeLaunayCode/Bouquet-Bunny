@@ -15,7 +15,8 @@ private struct PetalGenerator {
         species = stem.species
         state = stem.seed
         size = species == .poppy ? 0.58 : species == .lily ? 0.8 : species.radius
-        let lift: Float = species == .tulip ? 1.66 : 0.42 + Float((87 &* UInt32(1664525)) &+ 1013904223) / 4294967296 * 0.23
+        let referenceLift = 0.42 + Float((87 &* UInt32(1664525)) &+ 1013904223) / 4294967296 * 0.23
+        let lift: Float = species == .tulip ? 1.66 : species == .zantedeschia ? 0.87 : referenceLift
         facing = SIMD2(lift, 0.43) / hypot(lift, 0.43)
         twist = (Float(stem.seed % 65536) * 1.22).truncatingRemainder(dividingBy: 2 * .pi)
     }
@@ -44,6 +45,41 @@ private struct PetalGenerator {
         return (7,0.06,0.98-0.12*t,0.18,0.38+0.1*t-0.004*t*t,0.76)
     }
 
+    // The branch positions and local axes are part of the botanical asset.
+    // Grow each tiny floret independently in that frame, preserving its base.
+    mutating func floret(_ grid: SIMD2<Int>, samples: ArraySlice<Vertex>) -> ((Float,Float) -> V)? {
+        let start = samples.startIndex, step = grid.x+1
+        if species == .lavender, grid == [7,5] {
+            let base = samples[start].position, tip = samples[start+step*grid.y].position
+            let axis = tip-base
+            let growth = 0.93+random()*0.14
+            let width = 0.94+random()*0.12
+            // Recover the equatorial axes of the reference ellipsoid.
+            let v: Float = 2/5
+            let latitude = (v-0.5)*Float.pi
+            let mid = base + axis*((1+sin(latitude))*0.5)
+            let z = (samples[start+2*step].position-mid)/cos(latitude)
+            let q = (samples[start+2*step+1].position-mid)/cos(latitude)
+            let da = 2*Float.pi/7
+            let x = (q-z*cos(da))/sin(da)
+            return { u,t in
+                let a = (u+1)*Float.pi, b = (t-0.5)*Float.pi
+                let ring = (x*sin(a)+z*cos(a))*(cos(b)*width)
+                return base+axis*((1+sin(b))*0.5*growth)+ring
+            }
+        }
+        guard species == .blue || species == .breath, grid == [4,5] else { return nil }
+        let base = samples[start].position
+        let extensionFactor = 0.94+random()*0.12
+        let curl = random()*0.08
+        return { x,t in
+            let row = Int((t*5).rounded()), col = Int(((x+1)*2).rounded())
+            let sample = samples[start+row*step+col]
+            let offset = sample.position-base
+            return base + offset*extensionFactor + sample.normal*(curl*t*t*sqrt(dot3(offset,offset)))
+        }
+    }
+
     mutating func shape(_ grid: SIMD2<Int>) -> ((Float, Float) -> V)? {
         let kind = species
         let layers: [Layer]
@@ -57,6 +93,17 @@ private struct PetalGenerator {
         let axis = facing, scale = size
         func local(_ x: Float, _ h: Float, _ z: Float) -> V {
             V(x, axis.x*h-axis.y*z, axis.y*h+axis.x*z) * scale
+        }
+        if kind == .zantedeschia && grid == [72,32] {
+            let spiral = 0.21 + 0.04*random()
+            return { side,t in
+                let back = pow(cos(side*Float.pi/2),2)
+                let theta = Float.pi+side*(Float.pi+0.58-0.68*t*t)+spiral*t
+                let tip = pow(back,9), lip = pow(t,5)
+                let r = 0.084+0.27*t+0.28*lip+side*(0.018+0.065*t)-0.19*tip*lip
+                let h = t*(0.72+0.54*back+0.49*tip+0.17*side)-lip*0.15*(1-tip)
+                return local(r*sin(theta)+0.17*tip*lip,h,r*cos(theta)-0.12*tip*lip)
+            }
         }
         if !layers.isEmpty {
             guard grid.x == (kind == .peony ? 12 : 16), grid.y == (kind == .rose || kind == .tulip ? 13 : 9) else { return nil }
@@ -134,12 +181,16 @@ extension Garden.Template {
         for grid in patches {
             let step = grid.x+1, count = step*(grid.y+1)
             defer { offset += count }
-            guard vertices[offset].direction.w == 1, let point = generator.shape(grid) else { continue }
+            let mask = vertices[offset].direction.w
+            guard mask > 0 else { continue }
+            let point = mask == 1 ? generator.shape(grid)
+                : generator.floret(grid,samples: base.vertices[offset..<(offset+count)])
+            guard let point else { continue }
             for row in 0...grid.y {
                 for col in 0...grid.x {
                     let i = offset + row*step + col
                     let p = point(2*Float(col)/Float(grid.x)-1,Float(row)/Float(grid.y))
-                    vertices[i] = Vertex(SIMD4(p,1),vertices[i].direction,vertices[i].color)
+                    vertices[i] = Vertex(SIMD4(p,vertices[i].point.w),vertices[i].direction,vertices[i].color)
                 }
             }
             for row in 0...grid.y {
@@ -150,7 +201,7 @@ extension Garden.Template {
                     let n = SIMD3(u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x)
                     let length = sqrt(dot3(n,n))
                     if length > 1e-8 {
-                        vertices[i] = Vertex(vertices[i].point,SIMD4(n/length,1),vertices[i].color)
+                        vertices[i] = Vertex(vertices[i].point,SIMD4(n/length,mask),vertices[i].color)
                     }
                 }
             }

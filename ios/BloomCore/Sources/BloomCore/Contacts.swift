@@ -183,6 +183,8 @@ struct ContactCache {
     private var previous: [Stem] = []
     private var rest: [Int: (Stem, PlantBody)] = [:]
     private var bodies: [PlantBody] = []
+    private var moving: Int?
+    private var stationary: [ContactForce] = []
     private var pairs = Array<(ContactForce,ContactForce)?>(repeating: nil, count: PlacementSolver.limit * PlacementSolver.limit)
 
     mutating func resolve(_ stems: [Stem], garden: Garden) -> [ContactForce] {
@@ -203,17 +205,37 @@ struct ContactCache {
             if bodies.indices.contains(i) { bodies[i] = body } else { bodies.append(body) }
         }
         let original = stems.map(PlacementSolver.isOriginal)
-        for i in stems.indices {
-            for j in 0..<i where !(original[i] && original[j]) {
-                let key = i * PlacementSolver.limit + j
-                if changed[i] || changed[j] {
-                    let (a,b) = bodies[i].contact(bodies[j])
-                    pairs[key] = a.shaft == .zero && b.shaft == .zero && a.leaves.isEmpty && b.leaves.isEmpty ? nil : (a,b)
+        let edits = stems.indices.filter { changed[$0] }
+        let active = edits.count == 1 ? edits[0] : nil
+        func merge(_ pair: (ContactForce,ContactForce)?, _ i: Int, _ j: Int) {
+            guard let (a,b) = pair else { return }
+            forces[i].merge(a)
+            forces[j].merge(b)
+        }
+        // While dragging, sum stationary pairs just once. The result remains
+        // valid only while exactly the same slot is the sole changing input.
+        if active != moving || active == nil || previous.count != stems.count {
+            for i in stems.indices where i != active {
+                for j in 0..<i where j != active && !(original[i] && original[j]) {
+                    let key = i * PlacementSolver.limit + j
+                    if changed[i] || changed[j] {
+                        let (a,b) = bodies[i].contact(bodies[j])
+                        pairs[key] = a.shaft == .zero && b.shaft == .zero && a.leaves.isEmpty && b.leaves.isEmpty ? nil : (a,b)
+                    }
+                    merge(pairs[key],i,j)
                 }
-                if let (a,b) = pairs[key] {
-                    forces[i].merge(a)
-                    forces[j].merge(b)
-                }
+            }
+            moving = active
+            stationary = forces
+        } else {
+            forces = stationary
+        }
+        if let active {
+            for k in stems.indices where k != active && !(original[k] && original[active]) {
+                let i = max(active,k), j = min(active,k)
+                let pair = bodies[i].contact(bodies[j])
+                pairs[i * PlacementSolver.limit + j] = pair
+                merge(pair,i,j)
             }
         }
         previous = stems

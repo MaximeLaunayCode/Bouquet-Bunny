@@ -3,8 +3,8 @@ import Foundation
 public struct Placement: Sendable {
     public let revision: Int
     public let accepted: Bool
-    public var curls: [UUID: [SIMD4<Float>]] = [:]
-    public var bends: [UUID: SIMD3<Float>]
+    public fileprivate(set) var curls: [UUID: [SIMD4<Float>]] = [:]
+    public fileprivate(set) var bends: [UUID: SIMD3<Float>]
     // Each plane stores a unit direction toward a neighbour and the distance
     // to the shared boundary, relative to the centre of this flower.
     public let contacts: [UUID: [SIMD4<Float>]]
@@ -26,7 +26,7 @@ public actor PlacementSolver {
 
     public func solve(_ stems: [Stem], revision: Int) -> Placement {
         var pose = Self.evaluate(stems, revision: revision)
-        guard let garden, stems.count <= Self.limit else { return pose }
+        guard let garden, stems.count <= Self.limit, !stems.allSatisfy(Self.isOriginal) else { return pose }
         let forces = cache.resolve(stems,garden: garden)
         for (i, force) in forces.enumerated() {
             let id = stems[i].id
@@ -61,7 +61,21 @@ public actor PlacementSolver {
     }
 
     public static func isValid(_ stems: [Stem]) -> Bool {
-        evaluate(stems, revision: 0).accepted
+        guard stems.count <= limit, stems.allSatisfy(inBounds),
+              Set(stems.map(\.id)).count == stems.count else { return false }
+        let originals = stems.map(isOriginal)
+        // Gallery reads and placement searches only need the release decision.
+        // Do not allocate contact planes or bend dictionaries for those calls.
+        for i in stems.indices {
+            let a = stems[i]
+            for j in 0..<i {
+                let b = stems[j]
+                if originals[i] && originals[j] && a.template != b.template { continue }
+                let d = a.position - b.position
+                if sqrt(dot3(d,d)) < 0.55 * (a.radius+b.radius) { return false }
+            }
+        }
+        return true
     }
 
     private static func inBounds(_ a: Stem) -> Bool {
