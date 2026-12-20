@@ -47,7 +47,7 @@ jobs:
           test ! -f "$app/embedded.mobileprovision"
           test -s "$app/Botany.bin"
           test -s "$app/default.metallib"
-          lipo -verify_arch arm64 "$app/Bloomroom"
+          lipo "$app/Bloomroom" -verify_arch arm64
           /usr/libexec/PlistBuddy -c 'Delete :UIBackgroundModes' "$app/Info.plist" || true
           mkdir Payload
           ditto "$app" Payload/Bloomroom.app
