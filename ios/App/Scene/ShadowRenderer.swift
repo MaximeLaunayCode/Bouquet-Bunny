@@ -43,12 +43,13 @@ final class ShadowRenderer {
 
     // One command buffer orders deformation, light-space depth, and the final
     // vertex writes. RealityKit waits for this buffer before consuming the mesh.
-    func render(_ meshes: [PetalMesh], yaw: Float) -> (any MTLCommandBuffer)? {
-        guard !meshes.isEmpty, meshes.allSatisfy({ $0.buffers != nil }),
+    func render(_ meshes: [PetalMesh], yaw: Float, table: PetalMesh? = nil) -> (any MTLCommandBuffer)? {
+        let receivers = meshes + (table.map { [$0] } ?? [])
+        guard !meshes.isEmpty, receivers.allSatisfy({ $0.buffers != nil }),
               let command = queue.makeCommandBuffer(),
               let flex = command.makeComputeCommandEncoder() else { return nil }
         flex.setComputePipelineState(bend)
-        for part in meshes {
+        for part in receivers where part.needsFlex {
             guard let buffers = part.buffers else { continue }
             flex.setBuffer(buffers.rest, offset: 0, index: 0)
             flex.setBuffer(buffers.posed, offset: 0, index: 1)
@@ -62,6 +63,12 @@ final class ShadowRenderer {
             var bow = part.bow
             flex.setBytes(&delta, length: 16, index: 4)
             flex.setBytes(&bow, length: 16, index: 5)
+            var curlCount = UInt32(part.curls.count)
+            let curls = part.curls.isEmpty ? [SIMD4<Float>.zero] : part.curls
+            curls.withUnsafeBytes { bytes in
+                flex.setBytes(bytes.baseAddress!, length: bytes.count, index: 6)
+            }
+            flex.setBytes(&curlCount, length: 4, index: 7)
             dispatch(flex, part.mesh.vertexCapacity, bend)
         }
         flex.endEncoding()
@@ -88,15 +95,18 @@ final class ShadowRenderer {
         guard let shade = command.makeComputeCommandEncoder() else { return nil }
         shade.setComputePipelineState(receiver)
         shade.setTexture(depth, index: 0)
-        for part in meshes {
+        for part in receivers {
             guard let buffers = part.buffers else { continue }
-            var pose = SIMD4(part.position, yaw)
+            var pose = SIMD4(part.position, part === table ? 0 : yaw)
             shade.setBuffer(buffers.posed, offset: 0, index: 0)
             shade.setBuffer(part.mesh.replace(bufferIndex: 0, using: command), offset: 0, index: 1)
             shade.setBytes(&pose, length: 16, index: 2)
             dispatch(shade, part.mesh.vertexCapacity, receiver)
         }
         shade.endEncoding()
+        // The private posed buffers survive between frames on the same queue.
+        // Visibility is still recomputed for every receiver at full resolution.
+        for part in receivers { part.needsFlex = false }
         command.commit()
         return command
     }

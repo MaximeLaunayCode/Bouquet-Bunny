@@ -27,9 +27,11 @@ final class PetalMesh {
     private let surface: Surface
     let buffers: Buffers?
     var position = SIMD3<Float>.zero
-    var delta = SIMD3<Float>.zero
-    var bow = SIMD3<Float>.zero
-    var planes: [SIMD4<Float>] = []
+    var needsFlex = true
+    var delta = SIMD3<Float>.zero { didSet { if delta != oldValue { needsFlex = true } } }
+    var bow = SIMD3<Float>.zero { didSet { if bow != oldValue { needsFlex = true } } }
+    var planes: [SIMD4<Float>] = [] { didSet { if planes != oldValue { needsFlex = true } } }
+    var curls: [SIMD4<Float>] = [] { didSet { if curls != oldValue { needsFlex = true } } }
 
     init(surface: Surface, renderer: ShadowRenderer?) throws {
         self.surface = surface
@@ -57,7 +59,7 @@ final class PetalMesh {
     }
 
     func updateCPU() {
-        let vertices = surface.flexed(against: planes, delta: delta, bow: bow)
+        let vertices = surface.flexed(against: planes, delta: delta, bow: bow, curls: curls)
         mesh.withUnsafeMutableBytes(bufferIndex: 0) { target in
             vertices.withUnsafeBytes { target.copyMemory(from: $0) }
         }

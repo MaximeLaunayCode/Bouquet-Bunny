@@ -39,6 +39,9 @@ struct StudioView: View {
                         .offset(y: unit * 3.52)
                     }
                     .clipped()
+                    .overlay(alignment: .bottomLeading) {
+                        if model.selected != nil { stemTools.padding(.leading, 14) }
+                    }
                     .overlay(alignment: .bottomTrailing) { zoomTools.padding(.trailing, 14) }
             }
             actions
@@ -111,6 +114,18 @@ struct StudioView: View {
         .shadow(color: .brown.opacity(0.17), radius: 5, y: 3)
     }
 
+    private var stemTools: some View {
+        HStack(spacing: 0) {
+            Button("Smaller", systemImage: "minus") { Task { await model.adjust(scale: -0.15) } }
+            Button("Larger", systemImage: "plus") { Task { await model.adjust(scale: 0.15) } }
+            Button("Twist", systemImage: "rotate.right") { Task { await model.adjust(twist: .pi/6) } }
+            Button("Move closer", systemImage: "square.2.layers.3d.top.filled") { Task { await model.adjust(depth: 0.44) } }
+            Button("Move deeper", systemImage: "square.2.layers.3d.bottom.filled") { Task { await model.adjust(depth: -0.44) } }
+        }
+        .labelStyle(.iconOnly).buttonStyle(ToolButton())
+        .background(cream, in: Capsule())
+    }
+
     private var actions: some View {
         HStack {
             HStack(spacing: 0) {
@@ -152,6 +167,9 @@ struct StudioView: View {
             content.camera = .virtual
             content.add(scene.camera)
             content.add(scene.root)
+            content.add(scene.floorRoot)
+            try? await scene.installTable()
+            scene.update(model, height: height)
         } update: { _ in
             scene.update(model, height: height)
         }
@@ -165,7 +183,7 @@ struct StudioView: View {
                 return
             } catch { model.message = "Couldn’t load the vase." }
         }
-        .task(id: model.recipe.stems.map(\.id)) {
+        .task(id: model.recipe.stems.map(\.geometry)) {
             do {
                 let stems = model.recipe.stems
                 try await scene.reconcile(stems)

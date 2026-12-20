@@ -5,12 +5,13 @@ import Observation
 @MainActor @Observable
 final class StudioModel {
     let gallery: Gallery
-    private let solver = PlacementSolver()
+    private let solver = PlacementSolver(garden: BouquetScene.library)
     private var request = 0
     private var undoStack: [Bouquet] = []
     private var redoStack: [Bouquet] = []
     private var acceptedPose: Placement?
     private var pose: Placement?
+    var curls: [UUID: [SIMD4<Float>]] { pose?.curls ?? [:] }
     var bends: [UUID: SIMD3<Float>] { pose?.bends ?? [:] }
     private(set) var recipe: Bouquet
     private(set) var preview: [Stem]?
@@ -95,6 +96,15 @@ final class StudioModel {
 
     func redo() async {
         if let next = redoStack.last { await commit(next.stems, design: next, action: .redo) }
+    }
+
+    func adjust(scale: Float = 0, twist: Float = 0, depth: Float = 0) async {
+        var stems = recipe.stems
+        guard let i = stems.firstIndex(where: { $0.id == selected }) else { return }
+        stems[i].scale = min(1.55, max(0.55, stems[i].scale + scale))
+        stems[i].turn += twist
+        stems[i].position += SIMD3(-sin(yaw),0,cos(yaw)) * depth
+        await commit(stems)
     }
 
     func removeSelected() async {

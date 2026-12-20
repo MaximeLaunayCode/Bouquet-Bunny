@@ -14,6 +14,8 @@ kernel void flexPetals(device const Vertex *rest [[buffer(0)]],
                        constant uint &count [[buffer(3)]],
                        constant float3 &delta [[buffer(4)]],
                        constant float3 &bow [[buffer(5)]],
+                       constant float4 *curls [[buffer(6)]],
+                       constant uint &curlCount [[buffer(7)]],
                        uint i [[thread_position_in_grid]]) {
     Vertex v = rest[i];
     float mask = v.normal.w, t = v.position.w;
@@ -29,7 +31,14 @@ kernel void flexPetals(device const Vertex *rest [[buffer(0)]],
     }
     float curl = max(0.f, -mask);
     p += delta * (t - 1) + bow * (4 * t * (1 - t) + curl * curl);
-    if (mask < 0) n -= bow * (curl * 1.5);
+    if (mask < 0) {
+        n -= bow * (curl * 1.5);
+        for (uint j = 0; j < curlCount; ++j) {
+            if (curls[j].w != t) continue;
+            p += curls[j].xyz * (curl * curl);
+            n -= curls[j].xyz * (curl * 1.5);
+        }
+    }
     if (mask == 0) n.y -= dot(n, delta + bow * (4 - 8*t)) * .4;
     v.position.xyz = p;
     v.normal.xyz = n / max(.00001f, length(n));
@@ -71,7 +80,8 @@ kernel void applyShadows(device const Vertex *posed [[buffer(0)]],
         float2 sampleUV = uv + offset * sqrt(float(j)) * .00114;
         visible += depths.sample_compare(compare, sampleUV, clip.z - .0025f, level(0));
     }
-    v.color.w = 1 - visible / 16;
+    float fade = 1 - smoothstep(.96f,1.f,max(abs(clip.x),abs(clip.y)));
+    v.color.w = (1 - visible / 16) * fade;
     output[i] = v;
 }
 
@@ -81,6 +91,11 @@ kernel void applyShadows(device const Vertex *posed [[buffer(0)]],
 void gardenSurface(realitykit::surface_parameters params) {
     float4 pigment = params.geometry().color();
     float4 controls = params.uniforms().custom_parameter();
+    if (controls.z > .5) {
+        params.surface().set_emissive_color(half3(.11h,.035h,.012h));
+        params.surface().set_opacity(half(pigment.a * .14f));
+        return;
+    }
     float3 n = normalize(params.geometry().normal());
     float3 eye = float3(0,.208,.978);
     float3 light = normalize(float3(-.72,.87,.53));

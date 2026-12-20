@@ -112,10 +112,19 @@ public struct Bouquet: Identifiable, Codable, Equatable, Sendable {
             throw ReadError.unsupportedVersion
         }
         let recipe = try decoder.decode(Self.self, from: data)
-        guard recipe.stems.allSatisfy({ $0.growthVersion == nil || $0.growthVersion == 1 }) else {
+        guard recipe.stems.allSatisfy({ $0.growthVersion == nil || $0.growthVersion == 1 || $0.growthVersion == 2 }) else {
             throw ReadError.unsupportedVersion
         }
         guard PlacementSolver.isValid(recipe.stems) else { throw ReadError.invalidPlacement }
         return recipe
+    }
+}
+
+extension Stem {
+    // Translation only changes the pose, never the underlying mesh.
+    public var geometry: Stem {
+        var key = self
+        key.position = .zero
+        return key
     }
 }

@@ -56,7 +56,7 @@ import Foundation
     #expect(UIImage(named: "Brand") != nil)
     #expect(UIFont(name: "Fraunces-SemiBold", size: 26) != nil)
     #expect(UIFont(name: "DMSans-SemiBold", size: 12) != nil)
-    let url = try #require(Bundle.main.url(forResource: "Garden", withExtension: "bin"))
+    let url = try #require(Bundle.main.url(forResource: "Botany", withExtension: "bin"))
     let garden = try Garden(data: Data(contentsOf: url))
     #expect(garden.models.count == 98)
     #expect(Set(Species.tray) == Set(Species.allCases))

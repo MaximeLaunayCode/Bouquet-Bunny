@@ -3,7 +3,8 @@ import Foundation
 public struct Placement: Sendable {
     public let revision: Int
     public let accepted: Bool
-    public let bends: [UUID: SIMD3<Float>]
+    public var curls: [UUID: [SIMD4<Float>]] = [:]
+    public var bends: [UUID: SIMD3<Float>]
     // Each plane stores a unit direction toward a neighbour and the distance
     // to the shared boundary, relative to the centre of this flower.
     public let contacts: [UUID: [SIMD4<Float>]]
@@ -11,23 +12,48 @@ public struct Placement: Sendable {
 
 public actor PlacementSolver {
     public static let limit = 60
-    public init() {}
+    static let starter = Starter.stems
+    static func isOriginal(_ stem: Stem) -> Bool {
+        guard let id = stem.template, (1...starter.count).contains(id) else { return false }
+        let original = starter[id - 1]
+        return stem.position == original.position && stem.species == original.species
+                && stem.scale == original.scale && stem.turn == original.turn && stem.seed == original.seed
+    }
+
+    private let garden: Garden?
+    private var cache = ContactCache()
+    public init(garden: Garden? = nil) { self.garden = garden }
 
     public func solve(_ stems: [Stem], revision: Int) -> Placement {
-        Self.evaluate(stems, revision: revision)
+        var pose = Self.evaluate(stems, revision: revision)
+        guard let garden, stems.count <= Self.limit else { return pose }
+        let forces = cache.resolve(stems,garden: garden)
+        for (i, force) in forces.enumerated() {
+            let id = stems[i].id
+            if force.shaft != .zero {
+                let f = (pose.bends[id] ?? .zero) + force.shaft
+                pose.bends[id] = f / max(1,sqrt(dot3(f,f))/0.35)
+            }
+            if !force.leaves.isEmpty { pose.curls[id] = force.curls }
+        }
+        return pose
     }
 
     // Search in the front plane first, then expand in depth for crowded vases.
     public func suggest(_ species: Species, seed: UInt32, among stems: [Stem]) -> Stem? {
-        guard stems.count < Self.limit else { return nil }
+        guard stems.count < Self.limit, Self.isValid(stems) else { return nil }
         let growth = Growth(seed: seed)
         var flower = Stem(species, at: [0, 5, 0], seed: seed, scale: growth.scale, turn: growth.turn,
-                          template: Species.tray.firstIndex(of: species).map { 39 + $0 }, growthVersion: 1)
+                          template: Species.tray.firstIndex(of: species).map { 39 + $0 }, growthVersion: 2)
         for z: Float in [0, 1, -1, 2, -2] {
             for y: Float in [5, 4, 6, 3.5, 6.6] {
                 for x: Float in [0, -1, 1, -2, 2, -3, 3] {
                     flower.position = [x, y, z]
-                    if Self.isValid([flower] + stems) { return flower }
+                    guard Self.inBounds(flower) else { continue }
+                    if stems.allSatisfy({ other in
+                        let d = flower.position - other.position
+                        return sqrt(dot3(d, d)) >= 0.55 * (flower.radius + other.radius)
+                    }) { return flower }
                 }
             }
         }
@@ -38,28 +64,28 @@ public actor PlacementSolver {
         evaluate(stems, revision: 0).accepted
     }
 
+    private static func inBounds(_ a: Stem) -> Bool {
+        let p = a.position
+        return (0.55...1.55).contains(a.scale) && a.turn.isFinite && a.color <= 0xffffff &&
+                  abs(p.x) <= 3.25 && abs(p.z) <= 2.62 && (3.3...6.6).contains(p.y) &&
+                  p.y - a.radius > 2.5
+    }
+
     private static func evaluate(_ stems: [Stem], revision: Int) -> Placement {
         let rejected = Placement(revision: revision, accepted: false, bends: [:], contacts: [:])
         guard stems.count <= limit, Set(stems.map(\.id)).count == stems.count else { return rejected }
-        let starter = Starter.stems
-        func isOriginal(_ stem: Stem) -> Bool {
-            guard let id = stem.template, (1...starter.count).contains(id) else { return false }
-            let original = starter[id - 1]
-            return stem.position == original.position && stem.species == original.species
-                && stem.scale == original.scale && stem.turn == original.turn && stem.seed == original.seed
-        }
-        let originals = Set(stems.filter(isOriginal).map(\.id))
+
+        let originals = stems.map(isOriginal)
         var bends: [UUID: SIMD3<Float>] = [:]
         var accepted = true
         var planes: [UUID: [SIMD4<Float>]] = [:]
         for (index, a) in stems.enumerated() {
             let p = a.position
-            guard (0.6...1.4).contains(a.scale), a.turn.isFinite, a.color <= 0xffffff,
-                  abs(p.x) <= 3.25, abs(p.z) <= 2, (3.3...6.6).contains(p.y),
-                  p.y - a.radius > 2.5 else { accepted = false; continue }
-            for b in stems.prefix(index) {
+            guard inBounds(a) else { accepted = false; continue }
+            for j in 0..<index {
+                let b = stems[j]
                 // These pairs already went through spacing.js at asset compilation.
-                if originals.contains(a.id), originals.contains(b.id), a.template != b.template { continue }
+                if originals[index], originals[j], a.template != b.template { continue }
                 let delta = b.position - p
                 let squared = delta * delta
                 let distance = sqrt(squared.x + squared.y + squared.z)

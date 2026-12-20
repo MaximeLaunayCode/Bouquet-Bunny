@@ -28,7 +28,7 @@ extension Surface {
     // Deform the actual full-detail template once. Use continuous fields so
     // coincident vertices on separate patches do not split at the seams.
     public func grown(for stem: Stem) -> Surface {
-        guard stem.growthVersion == 1 else { return self }
+        guard stem.growthVersion == 1 || stem.growthVersion == 2 else { return self }
         let growth = Growth(seed: stem.seed)
         let rigid = [.monarch, .heart, .star, .pearl].contains(stem.species)
         let clustered = vertices.contains { $0.direction.w == 2 }
@@ -72,5 +72,28 @@ extension Surface {
             return Vertex(SIMD4(p, t), SIMD4(n, mask), SIMD4(color, v.color.w))
         }
         return Surface(vertices: grown, indices: indices)
+    }
+}
+
+extension Surface {
+    // Editing an archived stem changes its transform relative to the saved
+    // reference, without applying the new generator to old bouquets.
+    func adjusted(_ stem: Stem) -> Surface {
+        let reference = stem.template.flatMap { (1...37).contains($0) ? PlacementSolver.starter[$0-1] : nil }
+        let ratio = stem.scale / (reference?.scale ?? 1)
+        let angle = stem.turn - (reference?.turn ?? 0)
+        guard ratio != 1 || angle != 0 else { return self }
+        let c = cos(angle), s = sin(angle)
+        func rotate(_ p: SIMD3<Float>) -> SIMD3<Float> {
+            [p.x*c-p.y*s,p.y*c+p.x*s,p.z]
+        }
+        let transformed = vertices.map { v -> Vertex in
+            guard v.direction.w != 0 else { return v }
+            let t = v.point.w
+            let anchor = SIMD3<Float>(0,(t-1)*2.44,0)
+            let p = anchor + rotate(v.position-anchor)*ratio
+            return Vertex(SIMD4(p,t),SIMD4(rotate(v.normal),v.direction.w),v.color)
+        }
+        return Surface(vertices: transformed,indices:indices)
     }
 }

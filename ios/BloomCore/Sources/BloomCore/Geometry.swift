@@ -104,7 +104,7 @@ public struct Surface: Equatable, Sendable {
 
     // CPU fallback, also used to check the Metal equations without a GPU.
     public func flexed(against planes: [SIMD4<Float>], delta: SIMD3<Float> = .zero,
-                       bow: SIMD3<Float> = .zero) -> [Vertex] {
+                       bow: SIMD3<Float> = .zero, curls: [SIMD4<Float>] = []) -> [Vertex] {
         vertices.map { vertex in
             let t = vertex.point.w
             let mask = vertex.direction.w
@@ -125,7 +125,14 @@ public struct Surface: Equatable, Sendable {
             }
             let curl = max(0, -mask)
             p += delta * (t - 1) + bow * (4 * t * (1 - t) + curl * curl)
-            if mask < 0 { n -= bow * (curl * 1.5) }
+            if mask < 0 {
+                n -= bow * (curl * 1.5)
+                for f in curls where f.w == t {
+                    let push = SIMD3(f.x,f.y,f.z)
+                    p += push * (curl*curl)
+                    n -= push * (curl*1.5)
+                }
+            }
             if mask == 0 { n.y -= dot3(n, delta + bow * (4 - 8 * t)) * 0.4 }
             if n != vertex.normal { n /= max(0.00001, sqrt(dot3(n, n))) }
             return Vertex(SIMD4(p, t), SIMD4(n, mask), vertex.color)
@@ -138,8 +145,43 @@ public struct Surface: Equatable, Sendable {
 public struct Garden: Sendable {
     public struct Template: Sendable {
         public let origin: SIMD3<Float>
-        public let surface: Surface
+        let patches: [SIMD2<Int>]
+        let bytes: Data
+        let range: Range<Int>
+
+        // Only materialize selected plants and vessels. The mapped archive holds
+        // full-precision samples, including the original sculpted starter poses.
+        public var surface: Surface {
+            let count = range.count / 48
+            let vertices = [Vertex](unsafeUninitializedCapacity: count) { buffer, initialized in
+                bytes.withUnsafeBytes { raw in
+                    UnsafeMutableRawBufferPointer(buffer).copyMemory(from: UnsafeRawBufferPointer(rebasing: raw[range]))
+                }
+                initialized = count
+            }
+            var indices: [UInt32] = []
+            indices.reserveCapacity(patches.reduce(0) { $0 + 6 * $1.x * $1.y })
+            var first = 0
+            for patch in patches {
+                let step = patch.x + 1
+                for row in 0..<patch.y {
+                    for col in 0..<patch.x {
+                        let a = UInt32(first + row * step + col)
+                        let b = a + UInt32(step)
+                        indices.append(a)
+                        indices.append(a + 1)
+                        indices.append(b + 1)
+                        indices.append(a)
+                        indices.append(b + 1)
+                        indices.append(b)
+                    }
+                }
+                first += step * (patch.y + 1)
+            }
+            return Surface(vertices: vertices, indices: indices)
+        }
     }
+
     public let models: [Template]
     public init(data: Data) throws {
         let starter = Starter.stems
@@ -154,19 +196,36 @@ public struct Garden: Sendable {
             for id in 0..<Catalog.count {
                 let count = Int(try read(UInt32.self))
                 let length = Int(try read(UInt32.self))
-                guard count > 0, length > 0, length % 3 == 0,
-                      offset + count * 48 + length * 4 <= bytes.count else { throw CocoaError(.fileReadCorruptFile) }
-                let vertices = try (0..<count).map { _ in
-                    try Vertex(read(SIMD4<Float>.self), read(SIMD4<Float>.self), read(SIMD4<Float>.self))
+                guard count > 0, length > 0, length <= count / 4,
+                      offset + length * 4 + count * 48 <= bytes.count else { throw CocoaError(.fileReadCorruptFile) }
+                var patches: [SIMD2<Int>] = []
+                var total = 0
+                for _ in 0..<length {
+                    let w = Int(try read(UInt16.self)), h = Int(try read(UInt16.self))
+                    total += (w + 1) * (h + 1)
+                    guard w > 0, h > 0, total <= count else { throw CocoaError(.fileReadCorruptFile) }
+                    patches.append([w,h])
                 }
-                let indices = try (0..<length).map { _ in try read(UInt32.self) }
-                guard indices.allSatisfy({ $0 < count }) else { throw CocoaError(.fileReadCorruptFile) }
+                guard total == count else { throw CocoaError(.fileReadCorruptFile) }
                 let origin: SIMD3<Float> = (1...starter.count).contains(id) ? starter[id - 1].position
                     : (39..<(39 + Species.tray.count)).contains(id) ? [0, 5, 0] : .zero
-                result.append(Template(origin: origin, surface: Surface(vertices: vertices, indices: indices)))
+                result.append(Template(origin: origin, patches: patches, bytes: data, range: offset..<(offset + count * 48)))
+                offset += count * 48
             }
             guard offset == bytes.count else { throw CocoaError(.fileReadCorruptFile) }
             return result
         }
+    }
+}
+
+extension Surface {
+    // A receiver only. The table stays fixed in world space as the vase rotates.
+    public static func tabletop() -> Self {
+        var table = Self()
+        table.patch(columns: 192, rows: 112) { u,v in
+            [12*u-6,-0.01,4-12*v]
+        }
+        table.vertices = table.vertices.map { Vertex($0.point,$0.direction,[0,0,0,0]) }
+        return table
     }
 }
