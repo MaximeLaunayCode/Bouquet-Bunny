@@ -102,3 +102,50 @@ import RealityKit
     #expect(occluded > uncovered + 1)
     #expect(try visibility([-0.72,0.87,0.53]) == occluded)
 }
+
+@MainActor @Test func nativeCatalogAndContactCache() async throws {
+    let garden = try #require(BouquetScene.library)
+    let solver = PlacementSolver(garden: garden)
+    for (index,species) in Species.tray.enumerated() {
+        let stem = try #require(await solver.suggest(species,seed: 145,among: []))
+        let template = garden.models[39+index]
+        let surface = template.plant(stem)
+        #expect(surface.indices == template.surface.indices)
+        let copy = try JSONDecoder().decode(Stem.self,from: JSONEncoder().encode(stem))
+        #expect(surface == template.plant(copy))
+        #expect(surface.vertices.allSatisfy { v in
+            v.position.x.isFinite && v.position.y.isFinite && v.position.z.isFinite
+        })
+    }
+    let a = try #require(await solver.suggest(.daisy,seed: 27,among: []))
+    var b = try #require(await solver.suggest(.daisy,seed: 28,among: [a]))
+    b.position = a.position
+    let close = await solver.solve([a,b],revision: 1)
+    #expect(!close.curls.isEmpty)
+    b.position = [2.4,5,0]
+    let moved = await solver.solve([a,b],revision: 2)
+    let fresh = await PlacementSolver(garden: garden).solve([a,b],revision: 2)
+    #expect(Set(moved.curls.keys) == Set(fresh.curls.keys))
+    #expect(moved.contacts == fresh.contacts)
+    let alone = await solver.solve([a],revision: 3)
+    #expect(alone.curls.isEmpty && alone.bends.isEmpty)
+}
+
+@MainActor @Test func editTransformAndResetCamera() async throws {
+    let model = try StudioModel(gallery: Gallery(inMemory: true))
+    await model.create()
+    await model.add(.daisy)
+    let stem = try #require(model.recipe.stems.first)
+    await model.adjust(scale: 0.15,twist: .pi/6,depth: 0.44)
+    let changed = try #require(model.recipe.stems.first)
+    #expect(changed.scale == stem.scale + 0.15)
+    #expect(changed.turn == stem.turn + Float.pi/6)
+    #expect(changed.position.z == stem.position.z + 0.44)
+    model.zoom = 2
+    model.setPan([1,1])
+    #expect(model.pan == [1,1])
+    model.zoom = 1
+    #expect(model.pan == .zero)
+    await model.undo()
+    #expect(model.recipe.stems.first == stem)
+}

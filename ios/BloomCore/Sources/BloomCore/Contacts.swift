@@ -7,6 +7,7 @@ private typealias V = SIMD3<Float>
 private struct Capsule {
     let a, b: V
     let radius: Float
+    let lower, upper: V
     let blade: Float?
     let head: Bool
     let t0, t1: Float
@@ -16,16 +17,17 @@ private struct Capsule {
         self.t1 = blade ?? t1
         self.a = a
         self.b = b
+        lower = pointwiseMin(a,b) - radius
+        upper = pointwiseMax(a,b) + radius
         self.radius = radius
         self.blade = blade
         self.head = head
     }
 
     func pressure(against other: Self) -> V {
+        if any(lower .> other.upper) || any(upper .< other.lower) { return .zero }
         let reach = radius + other.radius
         let span = b - a, axis = other.b - other.a
-        let center = a + b - other.a - other.b
-        for i in 0..<3 where abs(center[i]) > abs(span[i]) + abs(axis[i]) + 2 * reach { return .zero }
         // Closest points on two finite segments, including parallel stalks
         // and zero-length segments (flower heads).
         let r = a - other.a
@@ -82,14 +84,18 @@ private struct PlantBody {
             }
         }
         func overlaps(_ b: Box) -> Bool {
-            for i in 0..<3 where low[i] > b.high[i] || high[i] < b.low[i] { return false }
-            return true
+            !any(low .> b.high) && !any(high .< b.low)
         }
     }
     private var groups: [(Box,Range<Int>)] = []
     private mutating func group() {
-        for start in stride(from: 0,to: parts.count,by: 6) {
-            let range = start..<min(start+6,parts.count)
+        var start = 0
+        while start < parts.count {
+            var end = start+1
+            while end < min(start+5,parts.count), parts[start].head == parts[end].head,
+                  parts[start].blade == parts[end].blade { end += 1 }
+            let range = start..<end
+            start = end
             var box = Box()
             for i in range { box.add(parts[i]) }
             groups.append((box,range))
@@ -152,8 +158,12 @@ private struct PlantBody {
         var a = ContactForce(), b = ContactForce()
         for (box,left) in groups {
             for (otherBox,right) in other.groups where box.overlaps(otherBox) {
-                for p in parts[left] {
-                    for q in other.parts[right] where !(p.head && q.head) {
+                for i in left {
+                    let p = parts[i]
+                    if any(p.lower .> otherBox.high) || any(p.upper .< otherBox.low) { continue }
+                    for j in right {
+                        let q = other.parts[j]
+                        if p.head && q.head { continue }
                         let f = p.pressure(against: q)
                         guard f != .zero else { continue }
                         let shared: Float = p.head || q.head ? 0.85 : 0.5
@@ -173,7 +183,7 @@ struct ContactCache {
     private var previous: [Stem] = []
     private var rest: [Int: (Stem, PlantBody)] = [:]
     private var bodies: [PlantBody] = []
-    private var pairs: [Int: (ContactForce, ContactForce)] = [:]
+    private var pairs = Array<(ContactForce,ContactForce)?>(repeating: nil, count: PlacementSolver.limit * PlacementSolver.limit)
 
     mutating func resolve(_ stems: [Stem], garden: Garden) -> [ContactForce] {
         let changed = stems.indices.map { !previous.indices.contains($0) || previous[$0] != stems[$0] }
@@ -196,7 +206,10 @@ struct ContactCache {
         for i in stems.indices {
             for j in 0..<i where !(original[i] && original[j]) {
                 let key = i * PlacementSolver.limit + j
-                if changed[i] || changed[j] { pairs[key] = bodies[i].contact(bodies[j]) }
+                if changed[i] || changed[j] {
+                    let (a,b) = bodies[i].contact(bodies[j])
+                    pairs[key] = a.shaft == .zero && b.shaft == .zero && a.leaves.isEmpty && b.leaves.isEmpty ? nil : (a,b)
+                }
                 if let (a,b) = pairs[key] {
                     forces[i].merge(a)
                     forces[j].merge(b)

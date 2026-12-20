@@ -1,6 +1,7 @@
 import BloomCore
 import Foundation
 import Observation
+import UIKit
 
 @MainActor @Observable
 final class StudioModel {
@@ -12,7 +13,40 @@ final class StudioModel {
     private var acceptedPose: Placement?
     private var pose: Placement?
     var curls: [UUID: [SIMD4<Float>]] { pose?.curls ?? [:] }
-    var bends: [UUID: SIMD3<Float>] { pose?.bends ?? [:] }
+    private var recovery: [UUID: SIMD3<Float>] = [:]
+    @ObservationIgnored private var settling: Task<Void, Never>?
+    var bends: [UUID: SIMD3<Float>] {
+        let target = pose?.bends ?? [:]
+        return recovery.isEmpty ? target : target.merging(recovery,uniquingKeysWith: +)
+    }
+
+    private func settle(from start: [UUID: SIMD3<Float>], moving id: UUID, impulse: SIMD3<Float>) {
+        let target = pose?.bends ?? [:]
+        var displacement: [UUID: SIMD3<Float>] = [:]
+        for key in Set(start.keys).union(target.keys) {
+            let d = (start[key] ?? .zero) - (target[key] ?? .zero)
+            if d != .zero { displacement[key] = d }
+        }
+        let length = sqrt(impulse.x*impulse.x + impulse.y*impulse.y + impulse.z*impulse.z)
+        if length > 0.01 { displacement[id,default: .zero] -= impulse * min(0.1,0.12/length) }
+        guard !displacement.isEmpty else { return }
+        settling = Task { [weak self] in
+            let clock = ContinuousClock()
+            let startTime = clock.now
+            while !Task.isCancelled {
+                let t = Float((clock.now - startTime) / .seconds(1))
+                if t >= 0.36 { self?.recovery = [:]; return }
+                let response = exp(-12*t)*cos(19*t)
+                self?.recovery = displacement.mapValues { $0 * response }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
+    }
+
+    private func stopMotion() {
+        settling?.cancel()
+        recovery = [:]
+    }
     private(set) var recipe: Bouquet
     private(set) var preview: [Stem]?
     var contacts: [UUID: [SIMD4<Float>]] { pose?.contacts ?? [:] }
@@ -20,7 +54,18 @@ final class StudioModel {
     var selected: UUID?
     var message: String?
     var yaw: Float = 0
-    var zoom: Float = 1
+    var zoom: Float = 1 {
+        didSet {
+            if zoom == 1 { pan = .zero; panning = false }
+            else { setPan(pan) }
+        }
+    }
+    var panning = false
+    var pan = SIMD2<Float>.zero
+    func setPan(_ proposed: SIMD2<Float>) {
+        let extent = SIMD2<Float>(3.16,4.2) * (1 - 1/zoom)
+        pan = pointwiseMax(-extent,pointwiseMin(proposed,extent))
+    }
 
     var stems: [Stem] { preview ?? recipe.stems }
     var canUndo: Bool { !undoStack.isEmpty }
@@ -33,6 +78,7 @@ final class StudioModel {
 
     func open(_ bouquet: Bouquet) async {
         request += 1
+        stopMotion()
         recipe = bouquet
         preview = nil
         pose = nil
@@ -74,17 +120,23 @@ final class StudioModel {
 
     func drag(id: UUID, translation: SIMD3<Float>, finished: Bool) async {
         guard !saving, let index = recipe.stems.firstIndex(where: { $0.id == id }) else { return }
+        stopMotion()
         selected = id
         var candidate = recipe.stems
         candidate[index].position += translation
         if finished {
+            let before = bends
+            let previous = recipe.id
             await commit(candidate)
+            if previous == recipe.id, preview == nil, !UIAccessibility.isReduceMotionEnabled {
+                settle(from: before, moving: id, impulse: translation)
+            }
             return
         }
         request += 1
-        preview = candidate
         let solution = await solver.solve(candidate, revision: request)
         guard solution.revision == request else { return }
+        preview = candidate
         pose = solution
     }
 
@@ -138,6 +190,7 @@ final class StudioModel {
 
     private func commit(_ candidate: [Stem], design: Bouquet? = nil, action: Edit = .change) async {
         guard !saving else { return }
+        stopMotion()
         saving = true
         defer { saving = false }
         request += 1

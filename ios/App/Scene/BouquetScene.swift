@@ -50,7 +50,7 @@ final class BouquetScene {
         let receiver = try PetalMesh(surface: .tabletop(),renderer: renderer)
         var shadow = try material()
         shadow.custom.value = [0,0,1,0]
-        shadow.blending = .transparent(opacity: 1)
+        shadow.blending = .transparent(opacity: 1.0)
         let mesh = try await MeshResource(from: receiver.mesh)
         table = receiver
         floorRoot.addChild(ModelEntity(mesh: mesh, materials: [shadow]))
@@ -122,16 +122,17 @@ final class BouquetScene {
     func update(_ model: StudioModel, height: Float) {
         camera.position = [0, 3.55, height / (2 * tan(3 * Float.pi / 180))]
         camera.orientation = simd_quatf(angle: -atan(Float(4.25) / 20), axis: [1, 0, 0])
-        camera.position = [0, 3.55, 0] + camera.orientation.act([0, 0, camera.position.z])
+        camera.position = [0, 3.55, 0] + camera.orientation.act([model.pan.x, model.pan.y, camera.position.z])
         root.orientation = simd_quatf(angle: model.yaw, axis: [0, 1, 0])
         var dirty = lastYaw != model.yaw
         var parts = vesselMeshes
+        let bends = model.bends
         for stem in model.stems {
             guard let flower = flowers[stem.id] else { continue }
             let part = flower.petals
             let planes = model.contacts[stem.id] ?? []
             let curls = model.curls[stem.id] ?? []
-            let bow = model.bends[stem.id] ?? .zero
+            let bow = bends[stem.id] ?? .zero
             if part.position != stem.position || part.planes != planes || part.bow != bow || part.curls != curls {
                 flower.entity.position = stem.position
                 part.position = stem.position

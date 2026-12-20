@@ -10,6 +10,7 @@ struct StudioView: View {
     @State private var vaseReady = false
     @State private var galleryVisible = false
     @State private var startAngle: Float?
+    @State private var panOrigin: SIMD2<Float>?
     @State private var startZoom: Float?
     private let cream = Color(red: 1, green: 0.98, blue: 0.94)
     private let rose = Color(red: 0.85, green: 0.36, blue: 0.45)
@@ -36,9 +37,20 @@ struct StudioView: View {
                                 .frame(width: unit * 2.15, height: unit * 0.43)
                                 .blur(radius: 0.10 * unit)
                         }
-                        .offset(y: unit * 3.52)
+                        .offset(x: -unit * CGFloat(model.pan.x), y: unit * (3.52 + CGFloat(model.pan.y)))
                     }
                     .clipped()
+                    .overlay {
+                        if model.panning {
+                            Color.clear.contentShape(Rectangle())
+                                .gesture(DragGesture().onChanged { gesture in
+                                    if panOrigin == nil { panOrigin = model.pan }
+                                    let dx = Float(-gesture.translation.width / unit)
+                                    let dy = Float(gesture.translation.height / unit)
+                                    model.setPan((panOrigin ?? .zero) + SIMD2(dx,dy))
+                                }.onEnded { _ in panOrigin = nil })
+                        }
+                    }
                     .overlay(alignment: .bottomLeading) {
                         if model.selected != nil { stemTools.padding(.leading, 14) }
                     }
@@ -102,6 +114,11 @@ struct StudioView: View {
 
     private var zoomTools: some View {
         VStack(spacing: 0) {
+            if model.zoom > 1 {
+                Button("Pan view", systemImage: model.panning ? "hand.raised.fill" : "hand.raised") {
+                    model.panning.toggle()
+                }.frame(width: 40,height: 40)
+            }
             Button("Zoom in", systemImage: "plus.magnifyingglass") { model.zoom = min(3.5, model.zoom * 1.25) }
                 .disabled(model.zoom >= 3.5).frame(width: 40, height: 40)
             Button(model.zoom.formatted(.percent.precision(.fractionLength(0)))) { model.zoom = 1 }
@@ -197,7 +214,7 @@ struct StudioView: View {
             .onChanged { value in
                 if value.entity.name == "vase" {
                     if startAngle == nil { startAngle = model.yaw }
-                    model.yaw = (startAngle ?? 0) + Float(value.translation.width) * 0.012
+                    model.yaw = (startAngle ?? 0) + Float(value.translation.width) * 0.009
                 } else if let id = UUID(uuidString: value.entity.name) {
                     move(id, value.translation, height / Float(pixels), finished: false)
                 }
