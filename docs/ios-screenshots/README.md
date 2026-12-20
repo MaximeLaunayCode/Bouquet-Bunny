@@ -1,6 +1,6 @@
 # Bloomroom screenshots
 
-The iOS simulator captures come from [build 34d4526](https://github.com/MaximeLaunayCode/Bouquet-Bunny/actions/runs/50549822354). Tap a picture to enlarge it.
+The iOS simulator captures come from [build 3c8096e](https://github.com/MaximeLaunayCode/Bouquet-Bunny/actions/runs/50562078452). Tap a picture to enlarge it.
 
 | Native iOS | Web reference |
 | --- | --- |
