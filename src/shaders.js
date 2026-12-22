@@ -8,6 +8,7 @@ const FRAME = `
 uniform mat4 uVP, uLVP, uInvVP;
 uniform vec3 uEye, uSun, uSunC, uSky, uGround, uWall, uOut1, uOut2, uRoom, uWood, uLight;
 uniform vec4 uLampP; uniform vec3 uLampC;
+uniform vec4 uPlace; // where a whole bouquet stands: position, scale
 uniform float uTime, uYaw, uRimY, uRimR, uBaseR, uNight, uRain, uSat;
 `;
 
@@ -80,7 +81,7 @@ void bend(out vec3 P, out vec3 N){
     float r=length(q.xz); if(t<tm){ float m=mix(uBaseR,uRimR,clamp(q.y/uRimY,0.,1.))*.84; if(r>m) q.xz*=m/r; }
     if(pat!=3.&&pat!=20.) k*=mix(max(smoothstep(uRimY-.08,uRimY+.38,q.y),smoothstep(uRimR*.9,uRimR*1.35,r)),1.,smoothstep(.8,.93,t)); }
   P=q+(X*p.x+Z*p.z)*k+T*max(p.y,0.); if(tm>0.&&uBlooms>.5&&(airy||(aP.y<0.&&(pat==2.||pat==6.||pat==19.)))) P=mix(P,dodge(P,seed,.015),smoothstep(tm+.02,tm+.2,t)); N=normalize(X*n.x+T*n.y+Z*n.z);
-  float cy=cos(uYaw),sy=sin(uYaw); P.xz=mat2(cy,-sy,sy,cy)*P.xz; N.xz=mat2(cy,-sy,sy,cy)*N.xz;
+  float cy=cos(uYaw),sy=sin(uYaw); P.xz=mat2(cy,-sy,sy,cy)*P.xz; N.xz=mat2(cy,-sy,sy,cy)*N.xz; P=P*uPlace.w+uPlace.xyz;
 }
 `;
 
@@ -165,6 +166,7 @@ void main(){
   c+=pow(1.-NV,3.)*vec3(.19,.132,.102)*(.6+sky); c*=mix(vec3(1.),mix(vec3(.79,.705,.766),vec3(.87,.785,.755),uDapple),shade); c+=vec3(.074,.042,.032)*(1.-sky);
   if(uDapple>.01){ vec2 q=vP.xz-uSun.xz/uSun.y*vP.y+vP.xy*.12; float d=vn(q*.9+uTime*.02)*.62+vn(q*2.6-uTime*.03)*.38; d=smoothstep(.47,.60,d)*(1.-shade)*(.35+.65*clamp(nl*1.6,0.,1.)); c*=mix(vec3(1.),mix(vec3(.93,.895,.90),vec3(1.15,1.09,.95),d),uDapple); } // sun through leaves
   c*=mix(vec3(.74,.62,.68),vec3(1.),mix(ao,1.,.25)); c-=max(c-.9,0.)*.44; c*=uLight;
+  if(pat==27&&tr>.5) c=mix(c,al*vec3(1.08,1.03,.96),.62+.3*uNight); // a lit room behind glass
   vec3 ld=uLampP.xyz-vP; float l2=dot(ld,ld); c+=al*uLampC*(clamp(dot(N,normalize(ld))*.7+.4,0.,1.))/(.9+l2)*mix(ao,1.,.3);
   c+=vI.x*(vec3(.09,.072,.054)+vec3(.30,.24,.18)*pow(1.-NV,2.6));
   c=pow(clamp(c,0.,1.4),vec3(2.2))+em; if(!(c.r>=0.&&c.g>=0.&&c.b>=0.)) c=al*al*.6;
@@ -206,7 +208,7 @@ void main(){
   vec2 q=on>.5?vec2((p.x-uSpan.z)/uSpan.x+.5,mix(SEAM+.002,FRONT,tz)):vec2((pw.x-uSpan.z)/uSpan.x+.5,SEAM-.002-(SEAM-.004)*(1.-abs(1.-mod(wy,2.)))); 
   vec3 c=paint(q); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uSat);
   if(uSet.w>.5){ // a built set: only the garden far behind it. uSet: centre x, bottom y, width
-    vec3 g=ro+rd*(-9.-ro.z)/rd.z; pw=g; on=0.; dep=.99999; vec2 k=vec2((g.x-uSet.x)/uSet.z+.5,1.-(g.y-uSet.y)/(uSet.z*.594)); k.x=1.-abs(1.-mod(k.x,2.)); k.y=clamp(abs(k.y),.005,.995); c=textureLod(uSetTex,k*vec2(1.,.594),0.).rgb; c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,uSat); }
+    vec3 g=ro+rd*(-9.-ro.z)/rd.z; pw=g; on=0.; dep=.99999; vec2 k=vec2((g.x-uSet.x)/uSet.z+.5,1.-(g.y-uSet.y)/(uSet.z*.594)); k.x=1.-abs(1.-mod(k.x,2.)); k.y=clamp(abs(k.y),.005,.995); c=textureLod(uSetTex,k*vec2(1.,.4639),0.).rgb; c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,uSat); }
   if(on>.5){
     float r=length(p.xz), sh=1.-mix(shadow(p+vec3(0,.01,0),2.4,.001,.5),shadow(p+vec3(0,.01,0),7.,.001,1.),.5);
     c*=mix(vec3(1.),vec3(.72,.55,.45),sh*.72*(1.-.35*uRain)); // cast shadow, then the soft pool under the vase

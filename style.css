@@ -116,3 +116,20 @@ em{font-style:normal;display:inline-flex;align-items:center;gap:3px;background:v
 @media(max-width:560px){.growing #shelfRow{padding-bottom:8px}#purse{gap:7px;padding-right:10px}.growing:not(.plots) #bSound{display:none}.growing:not(.plots) .mark{display:none}.mark span{display:none}.mark{font-size:30px}.tab svg{width:17px}.tab{font-size:13px;gap:4px}#tabs{padding:7px 8px 3px;gap:1px}}
 @media(max-width:400px){.float .sw{width:40px}#tBtns button{width:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
+
+/* letters */
+@font-face{font-family:Hand;src:url(assets/patrick-hand.woff2) format('woff2');font-display:swap}
+.letter{--edge:repeating-linear-gradient(-55deg,#e2808b 0 11px,#fffaf0 11px 20px,#8fc0ae 20px 31px,#fffaf0 31px 40px);position:relative;width:min(350px,calc(100vw - 48px));padding:24px 24px 20px;border-radius:14px;background:linear-gradient(#fffaf0,#fff5e4) padding-box,var(--edge) border-box;border:9px solid transparent;box-shadow:0 18px 40px #5a2f1f47,0 2px 5px #5a2f1f26;color:var(--ink)}
+.letter header{display:flex;justify-content:space-between;align-items:flex-start;min-height:96px}.letter h3{font:400 28px/1.05 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:4px 0 8px}
+.hearts{display:flex;gap:2px}.hearts svg{width:18px;height:18px;fill:#f0dccb}.hearts .on{fill:var(--rose)}
+.stamp{display:block;flex:none;width:78px;height:92px;padding:7px;background:#fffdf7;rotate:4deg;filter:drop-shadow(0 1px 2px #5a2f1f40);-webkit-mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,radial-gradient(circle at 5px 5px,#0000 2.600px,#000 3px) -5px -5px/11px 10.200px;mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,radial-gradient(circle at 5px 5px,#0000 2.600px,#000 3px) -5px -5px/11px 10.200px}
+.stamp img{display:block;width:100%;height:100%;object-fit:cover;background:radial-gradient(circle at 50% 35%,#fffaf0,var(--bg) 78%)}
+.postmark{position:absolute;right:62px;top:48px;width:112px;color:#8a5a4c;opacity:.42;rotate:-9deg}
+.hand{font:400 23px/1.32 Hand,'Segoe Print',cursive;color:#5e4035;margin:12px 0 16px;text-wrap:pretty}
+.wants{list-style:none;padding:0;display:flex;gap:8px;flex-wrap:wrap;border-top:2px dotted #e6cfb8;padding-top:14px}.wants li{flex:1 1 86px;display:flex;flex-direction:column;align-items:center;text-align:center;background:#fbeedb;border-radius:14px;padding:4px 6px 8px;font-size:14px;line-height:1.2}.wants canvas,.wants img{width:66px;height:66px}
+.letter footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}.letter footer strong{font-weight:400;font-size:20px;display:flex;align-items:center;gap:5px}
+.envelope{position:relative;display:block;width:150px;height:98px;border-radius:9px;background:#fff6e4;box-shadow:0 6px 14px #5a2f1f38;overflow:hidden;color:var(--ink);text-align:left}
+.envelope i{position:absolute;inset:0;background:linear-gradient(to bottom right,#0000 49.200%,#e5cdb0 49.500% 50.500%,#0000 50.800%) 0 0/50% 60% no-repeat,linear-gradient(to bottom left,#0000 49.200%,#e5cdb0 49.500% 50.500%,#0000 50.800%) 100% 0/50% 60% no-repeat;opacity:.9}
+.envelope .stamp{position:absolute;right:7px;top:6px;scale:.52;transform-origin:100% 0}.envelope b{position:absolute;left:12px;bottom:8px;font:400 19px Hand,cursive}
+.envelope.new:after{content:'';position:absolute;left:10px;top:10px;width:11px;height:11px;border-radius:50%;background:var(--rose)}
+.letter .pill{display:inline-flex;align-items:center;gap:6px}

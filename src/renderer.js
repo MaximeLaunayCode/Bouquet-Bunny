@@ -55,7 +55,7 @@ export class Renderer {
     });
     this.models.set(id, { inst, L, cap: 0 });
   }
-  dropModel(id) { const m = this.models.get(id), gl = this.gl; if (!m) return; gl.deleteBuffer(m.inst); for (const l of m.L) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.vb); gl.deleteBuffer(l.ib); } this.models.delete(id); }
+  dropModel(id) { const m = this.models.get(id), gl = this.gl; if (!m) return; gl.deleteBuffer(m.inst); if (m.far) gl.deleteBuffer(m.far); for (const l of m.L) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.vb); gl.deleteBuffer(l.ib); } this.models.delete(id); }
   makeShadow() {
     const gl = this.gl, S = this.opts.shadow; if (this.sh) { gl.deleteTexture(this.sh.t); gl.deleteFramebuffer(this.sh.f); }
     const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, S, S);
@@ -97,29 +97,39 @@ export class Renderer {
   drawList(list, lod) {
     const gl = this.gl; for (const b of list) { const m = this.models.get(b.id); if (!m || !b.n) continue; const l = m.L[Math.min(b.lod ?? lod, m.L.length - 1)]; gl.bindVertexArray(l.vao); gl.drawElementsInstanced(gl.TRIANGLES, l.n, l.type, 0, b.n); }
   }
+ // Bouquets standing elsewhere share models, so their instances share one buffer and each draw starts further along.
+  stow(groups) {
+    const gl = this.gl, by = new Map(); for (const g of groups) for (const b of g.batches) if (this.models.has(b.id) && b.n) { by.has(b.id) || by.set(b.id, []); by.get(b.id).push(b); }
+    for (const [id, l] of by) { const m = this.models.get(id), n = l.reduce((s, b) => s + b.n, 0); m.far ||= gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m.far); gl.bufferData(gl.ARRAY_BUFFER, n * STRIDE * 4, gl.DYNAMIC_DRAW); let at = 0; for (const b of l) { b.at = at; gl.bufferSubData(gl.ARRAY_BUFFER, at * STRIDE * 4, b.data, 0, b.n * STRIDE); at += b.n; } }
+  }
+  drawGroups(groups, lod, glass = false) {
+    const gl = this.gl, point = (m, buf, at) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); for (let i = 0; i < 8; i++) gl.vertexAttribPointer(5 + i, 4, gl.FLOAT, false, 128, at * 128 + i * 16); };
+    for (const g of groups) { this.use(this.cur, { uPlace: g.place, uYaw: g.yaw || 0, uRimY: g.rimY ?? -99, uRimR: g.rimR ?? 1, uBaseR: g.baseR ?? 1, uBlooms: g.blooms?.n || 0, 'uBloom[0]': g.blooms?.a, 'uBloomF[0]': g.blooms?.f }); for (const b of g.batches) { const m = this.models.get(b.id); if (!m || !b.n || !!b.glass !== glass) continue; const l = m.L[Math.min(lod, m.L.length - 1)]; gl.bindVertexArray(l.vao); point(m, m.far, b.at); gl.drawElementsInstanced(gl.TRIANGLES, l.n, l.type, 0, b.n); point(m, m.inst, 0); } }
+  }
   /* scene: {batches:[{id,data,n,glass?}], look, time, yaw, rimY, disc, room:boolean, motes} ; out: framebuffer or null */
   render(sc, out = null, ow = this.canvas.width, oh = this.canvas.height) {
     const gl = this.gl, T = this.t, K = sc.look, c = this.cam;
     for (const b of sc.batches) { const m = this.models.get(b.id); if (!m || !b.n) continue; gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); if (m.cap < b.data.length) { gl.bufferData(gl.ARRAY_BUFFER, b.data.byteLength, gl.DYNAMIC_DRAW); m.cap = b.data.length; } gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.data, 0, b.n * STRIDE); }
+    if (sc.groups) this.stow(sc.groups);
     const sun = norm(K.sun), ctr = sc.focus || [0, 2.3, 0], R = sc.shadowR || 4.6;
     const LVP = mmul(ortho(R, R, 1, 22), lookAt([ctr[0] + sun[0] * 11, ctr[1] + sun[1] * 11, ctr[2] + sun[2] * 11], ctr));
-    const U = { uVP: c.VP, uInvVP: c.IVP, uLVP: LVP, uEye: c.eye, uSun: sun, uSunC: K.sunC, uSky: K.sky, uGround: K.ground, uWall: K.wall, uOut1: K.out1, uOut2: K.out2, uRoom: K.room, uWood: K.table, uLight: K.light, uSat: K.sat, uSpan: sc.span || [13.7, 5.2, 0], uPlate: this.plate, uSetTex: this.setTex, uSet: sc.set || [0, 0, 1, 0], uDapple: sc.dapple || 0, uBeam: sc.beam || 0, uLampP: sc.lampP || [0, 0, 0, 0], uLampC: sc.lampC || [0, 0, 0], uTime: sc.time, uYaw: sc.yaw || 0, uRimY: sc.rimY ?? -99, uRimR: sc.rimR ?? 1, uBaseR: sc.baseR ?? 1, uBlooms: sc.blooms?.n || 0, 'uBloom[0]': sc.blooms?.a, 'uBloomF[0]': sc.blooms?.f, uNight: K.night, uRain: K.rain, uShadow: this.sh.t, uDisc: sc.disc || 0, uRes: [this.w, this.h] };
+    const U = { uVP: c.VP, uInvVP: c.IVP, uLVP: LVP, uEye: c.eye, uSun: sun, uSunC: K.sunC, uSky: K.sky, uGround: K.ground, uWall: K.wall, uOut1: K.out1, uOut2: K.out2, uRoom: K.room, uWood: K.table, uLight: K.light, uSat: K.sat, uSpan: sc.span || [13.7, 5.2, 0], uPlate: this.plate, uSetTex: this.setTex, uSet: sc.set || [0, 0, 1, 0], uDapple: sc.dapple || 0, uBeam: sc.beam || 0, uLampP: sc.lampP || [0, 0, 0, 0], uLampC: sc.lampC || [0, 0, 0], uPlace: [0, 0, 0, 1], uTime: sc.time, uYaw: sc.yaw || 0, uRimY: sc.rimY ?? -99, uRimR: sc.rimR ?? 1, uBaseR: sc.baseR ?? 1, uBlooms: sc.blooms?.n || 0, 'uBloom[0]': sc.blooms?.a, 'uBloomF[0]': sc.blooms?.f, uNight: K.night, uRain: K.rain, uShadow: this.sh.t, uDisc: sc.disc || 0, uRes: [this.w, this.h] };
     const solid = sc.batches.filter(b => !b.glass), glass = sc.batches.filter(b => b.glass);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
     // 1. shadows
     if (!sc.keepShadow) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sh.f); gl.viewport(0, 0, this.sh.S, this.sh.S); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-    this.use(this.pr.shadow, U); this.drawList(solid.filter(b => !b.noShadow), 1); gl.disable(gl.POLYGON_OFFSET_FILL);
+    this.use(this.pr.shadow, U); this.drawList(solid.filter(b => !b.noShadow), 1); if (sc.groups) this.drawGroups(sc.groups, 1); gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     // 2. scene
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); gl.viewport(0, 0, this.w, this.h); gl.clearColor(...(sc.clear || [0, 0, 0]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    this.use(this.pr.main, U); this.drawList(solid, this.opts.fine ? 0 : 1);
+    this.use(this.pr.main, U); this.drawList(solid, this.opts.fine ? 0 : 1); if (sc.groups) this.drawGroups(sc.groups, 1);
     if (sc.room) { this.use(this.pr.room, U); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     const resolve = bits => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.f); gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, bits, gl.NEAREST); };
     // 3. glass, back walls first
-    if (glass.length) for (const side of [-1, 1]) {
+    const far = sc.groups?.some(g => g.batches.some(b => b.glass)); if (glass.length || far) for (const side of [-1, 1]) {
       resolve(gl.COLOR_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, T.col); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); this.use(this.pr.glass, { ...U, uScene: T.col, uSide: side }); this.drawList(glass, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); this.use(this.pr.glass, { ...U, uScene: T.col, uSide: side }); this.drawList(glass, 0); if (far) this.drawGroups(sc.groups, 1, true);
     }
     if (sc.motes) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); this.use(this.pr.mote, { ...U, uPx: this.h }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.POINTS, 0, sc.motes); gl.disable(gl.BLEND); gl.depthMask(true); }
     if (sc.beam) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); this.use(this.pr.beam, U); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
