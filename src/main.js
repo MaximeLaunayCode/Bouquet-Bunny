@@ -5,6 +5,7 @@ import { Bouquet, limits, DISC } from './bouquet.js';
 import { LOOKS, blend } from './looks.js';
 import { RECIPES, PROMPTS, RIBBONS } from './recipes.js';
 import { Sound } from './audio.js';
+import { Quality, LEVELS } from './quality.js';
 import { clamp, lerp, lin, norm, rotY, TAU } from './math.js';
 
 const $ = id => document.getElementById(id), body = document.body, cv = $('view');
@@ -170,22 +171,22 @@ function aim(w, h, photo) {
   if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, 4.5 / (asp * fw)), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled ? 1.12 : 1) + 1.1; cam.dist = photo ? D : lerp(cam.dist, D, .12);
   const cy = (cam.hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : cam.dist, t = [0, cy, 0]; R.camera([0, cy + Math.sin(p) * d, Math.cos(p) * d], t, fov, asp, [-bw, -(bh - top)]);
 }
-function draw(dt) {
+function draw(dt, keepShadow) {
   const L = B.items.find(i => i.s.lamp && !i.out), k = .22 + .78 * look.night, fl = 1 + .08 * Math.sin(B.t * 11) + .05 * Math.sin(B.t * 17.3), lp = L ? rotY([L.p[0], .78, L.p[2]], cam.yaw) : [0, 0, 0];
   const bs = B.batches(); if (petals.length) bs.push(petalBatch(dt));
-  R.render({ batches: bs, look, time: B.t, yaw: cam.yaw, rimY: B.rimY, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], foot: B.vase.foot - .04, room: true, disc: DISC, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [1.7 * k * fl, .78 * k * fl, .26 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
+  R.render({ batches: bs, look, time: B.t, yaw: cam.yaw, rimY: B.rimY, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], foot: B.vase.foot - .04, room: true, disc: DISC, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [1.7 * k * fl, .78 * k * fl, .26 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
 }
-let level = coarse ? 1 : 0, ema = 16, slow = 0; const LV = [[2, 1, 1], [1.7, 1, 1], [1.35, 1, 0], [1, 1, 0], [.8, 0, 0]];
-function fit() { const [d, ao, fine] = LV[level], r = Math.min(devicePixelRatio || 1, 2) * Math.min(1, d / Math.min(devicePixelRatio || 1, 2)), w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r)); R.opts.ao = !!ao; R.opts.fine = !!fine; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } R.size(w, h); }
+const quality = new Quality(coarse ? 1 : 0); let tick = 0;
+function fit() { const [d, ao, fine] = LEVELS[quality.level], r = Math.min(devicePixelRatio || 1, d), w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r)); R.opts.ao = !!ao; R.opts.fine = !!fine; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } R.size(w, h); }
 let last = 0, odd = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (holdRender || document.hidden) { last = now; return; } const raw = now - last;
   if (now - lastTouch > 12000 && !titled && !rec && (odd ^= 1) && raw < 24) return; // idle: half rate, kinder to batteries
   last = now; const dt = Math.min(.04, raw / 1000);
-  if (now - lastTouch < 12000 && raw < 250) { ema = lerp(ema, raw, .05); slow = ema > 27 ? slow + 1 : 0; if (slow > 45 && level < LV.length - 1) { level++; slow = 0; ema = 16; } }
+  if (now - lastTouch < 12000) quality.frame(raw);
   if (lookT < 1) { lookT = Math.min(1, lookT + dt / 1.6); const e = lookT * lookT * (3 - 2 * lookT); look = blend(lookFrom, LOOKS[lookId], e); }
   if (titled && !calm) cam.yaw += dt * .12; else if (mode !== 'turn') { cam.yaw += cam.vy * dt; cam.vy *= Math.exp(-dt * 3); }
-  B.step(dt, held); fit(); aim(cv.width, cv.height); draw(dt);
+  B.step(dt, held); fit(); aim(cv.width, cv.height); draw(dt, LEVELS[quality.level][3] && (tick ^= 1));
 }
 
 /* ---------- boot ---------- */
@@ -197,7 +198,7 @@ async function boot() {
   try { R = new Renderer(cv); } catch (e) { console.error(e); $('ldText').textContent = 'This game needs WebGL 2. Please try a recent version of Safari, Chrome, Firefox or Edge.'; return; }
   if (coarse) { R.opts.shn = 8; R.build(); }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); holdRender = true; }); cv.addEventListener('webglcontextrestored', () => location.reload());
-  const S = coarse ? 200 : 224; cv.width = cv.height = S; R.size(S, S); buildProps(R); const all = [...ITEMS, ...VASES], one = (o, l) => { const b = new Float32Array(STRIDE); put(b, 0, o); return [{ id: l, data: b, n: 1 }]; };
+  const S = 264; cv.width = cv.height = S; R.size(S, S); buildProps(R); const all = [...ITEMS, ...VASES], one = (o, l) => { const b = new Float32Array(STRIDE); put(b, 0, o); return [{ id: l, data: b, n: 1 }]; };
   let done = 0, t = performance.now(); for (const s of all) {
     if (s.rim) { buildVase(R, s); const H = s.rim[1], b = one(upright([0, 0, 0], s.pal[0].lin, { twist: s.id === 'pitcher' ? .5 : 0 }), 'v:' + s.id); b[0].glass = s.glass; thumb(s.id, b, [-.1, H + .1, 1.05], .18, s.glass); }
     else { const bx = buildItem(R, s), ln = s.table ? 0 : { line: .1, green: .2, filler: .3 }[s.role] ?? .72, d = [0, Math.cos(ln), Math.sin(ln)], at = k => d.map(x => x * -k); thumb(s.id, one(s.table ? upright([0, 0, 0], s.pal[0].lin, { twist: -.45 }) : { root: at(4), c1: at(2.667), c2: at(1.333), tip: [0, 0, 0], axis: [1, 0, 0], len: 4, pal: s.pal[0].lin, wing: s.flap ? .35 : 0, seed: 1, twist: .4 }, s.id), bx, ln); }
@@ -210,6 +211,6 @@ async function boot() {
   const enter = f => () => { snd.start(); titled = false; body.classList.remove('titled'); cam.pitch = .2; lastTouch = performance.now(); f(); cur = null; past = []; commit(); marks(); };
   $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); B.clear(); snd.drop(); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
   $('keep').onclick = enter(() => { restore(saved.b, false); setLook(saved.look, true); });
-  window.game = { capture, look: id => { look = { ...LOOKS[id] }; lookT = 1; }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, hold: v => holdRender = v, state: () => ({ level, ema, titled, mode }) };
+  window.game = { capture, look: id => { look = { ...LOOKS[id] }; lookT = 1; }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, hold: v => holdRender = v, quality };
 }
 boot();

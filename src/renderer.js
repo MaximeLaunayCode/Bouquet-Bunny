@@ -101,8 +101,10 @@ export class Renderer {
     const solid = sc.batches.filter(b => !b.glass), glass = sc.batches.filter(b => b.glass);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
     // 1. shadows
+    if (!sc.keepShadow) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sh.f); gl.viewport(0, 0, this.sh.S, this.sh.S); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     this.use(this.pr.shadow, U); this.drawList(solid.filter(b => !b.noShadow), 1); gl.disable(gl.POLYGON_OFFSET_FILL);
+    }
     // 2. scene
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); gl.viewport(0, 0, this.w, this.h); gl.clearColor(...(sc.clear || [0, 0, 0]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.use(this.pr.main, U); this.drawList(solid, this.opts.fine ? 0 : 1);

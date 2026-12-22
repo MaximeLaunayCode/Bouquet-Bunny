@@ -35,6 +35,7 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 | `src/shaders.js`, `renderer.js` | Lighting, translucent petals, glass, shadows, AO, bloom |
 | `src/looks.js`, `recipes.js` | Times of day, ready-made bouquets, prompts, ribbons |
 | `src/audio.js` | Generative ambience |
+| `src/quality.js` | Trades detail for speed on slower devices, resolution last |
 | `src/main.js` | Input, camera, bench, saving, photos |
 
 To add a flower, write a `build(mesh, random)` function in `flowers.js` and list it in `FLOWERS`. It appears on the bench with its own thumbnail.

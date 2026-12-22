@@ -9,7 +9,7 @@ svg{display:block}
 h1,h2,h3,.big,#tName{font-family:Caprasimo,Georgia,serif;font-weight:400}
 
 #top{position:fixed;inset:calc(10px + var(--safe-t)) 12px auto;display:flex;align-items:center;justify-content:space-between;pointer-events:none;gap:8px}
-.mark{font-size:20px;text-shadow:0 1px 12px #0b1f1a80}
+.mark{white-space:nowrap;font-size:20px;text-shadow:0 1px 12px #0b1f1a80}
 #top nav{display:flex;gap:2px;pointer-events:auto;background:var(--leaf);border-radius:16px;padding:2px}
 #top button,#tBtns button{width:44px;height:44px;display:grid;place-items:center;border-radius:14px}
 #top button:disabled{opacity:.35}
@@ -84,5 +84,6 @@ dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-heigh
   #photo .sheet{inset:4vh 0;margin:auto;height:max-content;max-height:92vh;border-radius:24px;padding-top:60px}
 }
 @media(max-height:480px) and (orientation:landscape){:root{--bench:140px}.card span{display:none}.card canvas{width:76px;height:76px}#tabs{padding:4px 12px 0}.tab{height:40px}.mark{display:none}#title{padding-block:16px}#title h1{font-size:44px}}
-@media(max-width:400px){.mark{font-size:0}.float .sw{width:40px}#tBtns button{width:42px}}
+@media(max-width:560px){#top{justify-content:flex-end}.mark{display:none}}
+@media(max-width:400px){.float .sw{width:40px}#tBtns button{width:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}

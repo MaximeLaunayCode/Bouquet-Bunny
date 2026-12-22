@@ -85,13 +85,14 @@ const SHADOW_FS = HEAD + `void main(){}`;
 const MAIN_FS = HEAD + FRAME + NOISE + LIGHT + `
 in vec3 vP,vN,vO; in vec2 vU; in vec4 vC; flat in vec4 vM; flat in vec2 vI; flat in vec3 vA,vB; out vec4 o;
 vec3 bump(vec3 N, float h){ vec3 dx=dFdx(vP),dy=dFdy(vP); float hx=dFdx(h),hy=dFdy(h); vec3 r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1);
-  return normalize(abs(det)*N-sign(det)*(hx*r1+hy*r2)); }
+  vec3 r=abs(det)*N-sign(det)*(hx*r1+hy*r2); float l=dot(r,r); return l>1e-20?r*inversesqrt(l):N; }
 float ggx(float nh,float a){ a*=a; float d=nh*nh*(a*a-1.)+1.; return a*a/(3.1416*d*d+1e-5); }
 float flower(vec2 p,float n,float r){ float a=atan(p.y,p.x),l=length(p); return smoothstep(.02,-.02,l-r*(.62+.38*cos(a*n))); }
+// Colours arrive clamped: under MSAA they can overshoot at triangle edges, and pow() of a negative is a black speck.
 void main(){
-  int pat=int(vM.x+.5); float tr=vM.y, ro=vM.z, ao=vC.a, h=0., sheen=0., metal=0., coat=0.; vec3 al=vC.rgb, em=vec3(0);
-  vec3 V=normalize(uEye-vP), N=normalize(vN); if(dot(N,V)<0.) N=-N;
-  float s=vU.x*2.-1., v=vU.y, px=length(fwidth(vU));
+  int pat=int(vM.x+.5); float tr=vM.y, ro=vM.z, ao=clamp(vC.a,0.,1.), h=0., sheen=0., coat=0.; vec3 al=clamp(vC.rgb,0.,1.), em=vec3(0);
+  vec3 V=normalize(uEye-vP), N=normalize(vN+vec3(0.,1e-6,0.)); if(dot(N,V)<0.) N=-N;
+  vec2 vuv=clamp(vU,0.,1.); float s=vuv.x*2.-1., v=vuv.y, px=length(fwidth(vU));
   if(pat==1||pat==5){
     float fan=s*(1.+.25*vn(vec2(v*5.,vI.y))), f=26.; float ln=vn(vec2(fan*f+vn(vec2(s*6.,v*7.))*1.6,v*2.5+vI.y)); float fade=1.-smoothstep(.012,.045,px);
     float vein=smoothstep(.55,.95,ln)*fade; h=ln*.0024*(1.-smoothstep(.005,.018,px)); float mott=vn(vO.xz*9.+vO.y*7.);
@@ -135,19 +136,20 @@ void main(){
   float soft=tr>.01?.0042:.0032; float sh=shadow(vP+N*.04,soft,.0022);
   vec3 L=uSun,H=normalize(L+V);
   float wrap=tr>.01?.28:.06; float dif=clamp((nl+wrap)/(1.+wrap),0.,1.); dif*=dif*(.4)+.6;
-  vec3 aoC=pow(vec3(ao),max(vec3(.6),1.35-al*.6)); // light bouncing between petals keeps their colour
+  al=max(al,0.); vec3 aoC=pow(vec3(ao),max(vec3(.6),1.35-al*.6)); // light bouncing between petals keeps their colour
   if(vM.w>.5) al*=.86;
   vec3 c=al*uSunC*1.5*dif*sh*mix(.35,1.,ao);
   if(tr>.01){ float back=clamp(-nl*.75+.35,0.,1.); float sh2=mix(sh,shadow(vP+L*.12,.008,.0015),.6); vec3 tc=pow(al,vec3(1.25))*1.25; c+=tc*uSunC*.95*back*sh2*tr*mix(.45,1.,ao); c+=tc*env(-N,1.)*tr*.35*aoC; }
   c+=al*env(N,1.)*aoC*.80;
   float F=.04+.96*pow(1.-NV,5.)*(1.-ro*.75); float a=max(ro,.06);
   vec3 sp=vec3(ggx(clamp(dot(N,H),0.,1.),a)*(.04+.4*pow(1.-clamp(dot(V,H),0.,1.),5.))*clamp(nl,0.,1.)*sh)*uSunC*1.5;
-  sp+=env(reflect(-V,N),ro)*F*mix(ao,1.,.2)*(1.-ro*.55);
+  sp+=env(reflect(-V,N),ro)*F*mix(ao,1.,.2)*(1.-ro*.55)*(pat==2?.45:1.);
   if(coat>0.){ vec3 Nc=normalize(mix(normalize(vN)*(dot(vN,V)<0.?-1.:1.),N,.25)); float Fc=(.04+.96*pow(1.-clamp(dot(Nc,V),0.,1.),5.))*coat; vec3 r=env(reflect(-V,Nc),pat==2?.4:.05); c*=1.-Fc*.7; sp+=r*Fc*ao*(pat==2?.7:1.3)+vec3(ggx(clamp(dot(Nc,H),0.,1.),pat==2?.35:.11))*.05*coat*sh*uSunC*clamp(nl,0.,1.); }
   c+=sp; c+=sheen*pow(1.-NV,3.)*mix(al,vec3(1),.25)*env(N,1.)*ao*.55;
   vec3 ld=uLampP.xyz-vP; float l2=dot(ld,ld); c+=al*uLampC*(clamp(dot(N,normalize(ld))*.7+.3+tr*.3,0.,1.))/(.35+l2)*mix(ao,1.,.3);
-  c+=em; c+=vI.x*(vec3(1.,.93,.82)*pow(1.-NV,2.2)*.9+al*.12);
-  o=vec4(c,1.);
+  c+=em; c+=vI.x*(vec3(1.,.93,.82)*pow(1.-NV,2.6)*.32+al*.22);
+  if(!(c.r>=0.&&c.g>=0.&&c.b>=0.)) c=al*.4;
+  o=vec4(min(c,vec3(24.)),1.);
 }`;
 
 // Glass: refraction from the resolved scene copy, absorption, crisp window reflections.
@@ -156,7 +158,7 @@ in vec3 vP,vN,vO; in vec2 vU; in vec4 vC; flat in vec4 vM; flat in vec2 vI; flat
 uniform sampler2D uScene; uniform vec2 uRes; uniform float uSide; 
 void main(){
   vec3 V=normalize(uEye-vP), N=normalize(vN); float f=dot(N,V); if(f*uSide<0.) discard; if(f<0.) N=-N; float NV=abs(f);
-  int pat=int(vM.x+.5); vec2 uv=gl_FragCoord.xy/uRes; vec3 tint=vC.rgb;
+  int pat=int(vM.x+.5); vec2 uv=gl_FragCoord.xy/uRes; vec3 tint=clamp(vC.rgb,.001,1.);
   float edge=pow(1.-NV,2.2); vec4 vn4=uVP*vec4(N,0.); vec2 off=-vn4.xy*(.010+.05*edge)*(pat==1?.35:1.); 
   float sd=0.; if(pat==2){ sd=smoothstep(.90,.99,vn(vU*vec2(120.,90.))); }
   vec3 bg=textureLod(uScene,clamp(uv+off,.002,.998),pat==3?3.2:edge*.7).rgb;
