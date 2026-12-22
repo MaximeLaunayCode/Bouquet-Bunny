@@ -5,7 +5,7 @@ precision highp float; precision highp int; precision highp sampler2DShadow;
 
 const FRAME = `
 uniform mat4 uVP, uLVP, uInvVP;
-uniform vec3 uEye, uSun, uSunC, uSky, uGround, uWall, uWall2;
+uniform vec3 uEye, uSun, uSunC, uSky, uGround, uWall, uWall2, uFrame, uOut1, uOut2, uOut3;
 uniform vec4 uLampP; uniform vec3 uLampC;
 uniform float uTime, uYaw, uRimY, uRimR, uBaseR, uFoot, uNight, uRain;
 `;
@@ -33,8 +33,13 @@ vec3 env(vec3 d, float r){
     float bars=smoothstep(.0,.03+r*.3,abs(q.x))*smoothstep(0.,.03+r*.3,abs(q.y+.08)); b*=mix(1.,bars,1.-smoothstep(.1,.5,r)); c+=uSunC*b*mix(1.5,.75,r); }
   vec3 w2=normalize(vec3(.92,.12,.2)); float k2=dot(d,w2);
   if(k2>.02){ vec2 q=vec2(d.z,d.y)/k2; c+=mix(uSky,uSunC,.3)*sbox(q-vec2(.2,.1),vec2(.12,.7),.04+r*.7)*.55*smoothstep(.02,.3,k2); }
+  vec3 w3=normalize(vec3(-.25,.30,-1.)); float k3=dot(d,w3); // the garden window behind the bouquet
+  if(k3>.02){ vec2 q=vec2(d.x+.25*k3,d.y-.30*k3)/k3; c+=mix(uOut1,uOut2,.25)*sbox(q,vec2(.75,.6),.08+r*.8)*.75*smoothstep(.02,.35,k3); }
   return c;
 }
+// Sun through moving leaves: soft bright patches.
+float dapple2(vec2 q){ float t=uTime*.07; q+=vec2(vn(q*1.7+t),vn(q*1.7+5.-t))*.55; float n=vn(q*1.5+vec2(t,-t*.6))*.62+vn(q*3.4-t)*.38; return smoothstep(.44,.66,n); }
+float dapple(vec3 p){ return dapple2((p.xz-uSun.xz/uSun.y*p.y)*vec2(.95,1.05)); }
 uniform sampler2DShadow uShadow;
 // Regular grid of bilinear comparisons, spaced so their footprints overlap: soft without grain.
 // jit adds a little dither for very wide penumbras only.
@@ -138,12 +143,13 @@ void main(){
     float sc=smoothstep(.02,0.,abs(length(vec2(fract(vU.x*28.)-.5,(vv-.15)*14.))-.42))*step(vv,.2)*step(.09,vv); float tz=smoothstep(.03,.0,abs(vv-.90-.018*sin(vU.x*175.9))-.008); n=max(max(n,bd),max(sc*.8,tz*.8*step(vv,.97)));
     n*=.75+.4*vn(vU*vec2(90.,60.)); al=mix(vec3(.86,.88,.88),mix(vec3(.05,.13,.48),vec3(.012,.03,.22),n),clamp(n,0.,1.)); coat=1.; }
   else if(pat==15){ float l=sin(vU.x*3.1416); al*=.8+.35*l; float w=vn(vec2(vU.x*160.,v*30.)); h=w*.0006; sheen=.9; }
-  else if(pat==16){ float n=fbm(vO.xz*1.6+3.), m=abs(fbm(vO.xz*2.3+n*2.4)-.47); float vein=smoothstep(.05,.0,m)*.6+smoothstep(.16,.0,m)*.25; al=mix(vec3(.60,.59,.57),vec3(.34,.33,.35),vein*.8); al*=.94+.1*n; float fr=max(length(vO.xz)-uFoot,0.); float ct=1.-.6*exp(-fr*7.); ao*=ct; al*=mix(1.,ct,.5); coat=.8; }
+  else if(pat==16){ float n=fbm(vO.xz*1.6+3.), m=abs(fbm(vO.xz*2.3+n*2.4)-.47); float vein=smoothstep(.05,.0,m)*.6+smoothstep(.16,.0,m)*.25; al=mix(vec3(.63,.59,.52),vec3(.40,.35,.32),vein*.7); al*=.94+.1*n; float fr=max(length(vO.xz)-uFoot,0.); float ct=1.-.6*exp(-fr*7.); ao*=ct; al*=mix(1.,ct,.5); coat=.8; }
   else if(pat==17){ vec2 q=vO.xz; float g=fbm(vec2(q.x*1.3+fbm(q*1.1)*1.2,q.y*13.)), r=sin(g*24.); al*=.72+.5*g; al*=1.-.12*r*r; h=g*.006; }
   if(pat==2||pat==3||pat==6) al=mix(al,vec3(dot(al,vec3(.3,.6,.1))),.2);
   if(h!=0.) N=bump(N,h);
   float NV=clamp(dot(N,V),.001,1.), nl=dot(N,uSun);
   float sh=shadow(vP+N*.045,1.9,.0022,0.);
+  float dp=(1.-uRain)*(1.-uNight*.6); sh*=mix(1.,mix(tr>.01?.80:.60,1.18,dapple(vP)),dp);
   vec3 L=uSun,H=normalize(L+V);
   float wrap=tr>.01?.28:.06; float dif=clamp((nl+wrap)/(1.+wrap),0.,1.); dif*=dif*(.4)+.6;
   al=max(al,0.); vec3 aoC=pow(vec3(ao),max(vec3(.6),1.35-al*.6)); // light bouncing between petals keeps their colour
@@ -188,29 +194,47 @@ const QUAD_VS = HEAD + `out vec2 uv,uvq; void main(){ vec2 p=vec2((gl_VertexID<<
 const ROOM_FS = HEAD + FRAME + NOISE + LIGHT + `
 in vec2 uv; out vec4 o; uniform float uDisc; uniform vec3 uTable;
 float leaf(vec2 p,float a,float s){ float c=cos(a),n=sin(a); p=mat2(c,-n,n,c)*p/s; p.y=abs(p.y); return smoothstep(.25,-.25,p.y-.34*(1.-p.x*p.x))*step(abs(p.x),1.1); }
-// window light with drifting leaf shadows
+// window light with drifting leaf shadows, used on the table in the evening
 float gobo(vec2 p,float b){ p.x+=p.y*.32; float g=0.; vec2 q=p; 
   g=sbox(vec2(abs(q.x)-.78,abs(q.y)-.95),vec2(.68,.84),b);
   float w=uTime*.22, l=0.; for(int i=0;i<9;i++){ float k=float(i); vec2 c=vec2(-1.7+k*.27+sin(w+k)*.05,1.55-k*.13+cos(w*1.3+k*1.7)*.05-mod(k,3.)*.42); l=max(l,leaf(p-c,-.7+sin(w*.8+k*2.1)*.16+mod(k,2.)*1.1,.46)); }
   return g*(1.-.72*l); }
+// The garden outside, far out of focus: haze, sunlit foliage, a few flower-coloured patches, near leaves.
+vec3 garden(vec2 p){
+  float t=uTime*.05; vec2 w=vec2(vn(p*.5+t),vn(p*.5+9.-t))*1.2; float big=vn(p*.42+w), mid=vn(p*1.05+w*1.4+4.), sm=vn(p*2.1+w+11.);
+  vec3 c=mix(uOut2,uOut1,smoothstep(.28,.98,big*.62+mid*.34+p.y*.040)); c=mix(c,uOut2*1.25,.55*smoothstep(.35,.9,mid)*smoothstep(.1,.8,sm)); c=mix(c,uOut2*vec3(.62,.78,.7),.40*smoothstep(.45,.9,vn(p*.9+w+31.))); c+=uOut1*.35*smoothstep(.4,.95,sm)*mid;
+  c=mix(c,uOut3,.6*smoothstep(.56,.78,vn(p*vec2(1.5,.8)+21.))*smoothstep(4.2,1.2,p.y));
+  for(int i=0;i<12;i++){ float k=float(i), h=hash(vec2(k,4.)); vec2 q=vec2(2.7-k*.36+h*.5-step(8.,k)*3.6,7.1-mod(k*1.7,3.4)-h*.6); q+=vec2(sin(uTime*.5+k),cos(uTime*.42+k*2.))*.05; float l=leaf(p-q,-1.1+h*1.5+sin(uTime*.6+k*1.3)*.08,.50+.2*h); c=mix(c,mix(uOut2*1.25,uOut1,.08+.42*h),l*.75); }
+  if(uNight>.01){ vec3 bc=vec3(0); for(int i=0;i<16;i++){ float k=float(i); vec2 q=vec2(-7.+k*.9,4.8+sin(k*1.3)*.75-.012*sq(k-8.)); float r=.24+.1*hash(vec2(k,3.)), d=length(p-q); bc+=smoothstep(r+.05,r-.05,d)*(.6+.4*smoothstep(0.,r,d))*mix(vec3(1.,.38,.08),vec3(1.,.62,.22),hash(vec2(k,1.)))*(.55+.25*sin(uTime*.7+k*2.)); } c+=bc*uNight*.5; }
+  if(uRain>.01){ float r=vn(vec2(p.x*5.,p.y*.9+uTime*.5))*vn(vec2(p.x*9.+3.,p.y*.7+uTime*.9)); c*=1.+uRain*(r-.25)*.7; }
+  return c; }
+// A painted window with its sill, softly blurred, in a plaster wall.
 vec3 wall(vec2 p){
-  float y=p.y; vec3 c=mix(uWall2,uWall,smoothstep(-1.,7.,y+p.x*-.35)); c*=.96+.05*fbm(p*2.);
-  float g=gobo((p-vec2(1.9,3.7))*vec2(.44,.42),.16); c+=uSunC*uWall*g*mix(.75,.22,uNight)*(1.-.75*uRain);
-  c+=uSunC*uWall*.18*exp(-dot(p-vec2(-3.,4.5),p-vec2(-3.,4.5))*.05);
-  if(uNight>.01){ float b=0.; vec3 bc=vec3(0); for(int i=0;i<16;i++){ float k=float(i); vec2 q=vec2(-7.+k*.95,4.6+sin(k*1.3)*.55-.02*sq(k-8.)*1.3); float r=.24+.1*hash(vec2(k,3.)); float d=length(p-q); float disc=smoothstep(r+.05,r-.05,d)*(.6+.4*smoothstep(0.,r,d)); bc+=disc*mix(vec3(1.,.38,.08),vec3(1.,.62,.22),hash(vec2(k,1.)))*(.55+.25*sin(uTime*.7+k*2.)); } c+=bc*uNight*.42; }
-  if(uRain>.01){ vec2 q=p*vec2(1.6,.35); float r=vn(vec2(q.x*3.,q.y*2.+uTime*.35))*vn(vec2(q.x*5.+3.,q.y*1.3+uTime*.6)); c*=1.+uRain*(r-.25)*.35; }
+  const float X1=2.75, X0=-8.4, Y0=.95, CW=2.3, CH=2.55; vec3 c=mix(uWall2,uWall,smoothstep(-1.,6.,p.y))*(.97+.05*fbm(p*2.));
+  c*=1.-.16*smoothstep(1.2,.0,abs(p.x-X1-.35)); c+=uSunC*uWall*.16*smoothstep(.3,.8,vn(p*.7+uTime*.03))*(1.-uRain)*(1.-uNight*.8);
+  float outer=sbox(p-vec2((X0+X1)*.5,Y0+6.),vec2((X1-X0)*.5+.42,6.45),.05), pane=sbox(p-vec2((X0+X1)*.5,Y0+6.),vec2((X1-X0)*.5,6.),.07);
+  float dx=mod(p.x-X1+CW*.5,CW)-CW*.5, dy=mod(p.y-Y0-CH*.86+CH*.5,CH)-CH*.5; float bx=1.-smoothstep(.10,.21,abs(dx)), by=1.-smoothstep(.10,.21,abs(dy)); float bar=max(bx,by);
+  vec3 fr=uFrame*(.90+.05*vn(p*3.)); vec3 f=fr*(.86+.20*smoothstep(-.4,.4,p.x-X1)+.12*dapple2(p*.9+3.)*(1.-uRain));
+  f=mix(f,fr*.70,smoothstep(.16,.0,abs(p.x-X1-.14))*.5); vec3 m=fr*(.88+.30*smoothstep(.13,-.13,mix(dx,-dy,smoothstep(-.4,.4,by-bx))));
+  vec3 g=garden(p); g*=1.-.18*smoothstep(.34,.12,min(abs(dx),abs(dy)));
+  vec3 inn=mix(g,m,bar); inn+=uOut1*.10; // light spilling round the bars
+  c=mix(c,f,outer); c=mix(c,inn,pane);
+  for(int i=0;i<14;i++){ float k=float(i), h=hash(vec2(k,8.)), s=mod(k,2.)*2.-1.; // a trailing plant down the edge of the frame
+    vec2 q=vec2(X1+.62+.10*sin(k*.9)+s*.17+sin(uTime*.45+k*.35)*.035,8.1-k*.27); c=mix(c,mix(uOut2*.8,uOut1*.85,.12+.45*h),leaf(p-q,-1.57+s*(.55+.3*h)+sin(uTime*.5+k)*.06,.36+.12*h)*.8); }
+  float sill=sbox(p-vec2((X0+X1)*.5,Y0-.33),vec2((X1-X0)*.5+.75,.30),.05); vec3 sc=fr*mix(.72,1.12,smoothstep(Y0-.36,Y0-.12,p.y)); sc+=uSunC*uFrame*.28*dapple2(p*vec2(.7,1.6)+7.)*smoothstep(Y0-.3,Y0-.1,p.y)*(1.-uRain); c=mix(c,sc,sill);
+  c*=1.-.25*smoothstep(Y0-.62,Y0-.75,p.y)*smoothstep(Y0-1.5,Y0-.7,p.y);
+  c+=uOut1*uSunC*.07*smoothstep(7.,0.,length((p-vec2(-1.5,5.5))*vec2(.7,1.)))*(1.-uNight*.7);
   return c; }
 void main(){
   vec4 a=uInvVP*vec4(uv*2.-1.,-1.,1.), b=uInvVP*vec4(uv*2.-1.,1.,1.); vec3 ro=a.xyz/a.w, rd=normalize(b.xyz/b.w-ro);
-  const float ZW=-7.5, ZT=-5.2; float tw=(ZW-ro.z)/rd.z; vec3 pw=ro+rd*tw; vec3 c=wall(pw.xy); float dep=.99999;
-  float tt=rd.y<0.?-ro.y/rd.y:1e5; vec3 p=ro+rd*tt; float on=rd.y<0.?smoothstep(ZT-.42,ZT+.42,p.z):0.;
+  const float ZW=-7.5, ZT=-5.2; float tw=(ZW-ro.z)/rd.z; vec3 pw=ro+rd*tw;   float tt=rd.y<0.?-ro.y/rd.y:1e5; vec3 p=ro+rd*tt; float on=rd.y<0.?smoothstep(ZT-.16,ZT+.16,p.z):0.; vec3 c=on<1.?wall(pw.xy):vec3(0); float dep=.99999;
   if(on>0.){
     float far=smoothstep(1.5,-5.,p.z); float pl=p.z*.42+40.; float id=floor(pl), f=fract(pl); vec2 q=vec2(p.x*.55+hash(vec2(id,2.))*20.,p.z*3.4+id*7.);
     float g=fbm(vec2(q.x+fbm(q*vec2(.6,.5))*1.5,q.y*2.2)); float ring=sin(g*21.+q.x*.6); vec3 t=uTable*(.66+.62*g)*(1.-.10*ring*ring*(1.-far))*(.9+.2*hash(vec2(id,5.)));
-    t*=1.-.55*smoothstep(.02,.004,min(f,1.-f))*(1.-far);
+    t*=1.-.38*smoothstep(.02,.004,min(f,1.-f))*(1.-far);
     float r=length(p.xz), sh=mix(shadow(p+vec3(0,.01,0),2.4,.001,.5),shadow(p+vec3(0,.01,0),6.,.001,1.),.5); 
     float ao=1.-.62*exp(-max(r-uDisc,0.)*3.2); ao*=1.-.25*exp(-max(r-uDisc,0.)*.9);
-    float gb=gobo(vec2((p.x+1.2)*.36,(p.z+.4)*.40),.07); float key=mix(.42,1.,gb*(1.-uRain)+uRain*.35);
+    float gb=mix(dapple(p),gobo(vec2((p.x+1.2)*.36,(p.z+.4)*.40),.07),uNight*.6); float key=mix(.55,1.16,gb*(1.-uRain)+uRain*.3);
     vec3 lit=t*uSunC*1.7*uSun.y*sh*key+t*env(vec3(0,1,0),1.)*ao*.9;
     vec3 R=reflect(rd,vec3(0,1,0)); float F=.03+.6*pow(1.-clamp(-rd.y,0.,1.),5.); lit+=env(R,.45)*F*ao*(.6+.6*g);
     vec3 ld=uLampP.xyz-p; float l2=dot(ld,ld); lit+=t*uLampC*clamp(normalize(ld).y,0.,1.)/(.35+l2);
