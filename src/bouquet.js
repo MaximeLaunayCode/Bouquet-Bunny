@@ -4,20 +4,20 @@ import { byId, vaseById, put, upright } from './library.js';
 import { STRIDE } from './renderer.js';
 
 const GRAV = [0, 1, 0];
-export const DISC = 1.96, DISC_Y = .14; // the marble turntable everything stands on
+export const DISC = 1.96, DISC_Y = 0; // how far from the vase small things may stand, and the height of the table
 // how much of its radius a stem defends: blooms are solid, sprays and leaves mingle
 const SOFT = { focal: .97, accent: .96, filler: .86, line: .86, green: .62 };
 let uid = 1;
 
 export class Bouquet {
-  constructor() { this.items = []; this.leaving = []; this.vase = vaseById.moon; this.vaseCol = 0; this.ribbon = null; this.buf = new Map(); this.t = 0; this.pop = 1; }
+  constructor() { this.items = []; this.leaving = []; this.vase = vaseById.flute; this.vaseCol = 0; this.ribbon = null; this.buf = new Map(); this.t = 0; this.pop = 1; }
   get rimY() { return this.vase.rim[1] + DISC_Y; }
   get center() { return [0, this.rimY - .25, 0]; }
   setVase(id, col = 0) { const old = this.rimY; if (this.vase.id !== id) this.pop = 0; this.vase = vaseById[id]; this.vaseCol = col; const d = this.rimY - old; for (const i of this.items) if (!i.s.table) { i.p[1] += d; } }
 
   // dir: unit vector from the vase mouth, L: distance of the head from it
   add(id, col, dir, L, o = {}) {
-    const s = byId[id], it = { uid: uid++, s, col, dir: norm(dir), L, twist: o.twist ?? Math.random() * 6.28, scale: o.scale ?? 1, seed: Math.random() * 6.28, grow: o.instant ? 1 : 0, glow: 0, v: [0, 0, 0], tab: o.tab || null };
+    const s = byId[id], it = { uid: uid++, s, col, dir: norm(dir), L, twist: o.twist ?? (s.stand ? 0 : Math.random() * 6.28), scale: o.scale ?? 1, seed: Math.random() * 6.28, grow: o.instant ? 1 : 0, glow: 0, v: [0, 0, 0], tab: o.tab || null };
     if (s.table) { it.tab ||= [0, 1.45]; it.p = [it.tab[0], DISC_Y, it.tab[1]]; if (o.twist === undefined) it.twist = -.15 + Math.random() * .3 - Math.atan2(it.tab[0], it.tab[1]) * .6; } else it.p = this.home(it);
     this.items.push(it); return it;
   }
@@ -27,7 +27,10 @@ export class Bouquet {
 
   // Direction the flower looks towards at its tip.
   face(it, p = it.p) { const d = norm(sub(p, [0, this.rimY - (it.s.role === 'line' ? 2.4 : .8), 0])); return norm(mad(d, GRAV, it.s.up ?? (it.s.role === 'line' ? .5 : .12))); }
-  beads(it, p = it.p) { const f = this.face(it, p), k = it.scale, b = [[mad(p, f, it.s.r * .35 * k), it.s.r * k]]; for (const [y, r] of it.s.bead || []) b.push([mad(p, f, y * k), r * k]); return b; }
+  // How far a head bows outwards, and where it looks once it has.
+  nod(it, p = it.p) { return (it.s.nod || 0) * smooth(0, .8, Math.hypot(p[0], p[2])); }
+  gaze(it, p = it.p) { const f = this.face(it, p), a = this.nod(it, p); if (!a) return f; const x = norm(cross(GRAV, [p[0], 0, p[2]])), X = norm(mad(x, f, -dot(x, f))); return norm(add(mul(f, Math.cos(a)), mul(cross(X, f), Math.sin(a)))); }
+  beads(it, p = it.p) { const f = this.gaze(it, p), k = it.scale, b = [[mad(p, f, it.s.r * .35 * k), it.s.r * k]]; for (const [y, r] of it.s.bead || []) b.push([mad(p, f, y * k), r * k]); return b; }
 
   step(dt, held) { const n = Math.ceil(dt / .017); for (let i = 0; i < n; i++) this.tick(dt / n, held); }
   tick(dt, held) {
@@ -49,7 +52,7 @@ export class Bouquet {
     const T = this.items.filter(i => i.s.table); for (const a of T) for (const b of T) if (a !== b && a !== held) { const dx = a.tab[0] - b.tab[0], dz = a.tab[1] - b.tab[1], l = Math.hypot(dx, dz) || .01, o = a.s.r + b.s.r - l; if (o > 0) { a.tab[0] += dx / l * o * .3; a.tab[1] += dz / l * o * .3; this.keepOnDisc(a); } }
     for (const it of this.leaving) it.out -= dt * 2.6; this.leaving = this.leaving.filter(i => i.out > 0);
   }
-  // Table things stay on the marble, clear of the vase foot.
+  // Table things stay near the vase, clear of the vase foot.
   keepOnDisc(it) { const [x, z] = it.tab, l = Math.hypot(x, z) || .01, r = clamp(l, Math.min(DISC - .3, (this.vase.belly ?? this.vase.foot + .1) + it.s.r), DISC - it.s.r * .55); it.tab = [x / l * r, z / l * r]; }
   settle(k = 90) { for (const i of this.items) i.grow = 1; for (let i = 0; i < k; i++) this.step(1 / 40); }
 
@@ -67,12 +70,12 @@ export class Bouquet {
     if (it.s.table) { const y = (1 - e) * .9 + (1 - z) * .5; return put(b, k, upright([it.p[0], it.p[1] + y, it.p[2]], pal, { twist: it.twist, scale: pop, glow: it.glow, seed: it.seed })); }
     const c = this.curve(it), lift = (1 - e) * 1.5 + (1 - z) * 1.1; if (lift > .001) for (const q of ['root', 'c1', 'c2', 'tip']) c[q] = mad(c[q], q === 'tip' || q === 'c2' ? c.f : GRAV, lift);
     const fl = it.s.flap ? (Math.sin(this.t * 1.3 + it.seed) > .55 ? .55 + .5 * Math.sin(this.t * 15) : .42 + .25 * Math.sin(this.t * 1.9 + it.seed)) : 0;
-    put(b, k, { ...c, pal, twist: it.twist, scale: pop, seed: it.seed, glow: it.glow, nod: (it.s.nod || 0) * smooth(0, 1.2, Math.hypot(it.p[0], it.p[2])), wing: fl, cut: c.tm + (SOFT[it.s.role] < .95 ? 2 : 0) });
+    put(b, k, { ...c, pal, twist: it.twist, scale: pop, seed: it.seed, glow: it.glow, nod: this.nod(it), wing: fl, cut: c.tm + (SOFT[it.s.role] < .95 ? 2 : 0) });
   }
   // The solid heads that everything else has to bend around (largest first, 32 at most).
   blooms() {
     const l = this.items.filter(i => !i.s.table && !i.s.flap && SOFT[i.s.role] > .95).sort((a, b) => b.s.r * b.scale - a.s.r * a.scale).slice(0, 32); this.bl ||= { a: new Float32Array(128), f: new Float32Array(128) };
-    l.forEach((it, k) => { const p = add(it.p, it.sway || [0, 0, 0]), f = this.face(it, p); let c = 0; const g = it.grow, r = it.s.r * it.scale * smooth(.3, 1, g) * .94; for (; c < 3; c++) { this.bl.a[k * 4 + c] = p[c] + f[c] * it.s.r * .35 * it.scale; this.bl.f[k * 4 + c] = f[c]; } this.bl.a[k * 4 + 3] = r; this.bl.f[k * 4 + 3] = it.seed; });
+    l.forEach((it, k) => { const p = add(it.p, it.sway || [0, 0, 0]), f = this.gaze(it, p); let c = 0; const g = it.grow, r = it.s.r * it.scale * smooth(.3, 1, g) * .94; for (; c < 3; c++) { this.bl.a[k * 4 + c] = p[c] + f[c] * it.s.r * .35 * it.scale; this.bl.f[k * 4 + c] = f[c]; } this.bl.a[k * 4 + 3] = r; this.bl.f[k * 4 + 3] = it.seed; });
     this.bl.n = l.length; return this.bl;
   }
   batches() {
@@ -81,7 +84,6 @@ export class Bouquet {
     const v = this.vase, k = 1 - (1 - this.pop) ** 3, sc = lerp(.8, 1, k) + .05 * Math.sin(this.pop * Math.PI); const one = (key, o) => { let b = this.buf.get(key); if (!b) this.buf.set(key, b = new Float32Array(STRIDE)); put(b, 0, o); return b; };
     out.push({ id: 'v:' + v.id, data: one('v', upright([0, DISC_Y, 0], v.pal[this.vaseCol % v.pal.length].lin, { scale: sc })), n: 1, glass: v.glass });
     if (this.ribbon) out.push({ id: 'r:' + v.id, data: one('r', upright([0, DISC_Y, 0], [this.ribbon, this.ribbon, this.ribbon.map(x => x * .6 + .35)], { scale: sc })), n: 1 });
-    out.push({ id: 'disc', data: one('d', upright([0, DISC_Y, 0], [[1, 1, 1], [1, 1, 1], [1, 1, 1]])), n: 1 });
     return out;
   }
   // Nearest thing under a ray (already rotated into the turntable's frame).

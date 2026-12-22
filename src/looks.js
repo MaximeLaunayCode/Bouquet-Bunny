@@ -1,10 +1,13 @@
-// Times of day. All colours are linear light. frame: window paint; out1-3: haze, foliage and flowers in the garden; page: page colour behind the canvas.
-import { lin } from './math.js';
+// Times of day, painted over one garden room. Colours here are display values, multiplied over the scene:
+// room: wall and window, table: the wood, light: the bouquet, sat: room saturation, page: colour behind the canvas.
+// sky, ground, sunC, out1, out2 and wall only feed reflections in clear glass (linear light).
+import { lin, hex } from './math.js';
 const L = (h, k = 1) => lin(h).map(v => v * k);
+const M = (h, k = 1) => hex(h).map(v => v * k);
 export const LOOKS = {
-  morning: { name: 'Sunny morning', page: '#f0d9a6', sun: [-.62, .74, .52], sunC: L('#fff0d8', 1.28), sky: L('#efe4d8', .86), ground: L('#b59a80', .58), wall: L('#efcdb8', .86), wall2: L('#dcb29c', .80), frame: L('#f3dcb4', .86), out1: L('#fff6cc', 1.02), out2: L('#bdb850', .74), out3: L('#eeb0a8', .85), table: L('#d9b68c', .90), vig: [.86, .78, .70], exp: 1.0, night: 0, rain: 0 },
-  golden: { name: 'Golden hour', page: '#c98a58', sun: [-.82, .5, .42], sunC: L('#ffd9ae', 1.36), sky: L('#dcb8a6', .74), ground: L('#9a6444', .55), wall: L('#cf9f8a', .74), wall2: L('#a2705f', .64), frame: L('#e2b790', .72), out1: L('#ffd9a0', 1.05), out2: L('#a07a38', .58), out3: L('#dd8468', .75), table: L('#ba9470', .85), vig: [.72, .56, .50], exp: 1.0, night: 0, rain: 0 },
-  rain: { name: 'Rainy day', page: '#7f909c', sun: [-.5, .85, .5], sunC: L('#d8e2ea', .82), sky: L('#b4c2ce', .92), ground: L('#6c675f', .6), wall: L('#a3a5a4', .70), wall2: L('#7c8289', .62), frame: L('#c2c6c4', .66), out1: L('#c6d3da', .80), out2: L('#718b78', .60), out3: L('#a5aebf', .65), table: L('#a08468', .85), vig: [.62, .67, .74], exp: 1.05, night: 0, rain: 1 },
-  night: { name: 'Evening', page: '#2a2b4a', sun: [-.55, .78, .6], sunC: L('#ffcf9d', .86), sky: L('#7a78a4', .50), ground: L('#7a4a3a', .45), wall: L('#5a4c68', .52), wall2: L('#382f50', .50), frame: L('#6e5c6e', .46), out1: L('#56649c', .46), out2: L('#1e3150', .42), out3: L('#5c4a86', .42), table: L('#8a664c', .75), vig: [.48, .43, .56], exp: 1.12, night: 1, rain: 0 },
+  morning: { name: 'Sunny morning', page: '#f3d3a0', sun: [-.72, .87, .53], room: [1, 1, 1], table: [1, 1, 1], light: [1, 1, 1], sat: 1, sunC: L('#fff0d8', 1.2), sky: L('#fff0d8', .9), ground: L('#d9a468', .7), wall: L('#f3cba8', .9), out1: L('#fff6c4', 1), out2: L('#c8d070', .8), vig: [.98, .95, .92], night: 0, rain: 0 },
+  golden: { name: 'Golden hour', page: '#dd9a5e', sun: [-.88, .60, .48], room: M('#ffcf9a', 1.0), table: M('#f6c8a0', 1.0), light: M('#ffe8cc', 1.0), sat: .82, sunC: L('#ffcf98', 1.2), sky: L('#f4c49c', .8), ground: L('#a8683c', .6), wall: L('#dca080', .8), out1: L('#ffd08c', 1), out2: L('#c0923c', .7), vig: [.84, .70, .62], night: 0, rain: 0 },
+  rain: { name: 'Rainy day', page: '#a9a79c', sun: [-.55, .95, .5], room: M('#b2bfd0', 1.0), table: M('#c4c0bc', 1.0), light: M('#e2e6ea', 1.0), sat: .38, sunC: L('#dfe8ee', .8), sky: L('#c4d0d8', .8), ground: L('#857a6c', .6), wall: L('#b4b0a8', .7), out1: L('#cfdbe0', .8), out2: L('#8aa08c', .6), vig: [.78, .80, .84], night: 0, rain: 1 },
+  night: { name: 'Evening', page: '#4d3a48', sun: [-.60, .85, .6], room: M('#5a64a4', .88), table: M('#8c6470', .92), light: M('#d8bccb', .92), sat: .5, sunC: L('#ffcf9d', .7), sky: L('#7a78a4', .4), ground: L('#7a4a3a', .4), wall: L('#5a4c68', .5), out1: L('#56649c', .5), out2: L('#2c3f66', .4), vig: [.62, .56, .66], night: 1, rain: 0 },
 };
 export function blend(a, b, t) { const o = {}; for (const k in b) o[k] = Array.isArray(b[k]) ? b[k].map((v, i) => a[k][i] + (v - a[k][i]) * t) : typeof b[k] === 'number' ? a[k] + (b[k] - a[k]) * t : b[k]; return o; }

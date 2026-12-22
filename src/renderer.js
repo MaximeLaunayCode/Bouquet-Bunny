@@ -63,6 +63,10 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     this.sh = { t, f, S };
   }
+  setPlate(img) { // the painted room
+    const gl = this.gl, t = this.plate = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  }
   tex(w, h, fmt, levels = 1, filter) {
     const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, fmt, w, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : filter || gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter || gl.LINEAR);
@@ -97,7 +101,7 @@ export class Renderer {
     for (const b of sc.batches) { const m = this.models.get(b.id); if (!m || !b.n) continue; gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); if (m.cap < b.data.length) { gl.bufferData(gl.ARRAY_BUFFER, b.data.byteLength, gl.DYNAMIC_DRAW); m.cap = b.data.length; } gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.data, 0, b.n * STRIDE); }
     const sun = norm(K.sun), ctr = sc.focus || [0, 2.3, 0], R = sc.shadowR || 4.6;
     const LVP = mmul(ortho(R, R, 1, 22), lookAt([ctr[0] + sun[0] * 11, ctr[1] + sun[1] * 11, ctr[2] + sun[2] * 11], ctr));
-    const U = { uVP: c.VP, uInvVP: c.IVP, uLVP: LVP, uEye: c.eye, uSun: sun, uSunC: K.sunC, uSky: K.sky, uGround: K.ground, uWall: K.wall, uWall2: K.wall2, uFrame: K.frame, uOut1: K.out1, uOut2: K.out2, uOut3: K.out3, uLampP: sc.lampP || [0, 0, 0, 0], uLampC: sc.lampC || [0, 0, 0], uTime: sc.time, uYaw: sc.yaw || 0, uRimY: sc.rimY ?? -99, uRimR: sc.rimR ?? 1, uBaseR: sc.baseR ?? 1, uFoot: sc.foot ?? 0, uBlooms: sc.blooms?.n || 0, 'uBloom[0]': sc.blooms?.a, 'uBloomF[0]': sc.blooms?.f, uNight: K.night, uRain: K.rain, uShadow: this.sh.t, uDisc: sc.disc || 0, uTable: K.table, uRes: [this.w, this.h] };
+    const U = { uVP: c.VP, uInvVP: c.IVP, uLVP: LVP, uEye: c.eye, uSun: sun, uSunC: K.sunC, uSky: K.sky, uGround: K.ground, uWall: K.wall, uOut1: K.out1, uOut2: K.out2, uRoom: K.room, uWood: K.table, uLight: K.light, uSat: K.sat, uSpan: sc.span || [13.7, 5.2, 0], uPlate: this.plate, uLampP: sc.lampP || [0, 0, 0, 0], uLampC: sc.lampC || [0, 0, 0], uTime: sc.time, uYaw: sc.yaw || 0, uRimY: sc.rimY ?? -99, uRimR: sc.rimR ?? 1, uBaseR: sc.baseR ?? 1, uBlooms: sc.blooms?.n || 0, 'uBloom[0]': sc.blooms?.a, 'uBloomF[0]': sc.blooms?.f, uNight: K.night, uRain: K.rain, uShadow: this.sh.t, uDisc: sc.disc || 0, uRes: [this.w, this.h] };
     const solid = sc.batches.filter(b => !b.glass), glass = sc.batches.filter(b => b.glass);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
     // 1. shadows
@@ -125,6 +129,6 @@ export class Renderer {
     }
     let src = T.col, d = [1 / this.w, 1 / this.h];
     T.b.forEach((b, i) => { this.quad(b.f[0], b.a, b.b, this.pr.down, { uT: src, uDir: d, uThr: i ? -2 : 1.0 }); this.quad(b.f[1], b.a, b.b, this.pr.blur, { uT: b.t[0], uDir: [1.3 / b.a, 0] }); this.quad(b.f[0], b.a, b.b, this.pr.blur, { uT: b.t[1], uDir: [0, 1.3 / b.b] }); src = b.t[0]; d = [1 / b.a, 1 / b.b]; });
-    this.quad(out, ow, oh, this.pr.post, { uT: T.col, uAO: cut ? T.dep : T.ao[0], uB1: T.b[0].t[0], uB2: T.b[1].t[0], uTint: K.vig, uHasAO: ao ? 1 : 0, uGrain: cut ? 0 : .022, uExp: K.exp, uAlpha: cut ? 1 : 0, uRes: [ow, oh] });
+    this.quad(out, ow, oh, this.pr.post, { uT: T.col, uAO: cut ? T.dep : T.ao[0], uB1: T.b[0].t[0], uB2: T.b[1].t[0], uTint: K.vig, uHasAO: ao ? 1 : 0, uGrain: cut ? 0 : .010, uAlpha: cut ? 1 : 0, uRes: [ow, oh] });
   }
 }

@@ -2,21 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Bouquet Bunny</title>
-<meta name="claude:search" content="A relaxing 3D flower arranging game. Pick flowers, greenery and decorations, place each stem by hand in one of ten vases, change the time of day and save or photograph the bouquet. A sunny garden window, soft daylight, ambient music, no score and no timer. Works on phone and computer.">
+<title>Bloomroom</title>
+<meta name="claude:search" content="A relaxing 3D flower arranging game. Pick flowers, greenery and decorations, place each stem by hand in one of seventeen vases, change the time of day and save or photograph the bouquet. A sunny garden window, soft daylight, ambient music, no score and no timer. Works on phone and computer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#f0d9a6">
+<meta name="theme-color" content="#f3d3a0">
 <meta name="description" content="A relaxing 3D flower arranging game. Pick stems, choose a vase, take your time.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;500;600&display=swap">
+<link rel="preload" href="assets/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="loading">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 54 54"><path fill="#648657" d="M25 51Q24 35 6 36Q10 51 25 51M30 50Q47 49 51 32Q31 32 30 50"/><path d="M27 27V50" stroke="#648657" stroke-width="4" stroke-linecap="round"/><path fill="#e97383" stroke="#bc5365" d="M18 14C14-3 39-3 35 14C51 6 56 30 39 29C50 44 26 49 27 34C20 50 0 34 15 26C-3 23 8 4 18 14Z"/><circle cx="27" cy="22" r="7" fill="#ffdb72"/></symbol></svg>
 <canvas id="view" tabindex="0" aria-label="Your bouquet. Drag to turn it, tap a stem to change it."></canvas>
 
 <header id="top">
-  <h2 class="mark">Bouquet Bunny</h2>
+  <h2 class="mark"><svg viewBox="0 0 54 54" aria-hidden="true"><use href="#logo"/></svg><span>Bloomroom</span></h2>
   <nav aria-label="Game">
     <button id="bUndo" aria-label="Undo" title="Undo"></button>
     <button id="bRedo" aria-label="Redo" title="Redo"></button>
@@ -52,7 +51,7 @@
 </section>
 
 <section id="title">
-  <h1>Bouquet Bunny</h1>
+  <h1><svg viewBox="0 0 54 54" aria-hidden="true"><use href="#logo"/></svg>Bloomroom</h1>
   <p>Pick a stem, find it a place, take your time.</p>
   <div><button id="go" class="big">Start arranging</button><button id="keep" class="big quiet">Continue mine</button></div>
 </section>

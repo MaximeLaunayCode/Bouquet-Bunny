@@ -6,28 +6,6 @@ import { GA, G, vary, leaf, grad, round, spoon, lance, branched, PET, RAW } from
 const LEAF = { pat: PAT.leaf, tr: .4, ro: .5, tint: 1 }, STEM = { pat: PAT.stem, tr: .1, ro: .6, tint: 0 };
 const tone = r => { const k = r(); return (s, v) => [Math.max(0, .55 - k) * (1 - v * .4), 1 - Math.abs(k - .5) * .8, Math.max(0, k - .45) + v * .15]; };
 
-function eucalyptus(m, r) {
-  for (let i = 0; i < 15; i++) { const y = .22 - i * .135, s = Math.min(1, .35 + i * .13); for (const o of [0, Math.PI]) { m.set({ ...LEAF, ro: .62 }); const l = .30 * s * r.r(.85, 1.12); m.at([0, y, 0], [0, 1, 0], 0, 1, () => m.petal({ phi: i * 1.45 + o + r.s(.25), r0: .012, len: l, w: l * .47, cup: 1.4, ruf: .05, seed: r() * 30, th: v => lerp(.75, 1.15, v) + r.s(.02), wid: v => Math.max(.05, Math.sin(Math.min(1, v * 1.02 + .04) * Math.PI) ** .55), nu: 8, nv: 10, col: tone(r) })); } }
-  m.set(STEM); m.tube([[0, 0, 0], [0, .15, 0], [.01, .3, 0]], v => .012 * (1 - .6 * v), 5, [.48, .42, .34]); m.stem(.02, [.48, .44, .36], [.42, .34, .26]);
-}
-function fern(m, r) {
-  const L = 2.1; for (let i = 0; i < 30; i++) {
-    const f = i / 29, y = .55 - f * L, l = .62 * Math.sin(Math.min(1, f * 1.15 + .05) * Math.PI * .62) * r.r(.95, 1.05), z = -.18 * (1 - f) ** 2 + .02;
-    for (const s of [-1, 1]) { m.set({ ...LEAF, tr: .55 }); const n = Math.max(3, Math.round(l * 17)), a = .22 + .25 * (1 - f); // pinna built from small leaflets
-      const e = [s * l * Math.cos(a), y + l * Math.sin(a), z - l * .22]; m.set({ ...STEM }); m.tube([[0, y, z], e], v => .006 * (1.2 - v), 3, G.lime); m.set({ ...LEAF, tr: .55 }); const c = tone(r), W = .062 * Math.min(1, l * 2.4); // one lobed blade per side
-      m.grid(4, n * 4, (u, v) => { const k = u * 2 - 1, saw = .55 + .45 * Math.abs(Math.sin(v * n * Math.PI)), w = W * (1 - v ** 2.2) * saw * smooth(-.15, .12, v); return [e[0] * v + s * Math.abs(k) * w * .5, lerp(y, e[1], v) + k * w, lerp(z, e[2], v * v) - Math.abs(k) * w * .3]; }, (u, v) => c(0, v), s < 0); }
-  }
-  m.set(STEM); m.tube(arc([0, 0, 0], [0, .3, -.02], [0, .58, -.19], 5), v => .014 * (1 - .7 * v), 5, G.lime); m.stem(.02, G.lime, [.4, .36, .2]);
-}
-function ruscus(m, r) {
-  for (let i = 0; i < 22; i++) { const y = .3 - i * .095; m.set({ ...LEAF, ro: .38, tr: .3 }); m.at([0, y, 0], [0, 1, 0], 0, 1, () => m.petal({ phi: i * 2.75 + r.s(.3), r0: .01, len: .36 * r.r(.85, 1.1) * Math.min(1, .5 + i * .1), w: .085, fold: .2, twist: r.s(.6), th: v => .62 + .6 * v, wid: lance(.15, .42, .8), nu: 5, nv: 9, col: tone(r) })); }
-  m.set(STEM); m.tube([[0, 0, 0], [0, .2, 0], [.02, .36, 0]], v => .012 * (1 - .6 * v), 5, G.leaf); m.stem(.018, G.leaf, G.dark);
-}
-function olive(m, r) {
-  const twig = (n, l) => { for (let i = 0; i < n; i++) { const y = l * (1 - i / n); for (const o of [0, Math.PI]) { m.set({ ...LEAF, pat: PAT.blade, ro: .5 }); m.at([0, y, 0], [0, 1, 0], 0, 1, () => m.petal({ phi: i * 1.5 + o + r.s(.2), r0: .006, len: r.r(.24, .33), w: .034, fold: .25, th: v => .65 + .35 * v, wid: lance(.25, .5, .7), nu: 4, nv: 7, col: tone(r) })); } if (i % 3 === 1) { m.set({ pat: 0, ro: .25, tr: .1, tint: 0 }); m.ball([.05, y - .03, .02], .034, [.2, .22, .12], 9, 7, 1.35); } } m.set({ ...STEM, pat: PAT.bark }); m.tube([[0, 0, 0], [0, l * .5, 0], [0, l, 0]], v => .011 * (1 - .6 * v), 5, [.5, .45, .36]); };
-  twig(4, .45); branched(m, r, [[-.35, 1, .55, 1], [-.65, 3.3, .65, 1], [-1, 5.2, .7, 1], [-1.25, 2.2, .6, 1]], .012, [.5, .45, .36], () => twig(5, .5));
-  for (let i = 0; i < 9; i++) leaf(m, r, { y: -.1 - i * .16, phi: i * GA, pat: PAT.blade, tilt: .7, droop: .3, len: .3, w: .035, col: [.45, .53, .4], nu: 4, nv: 6 }); m.stem(.02, [.5, .45, .36], [.4, .34, .26]);
-}
 function monstera(m, r) {
   m.set({ ...LEAF, ro: .32, tr: .35 }); const H = 1.12, mid = t => [0, t * H, .30 * t * t - .02]; // blade in the XY plane, tip curling outward
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) {
@@ -46,17 +24,6 @@ function bunnytail(m, r) {
   const head = () => { m.set({ ...RAW, tint: 1, tr: .4 }); m.ball([0, .17, 0], .092, [.4, .6, 0], 12, 10, 1.7); m.set({ pat: 0, tr: .95, ro: .9 }); for (let i = 0; i < 620; i++) { const y = 1 - (i + .5) / 310, q = Math.sqrt(1 - y * y * .999), a = i * GA, d = [Math.cos(a) * q, y * 1.1 + .75, Math.sin(a) * q], b = [Math.cos(a) * q * .07, .17 + y * .135, Math.sin(a) * q * .07], l = r.r(.05, .1); const n = norm(d), k = r(), s = Math.sin(a), c = Math.cos(a); m.grid(1, 2, (u, v) => { const x = (u - .5) * .0055 * (1.2 - v); return [b[0] + n[0] * l * v - s * x, b[1] + n[1] * l * v, b[2] + n[2] * l * v + c * x]; }, [k * .4, 1 - k * .4, k * .5]); } };
   head(); branched(m, r, [[-.8, .6, .8, .9, 1], [-1, 2.9, .75, .82, 1.1], [-.9, 4.8, .62, .95, .95]], .009, [.62, .6, .36], head); m.stem(.013, [.6, .6, .36], [.52, .54, .3]);
   leaf(m, r, { y: -1.0, phi: 2, pat: PAT.blade, tilt: .3, droop: .8, len: .7, w: .022, col: [.55, .58, .33], nu: 2, nv: 9 });
-}
-function gypsophila(m, r) {
-  const puff = p => { m.set(PET); m.at(p, norm([r.s(.7), 1, r.s(.7)]), r() * 6, r.r(1.0, 1.6), () => { for (let k = 0; k < 9; k++) { const f = k / 9; m.petal({ phi: k * GA, r0: .003, y0: .004, len: .042, w: .017, cup: 9, th: v => lerp(.2, 1.45, f) + .3 * v, wid: spoon(.4), L: round(), nu: 2, nv: 3, col: grad(.4, .6) }); } }); };
-  const grow = (p, d, l, k) => { const e = [0, 1, 2].map(i => p[i] + d[i] * l); m.set(STEM); m.tube([p, [0, 1, 2].map(i => (p[i] + e[i]) / 2 + r.s(.015)), e], .0035 + k * .002, 3, [.45, .55, .3]); if (!k) return puff(e); const n = k > 1 ? 4 : 3; for (let i = 0; i < n; i++) { const a = i / n * TAU + r() * 2; grow(e, norm([d[0] + Math.cos(a) * .75, d[1] + .25, d[2] + Math.sin(a) * .75]), l * r.r(.5, .75), k - 1); } };
-  for (const [y, a] of [[-.05, 0], [-.3, 1.2], [-.4, 3.1], [-.55, 4.9], [-.2, 5.6], [-.3, 4.1], [-.5, 2.2]]) grow([0, y, 0], norm([Math.cos(a) * (y < -.1 ? .75 : .1), 1, Math.sin(a) * (y < -.1 ? .75 : .1)]), .33, 2);
-  m.stem(.014, [.45, .55, .3], G.leaf); for (let i = 0; i < 5; i++) leaf(m, r, { y: -.4 - i * .3, phi: i * GA, pat: PAT.blade, tilt: .8, len: .24, w: .02, col: G.leaf, nu: 2, nv: 5 });
-}
-function berries(m, r) {
-  const cl = () => { m.set({ pat: PAT.leaf, tr: .3, ro: .55, tint: 0 }); for (let k = 0; k < 5; k++) m.petal({ phi: k * TAU / 5, r0: .01, len: .11, w: .035, cup: 3, th: v => 1.1 + .6 * v, wid: lance(.6, .4), nu: 3, nv: 4, col: G.lime }); m.set({ pat: 0, tr: .15, ro: .16, tint: 1 }); m.lathe(v => [.075 * Math.sin(Math.min(1, v) * Math.PI) ** .62 * (1 - v * .22), .012 + v * .19], 14, 11, (u, v) => [1 - smooth(0, .4, v), 1, smooth(.5, 1, v) * .8]); m.set({ tint: 0, ro: .6 }); m.tube([[0, .195, 0], [.004, .225, .002]], .004, 3, [.2, .1, .06]); };
-  cl(); branched(m, r, [[-.22, .4, .3, 1], [-.24, 2.5, .32, .95], [-.2, 4.6, .3, 1], [-.5, 1.5, .5, .95], [-.55, 3.6, .52, 1], [-.52, 5.6, .5, .9], [-.85, .2, .6, .9], [-.9, 2.9, .62, .9]], .012, [.45, .38, .22], cl); m.stem(.02, [.46, .38, .22], [.4, .3, .18]);
-  for (let i = 0; i < 6; i++) leaf(m, r, { y: -.5 - (i >> 1) * .38, phi: (i & 1) * Math.PI + (i >> 1) * 1.5, tilt: .85, len: .42, w: .11, col: G.leaf });
 }
 function lotus(m, r) {
   m.set({ pat: PAT.bark, tr: 0, ro: .8, tint: 1 }); m.lathe(v => v < .75 ? [lerp(.04, .30, Math.sin(v / .75 * Math.PI / 2) ** 1.2), lerp(0, .34, v / .75)] : [.30 * (1 - (v - .75) / .25) + .001, .34 + .02 * Math.sin((v - .75) * 12)], 26, 18, (u, v) => [v > .8 ? .3 : 0, 1, v < .8 ? v * .5 : 0], (u, v) => 1 + (v < .7 ? .03 * Math.cos(u * TAU * 16) * v : 0));
@@ -119,13 +86,7 @@ export function loosePetal(m) { m.set(PET); m.petal({ len: .24, w: .1, cup: 3, r
 
 const P = (...v) => v.map(([name, a, b, c]) => ({ name, c: [a, b, c] }));
 export const FOLIAGE = [
-  { id: 'eucalyptus', name: 'Eucalyptus', build: eucalyptus, r: .24, bead: [[-.4, .28], [-.9, .3]], role: 'green', pal: P(['Silver', '#5f7f77', '#86a79c', '#b2c8bd'], ['Sage', '#5c7d53', '#7f9f6c', '#a9bf92'], ['Blushed', '#7b8f82', '#a3a79a', '#d3a99b']) },
-  { id: 'fern', name: 'Fern', build: fern, r: .26, bead: [[-.5, .4], [-1, .4]], role: 'green', pal: P(['Fresh', '#2f6a25', '#4f8f35', '#7fb450'], ['Deep', '#1a4722', '#2c6530', '#4b8644'], ['Bronze', '#6d4a22', '#93682f', '#b98d45']) },
-  { id: 'ruscus', name: 'Ruscus', build: ruscus, r: .24, bead: [[-.5, .28], [-1, .28]], role: 'green', pal: P(['Green', '#1d4d24', '#33702f', '#5a9444'], ['Bleached', '#cdbb90', '#e3d6b2', '#f3ebd2']) },
-  { id: 'olive', name: 'Olive branch', build: olive, r: .3, bead: [[-.35, .4], [-.8, .4]], role: 'green', pal: P(['Olive', '#5a6b48', '#7d8c68', '#aab698']) },
   { id: 'monstera', name: 'Monstera leaf', build: monstera, r: .3, bead: [[.55, .4]], role: 'green', nod: .35, pal: P(['Green', '#164a22', '#24662d', '#3f8a3d'], ['Lime', '#4a8a28', '#77b03a', '#a4cf5c'], ['Gold', '#8c6420', '#bd8d34', '#dfb862']) },
-  { id: 'gypsophila', name: "Baby's breath", build: gypsophila, r: .4, bead: [[.4, .34]], role: 'filler', pal: P(['White', '#dfe6c4', '#fbfbf7', '#ffffff'], ['Pink', '#f0d8dc', '#f3b0c6', '#f8cad8'], ['Blue', '#d4e0ee', '#94b4e4', '#b9cdf0']) },
-  { id: 'berries', name: 'Hypericum berries', build: berries, r: .32, bead: [[-.4, .36]], role: 'filler', pal: P(['Red', '#a8b04a', '#b81c1c', '#dd3a2a'], ['Coral', '#c9c46a', '#ee7a5e', '#f7a88c'], ['Green', '#5a8a30', '#86b244', '#b4d070'], ['Ink', '#3f3a58', '#1f2146', '#3c3f74']) },
   { id: 'bunnytail', name: 'Bunny tails', build: bunnytail, r: .28, bead: [[-.4, .36]], role: 'filler', pal: P(['Natural', '#cdb98a', '#efe3c4', '#fdf8ea'], ['Rose', '#d99aa0', '#f0c0c4', '#fbe2e2'], ['Lilac', '#a795c4', '#cbbde0', '#ebe2f4']) },
   { id: 'pampas', name: 'Pampas grass', build: pampas, r: .22, bead: [[.55, .2], [-.45, .24]], role: 'line', pal: P(['Natural', '#c8ab7c', '#ead8b6', '#fbf3e2'], ['Rose', '#c98f8c', '#ecbdb6', '#fae2dc'], ['Smoke', '#8f8a90', '#bab5ba', '#e2dfe2']) },
   { id: 'cotton', name: 'Cotton', build: cotton, r: .28, bead: [[-.4, .4]], role: 'filler', pal: P(['White', '#efe8da', '#fbf8f2', '#ffffff']) },

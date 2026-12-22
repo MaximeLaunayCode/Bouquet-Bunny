@@ -34,15 +34,3 @@ export const VASES = [
   { id: 'hobnail', name: 'Hobnail milk glass', rim: [.62, 1.72], foot: .5, neck: [.4, 1.3], build(m) { m.set({ pat: 0, tr: .25, ro: .2, tint: 1 }); const pts = [[.42, 0], [.46, .06], [.62, .3], [.7, .62], [.6, .98], [.4, 1.28], [.44, 1.5], [.64, 1.72]], s = spline(pts), f = (u, v) => 1 + .09 * smooth(.86, 1, v) * Math.cos(u * TAU * 9); pot(m, pts, { th: .045, mod: f, nu: 110 }); for (let j = 0; j < 9; j++) { const v = .15 + j * .068, [r, y] = s(v); for (let i = 0; i < 22; i++) { const a = (i + (j & 1) * .5) / 22 * TAU; m.ball([Math.cos(a) * r, y, Math.sin(a) * r], .046, T, 9, 7); } } }, pal: P(['Milk', '#fff', '#f3f1ef', '#fff'], ['Jadeite', '#fff', '#9fd2b0', '#fff'], ['Shell pink', '#fff', '#f1bfc0', '#fff']) },
   { id: 'basket', name: 'Willow basket', rim: [.78, 1.3], foot: .62, neck: [.72, .98], build(m) { m.set({ pat: PAT.bark, tr: 0, ro: .75, tint: 1 }); const R = y => .58 + .2 * (y / 1.3) ** 1.2, N = 28; for (let k = 0; k < 24; k++) { const y = .05 + k * .051, pts = []; for (let i = 0; i <= N * 4; i++) { const a = i / (N * 4) * TAU, r = R(y) + .026 * Math.cos(i / 4 * Math.PI + k * Math.PI); pts.push([Math.cos(a) * r, y, Math.sin(a) * r]); } m.tube(pts, .029, 6, [k % 5 === 0 ? .5 : 0, 1, 0]); } for (let i = 0; i < N; i++) { const a = i / N * TAU, c = Math.cos(a), n = Math.sin(a); m.tube([0, .33, .66, 1].map(t => [c * R(t * 1.3), t * 1.28, n * R(t * 1.3)]), .022, 6, [.4, .7, 0]); } for (const o of [0, Math.PI]) { const pts = []; for (let i = 0; i <= 110; i++) { const a = i / 110 * TAU; pts.push([Math.cos(a) * (.79 + .035 * Math.cos(a * 17 + o)), 1.29 + .035 * Math.sin(a * 17 + o), Math.sin(a) * (.79 + .035 * Math.cos(a * 17 + o))]); } m.tube(pts, .036, 7, [0, 1, .3]); } m.lathe(v => [.6 * v, .05], 40, 2, T); m.set({ pat: PAT.velvet, tint: 0, ro: .95 }); m.lathe(v => [.72 * v, 1.0 + .12 * (1 - v * v)], 30, 8, [.24, .32, .12]); }, pal: P(['Willow', '#6b4526', '#b98a56', '#d9b47c'], ['Dark', '#2c1a12', '#5f3d28', '#84583a'], ['Whitewash', '#b3a48e', '#ddd2c0', '#f2eadb']) },
 ];
-
-// Ribbon tied around the neck: band, two loops, a knot and two tails.
-export function ribbon(m, R, y) {
-  m.set({ pat: PAT.satin, tr: .25, ro: .38, tint: 1 }); const c = (u, v) => [0, 1, .15 * v];
-  m.lathe(v => [R + .012 + .012 * Math.sin(v * Math.PI), y - .06 + .12 * v], 64, 4, c);
-  const strip = (path, w, tw = () => 0) => m.grid(8, 26, (u, v) => { const p = path(v), a = tw(v), k = (u - .5) * w(v); return [p[0] + Math.sin(a) * k * .4, p[1] + Math.cos(a) * k, p[2] + Math.sin(a) * k + .02 * Math.sin(u * Math.PI)]; }, c);
-  const Z = R + .05; for (const s of [-1, 1]) {
-    strip(v => { const a = v * TAU; return [s * .25 * (1 - Math.cos(a)), y + .035 * Math.sin(a) + .05 * (1 - Math.cos(a)), Z + .03 + .085 * Math.sin(a) - .05 * (1 - Math.cos(a))]; }, v => .07 + .15 * Math.sin(v * Math.PI) ** 1.4);
-    strip(v => [s * (.05 + .20 * v + .05 * Math.sin(v * 5)), y - .72 * v, Z + .02 + .07 * Math.sin(v * 7 + s) * v], v => .09 + .13 * v, v => Math.sin(v * 5) * .5);
-  }
-  m.ball([0, y, Z + .035], .062, c, 14, 10, .95);
-}

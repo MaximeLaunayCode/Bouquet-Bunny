@@ -1,12 +1,13 @@
 // Turns species definitions into GPU models and instance records.
 import { Mesh, PAT } from './mesh.js';
 import { rng, lin } from './math.js';
-import { FLOWERS } from './flowers.js';
-import { FOLIAGE, DECOR, loosePetal } from './foliage.js';
-import { VASES, ribbon } from './vases.js';
+import { FLOWERS as MORE } from './flowers.js';
+import { FOLIAGE as WILD, DECOR as THINGS, loosePetal } from './foliage.js';
+import { VASES as GLASSWARE } from './vases.js';
+import { BLOOMS, GREENS, CHARMS, POTS, bow } from './garden.js';
 import { STRIDE } from './renderer.js';
 
-export { FLOWERS, FOLIAGE, DECOR, VASES };
+export const FLOWERS = [...BLOOMS, ...MORE], FOLIAGE = [...GREENS, ...WILD], DECOR = [...CHARMS, ...THINGS], VASES = [...POTS, ...GLASSWARE];
 export const ITEMS = [...FLOWERS, ...FOLIAGE, ...DECOR];
 export const byId = Object.fromEntries(ITEMS.map(s => [s.id, s]));
 export const vaseById = Object.fromEntries(VASES.map(s => [s.id, s]));
@@ -22,12 +23,15 @@ export function buildItem(R, s) {
   s.top = b[1]; return b;
 }
 export function buildVase(R, v) {
-  R.addModel('v:' + v.id, [make(v.id, v.build, 1, v.glass ? 0 : .8), make(v.id, v.build, .6, 0)]);
-  R.addModel('r:' + v.id, [make('r', m => ribbon(m, v.neck[0] * 1.0, v.neck[1]), 1, .6)]);
+  const m = new Mesh(1), out = []; v.build(m, rng(hash(v.id))); if (!v.glass) m.bakeAO(.6);
+  // The body's radius at each height, from 24 directions, so that a handle or a spout does not count.
+  const dirs = {}; for (let i = 0; i < m.P.length; i += 3) { const k = Math.max(0, Math.round(m.P[i + 1] * 24)), a = Math.floor((Math.atan2(m.P[i], m.P[i + 2]) / 6.2832 + 1) * 24) % 24, r = Math.hypot(m.P[i], m.P[i + 2]); for (const j of [k - 1, k, k + 1]) if (j >= 0) { const d = dirs[j] ||= Array(24).fill(0); d[a] = Math.max(d[a], r); } }
+  for (const j in dirs) out[j] = dirs[j].sort((a, b) => a - b)[16];
+  R.addModel('v:' + v.id, [m.pack(), make(v.id, v.build, .6, 0)]);
+  R.addModel('r:' + v.id, [make('r', (b, r) => bow(b, r, v.neck[0], v.neck[1], y => out[Math.round(y * 24)] || 0), 1, .5)]);
 }
 export function buildProps(R) {
   R.addModel('petal', [make('petal', loosePetal, 1, 0)]);
-  R.addModel('disc', [make('disc', m => { m.set({ pat: PAT.marble, ro: .25, tr: 0, tint: 0 }); m.lathe(v => v < .2 ? [1.86 + .1 * Math.sin(v / .2 * Math.PI / 2), -.14 + .06 * (v / .2)] : v < .4 ? [1.96 - .06 * (1 - Math.cos((v - .2) / .2 * Math.PI / 2)), -.08 + .08 * Math.sin((v - .2) / .2 * Math.PI / 2)] : [1.90 * (1 - (v - .4) / .6), 0], 96, 30, [.8, .79, .77]); }, 1, 0)]);
 }
 // Write one instance. o: {root,c1,c2,tip,axis,len,twist,scale,seed,glow,nod,wing,cut,pal}
 export function put(b, i, o) {
