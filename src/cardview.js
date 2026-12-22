@@ -16,20 +16,22 @@ export function holdCard(l, plates, { onOpen } = {}) {
   press ||= new Press(); const name = folkById[l.who].name, el = document.createElement('div'); el.className = 'gift'; el.style.setProperty('--bg', folkById[l.who].bg);
   el.innerHTML = `<div class="lean"><div class="inner"><div class="page">${pageHTML(l)}</div><i class="fall"></i></div><button class="cover" aria-expanded="false" aria-label="Card from ${name}. Open it"><canvas class="front" width="${SW}" height="${SH}"></canvas><canvas class="back" width="${SW}" height="${SH}"></canvas></button></div>`;
   const q = s => el.querySelector(s), lean = q('.lean'), cover = q('.cover'), page = q('.page'), fall = q('.fall'), [F, B] = el.querySelectorAll('canvas'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let a = 0, va = 0, goal = 0, tx = 0, ty = 0, gx = 0, gy = 0, t0 = performance.now(), last = t0, touch = -1e9, raf = 0, down = null, moved = false, seen = ''; document.fonts?.load(`20px '${folkById[l.who].hand[0]}'`).catch(() => { }); page.inert = true;
+  let a = 0, va = 0, goal = 0, tx = 0, ty = 0, gx = 0, gy = 0, t0 = performance.now(), last = t0, touch = -1e9, raf = 0, ink = 0, down = null, moved = false, seen = ''; document.fonts?.load(`20px '${folkById[l.who].hand[0]}'`).catch(() => { }); page.inert = true;
+  // The note is written once, word after word. Driven from here and not by CSS animations: iPhones drop the pictures beside words that are animated on their own layers.
+  const inks = [...el.querySelectorAll('.hand span,.sign span:first-child')], write = t => { ink = t; inks.forEach((w, i) => { const k = calm ? 1 : (t - i * .085) / .26; w.style.visibility = k > 0 ? 'visible' : 'hidden'; w.style.clipPath = k >= 1 ? 'none' : `inset(-40% ${(100 - Math.max(0, k) * 112).toFixed(0)}% -40% -8%)`; }); }; write(0);
   const point = e => { const r = el.getBoundingClientRect(); gx = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)); gy = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1)); touch = performance.now(); };
   el.addEventListener('pointermove', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 9) moved = true; point(e); }); el.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; moved = false; point(e); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(k, () => { down = null; });
   const set = o => { goal = o ? 1 : 0; cover.setAttribute('aria-expanded', !!o); cover.setAttribute('aria-label', o ? 'Close the card' : `Card from ${name}. Open it`); page.inert = !o; el.classList.toggle('open', !!o); if (o) onOpen?.(); };
   cover.addEventListener('click', () => { if (!moved) set(!goal); });
   const draw = () => {
     const A = a * 176; el.style.setProperty('--gx', `${(50 + tx * 60 + ty * 25).toFixed(1)}%`); lean.style.transform = `translateY(${a * 50}%) rotateX(${(-ty * 9 * (1 - a * .6)).toFixed(2)}deg) rotateY(${(tx * 11 * (1 - a * .5)).toFixed(2)}deg)`; cover.style.transform = `rotateX(${A.toFixed(2)}deg)`; fall.style.opacity = Math.max(0, 1 - a * 1.300);
-    const back = A > 90, key = [back, tx.toFixed(3), ty.toFixed(3), a.toFixed(3)].join(); if (key === seen) return; seen = key; const s = Math.sin(a * Math.PI); press.print(back ? plates.back : plates.front, back ? B : F, tx, back ? ty - s * .5 : ty + s * .8, 1 - .22 * s);
+    const back = A > 90, key = [back, tx.toFixed(3), ty.toFixed(3), a.toFixed(3)].join(); if (key === seen) return; seen = key; const s = Math.sin(a * Math.PI); press.print(back ? plates.back : plates.front, back ? B : F, back ? tx * .4 : tx, back ? ty * .35 - s * .3 : ty + s * .8, 1 - .22 * s);
   };
   const tick = now => {
-    raf = requestAnimationFrame(tick); let dt = Math.min(.05, (now - last) / 1000); last = now; const T = (now - t0) / 1000; let X = gx, Y = gy; if (now - touch > 1600) { X = calm ? 0 : Math.sin(T * .7) * .5; Y = calm ? 0 : Math.sin(T * .53 + 1) * .4; }
-    const k = 1 - Math.exp(-dt * 7); tx += (X - tx) * k; ty += (Y - ty) * k; if (calm) a = goal; else while (dt > 0) { const h = Math.min(dt, .008); va += ((goal - a) * 46 - va * 11.500) * h; a += va * h; dt -= h; } if (Math.abs(goal - a) < .0004 && Math.abs(va) < .002) { a = goal; va = 0; } draw();
+    raf = requestAnimationFrame(tick); let dt = Math.min(.05, (now - last) / 1000); last = now; const step = dt, T = (now - t0) / 1000; let X = gx, Y = gy; if (now - touch > 1600) { X = calm ? 0 : Math.sin(T * .7) * .5; Y = calm ? 0 : Math.sin(T * .53 + 1) * .4; }
+    const k = 1 - Math.exp(-dt * 7); tx += (X - tx) * k; ty += (Y - ty) * k; if (calm) a = goal; else while (dt > 0) { const h = Math.min(dt, .008); va += ((goal - a) * 46 - va * 11.500) * h; a += va * h; dt -= h; } if (Math.abs(goal - a) < .0004 && Math.abs(va) < .002) { a = goal; va = 0; } if (goal && a > .7 && ink < inks.length * .085 + .3) write(ink + step); draw();
   };
   raf = requestAnimationFrame(tick);
-  return { el, open: () => set(true), close: () => set(false), toggle: () => set(!goal), pose: (o, x, y) => { cancelAnimationFrame(raf); if (o > .5) set(true); a = o; tx = x; ty = y; seen = ''; draw(); }, stop: () => { cancelAnimationFrame(raf); el.remove(); } };
+  return { el, open: () => set(true), close: () => set(false), toggle: () => set(!goal), pose: (o, x, y) => { cancelAnimationFrame(raf); if (o > .5) set(true); a = o; tx = x; ty = y; if (o === 1) write(99); seen = ''; draw(); }, stop: () => { cancelAnimationFrame(raf); el.remove(); } };
 }
 export const RATIO = CH / CW, SPILL = PAD / CW;
