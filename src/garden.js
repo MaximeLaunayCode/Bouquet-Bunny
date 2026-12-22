@@ -6,16 +6,16 @@ import { PAT } from './mesh.js';
 const { sin, cos, sqrt, pow, abs, max, min, PI } = Math, UP = [0, 1, 0];
 const PLANT = .74, POT = .8;                       // Bloomroom units to ours
 const W = (...w) => ({ w });                       // a colour as weights over the palette: heart, base, edge
-const HEART = W(1, 0, 0), BASE = W(0, 1, 0), EDGE = W(0, 0, 1);
+export const HEART = W(1, 0, 0), BASE = W(0, 1, 0), EDGE = W(0, 0, 1);
 const raw = c => typeof c === 'string' ? hex(c) : c;
 const mixW = (a, b, t) => W(...a.w.map((v, i) => lerp(v, b.w[i], t))), mix = (a, b, t) => { if (a.w) return mixW(a, b, t); const p = raw(a), q = raw(b); return p.map((v, i) => lerp(v, q[i], t)); };
-const vec = (a, r, y = 0) => [sin(a) * r, y, cos(a) * r];
+export const vec = (a, r, y = 0) => [sin(a) * r, y, cos(a) * r];
 const local = (p, dir, tw = 0) => { // frame with Y along dir, the shortest turn from upright
   const d = norm(dir), k = 1 + d[1], a = k < 1e-5 ? [1, 0, 0] : [1 - d[0] * d[0] / k, -d[0], -d[0] * d[2] / k], c = k < 1e-5 ? [0, 0, -1] : [-d[0] * d[2] / k, -d[2], 1 - d[2] * d[2] / k], s = sin(tw), g = cos(tw);
   return (x, y, z) => { const X = x * g + z * s, Z = z * g - x * s; return [0, 1, 2].map(i => p[i] + a[i] * X + d[i] * y + c[i] * Z); };
 };
 
-function kit(m, r) {
+export function kit(m, r) {
   const rand = () => r();
   // point(u, v) -> [position, colour, brightness]. shine: 0 petals and leaves, .39 ribbon, .85 ceramic
   function grid(w, h, point, pat = PAT.paint, shine = 0) {
@@ -94,7 +94,7 @@ const LAYERS = {
 const RAYS = { daisy: [14, 2, .134, .103, .275, '#f49c08', '#ffce42', 74], aster: [14, 2, .16, .103, .275, '#ff9d22', '#ffce42', 74], sunflower: [18, 2, .158, .103, .435, '#56291f', '#a95e24', 165], gerbera: [22, 3, .108, .14, .3, '#902e2c', '#ffce42', 74] };
 const GREEN = ['#72934a', '#70933d', '#638441', '#809941'];
 
-const inUnits = (s, fn) => (m, r) => m.at([0, 0, 0], UP, 0, s, () => fn(kit(m, r), m));
+export const inUnits = (s, fn) => (m, r) => m.at([0, 0, 0], UP, 0, s, () => fn(kit(m, r), m));
 const bloom = (type, size, col = 0) => inUnits(PLANT, k => {
   const c = GREEN[col], tulip = type === 'tulip'; k.ball([0, -.05, 0], .109, .123, .109, c, UP, 9, 6, PAT.paintLeaf); k.flower(type, [0, 0, 0], UP, size, 0); k.stem(.049, .036, c);
   for (let i = 0; i < 3; i++) { const a = i * 2.38 + 1.25; k.leaf([0, -(tulip ? 2.3 : 2.05) + i * .5, 0], vec(a, 1, tulip ? 1.4 : .38 + k.rand() * .7), tulip ? 1.68 : .78 + .36 * k.rand(), .227, c, a, .26); }
@@ -130,7 +130,7 @@ const pick = type => inUnits(PLANT, k => {
 });
 
 /* ---------- vases ---------- */
-const spline = pts => t => { const n = pts.length - 1, x = clamp(t) * n, i = min(n - 1, x | 0), f = x - i, g = k => pts[clamp(k, 0, n)], a = i ? g(i - 1) : sub2(g(0), g(1)), d = i + 2 > n ? sub2(g(n), g(n - 1)) : g(i + 2), b = g(i), c = g(i + 1); return [0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f * f)); };
+export const spline = pts => t => { const n = pts.length - 1, x = clamp(t) * n, i = min(n - 1, x | 0), f = x - i, g = k => pts[clamp(k, 0, n)], a = i ? g(i - 1) : sub2(g(0), g(1)), d = i + 2 > n ? sub2(g(n), g(n - 1)) : g(i + 2), b = g(i), c = g(i + 1); return [0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f * f)); };
 const sub2 = (a, b) => [2 * a[0] - b[0], 2 * a[1] - b[1]], YS = [.06, .22, .52, .86, 1.21, 1.56, 1.86, 2.13, 2.4];
 // name, ribs, rib depth, radii from foot to rim, painted pattern
 const SHAPES = {

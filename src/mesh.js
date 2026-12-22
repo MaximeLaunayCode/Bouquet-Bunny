@@ -1,7 +1,7 @@
 // Procedural mesh builder: petals, leaves, tubes, lathes and a voxel ambient-occlusion bake.
 import { TAU, clamp, lerp, mmul, mat4, frame, noise, cross, norm, sub, add, mul, xform } from './math.js';
 
-export const PAT = { plain: 0, petal: 1, leaf: 2, stem: 3, velvet: 4, spots: 5, blade: 6, glow: 7, wing: 8, bark: 9, matte: 10, glaze: 11, speckle: 12, terra: 13, delft: 14, satin: 15, marble: 16, wood: 17, paint: 18, paintLeaf: 19, paintStem: 20, porcelain: 21 };
+export const PAT = { plain: 0, petal: 1, leaf: 2, stem: 3, velvet: 4, spots: 5, blade: 6, glow: 7, wing: 8, bark: 9, matte: 10, glaze: 11, speckle: 12, terra: 13, delft: 14, satin: 15, marble: 16, wood: 17, paint: 18, paintLeaf: 19, paintStem: 20, porcelain: 21, board: 22, plaster: 23, stones: 24, bricks: 25, burlap: 26, print: 27 };
 
 export class Mesh {
   constructor(q = 1) {

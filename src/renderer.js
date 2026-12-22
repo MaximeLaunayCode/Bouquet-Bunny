@@ -16,7 +16,7 @@ export class Renderer {
   }
   build() {
     const d = `#define SHN ${this.opts.shn}\n`, P = (v, f) => this.program(v, f.replace('precision highp sampler2DShadow;\n', 'precision highp sampler2DShadow;\n' + d));
-    this.pr = { main: P(SRC.MAIN_VS, SRC.MAIN_FS), glass: P(SRC.MAIN_VS, SRC.GLASS_FS), shadow: P(SRC.SHADOW_VS, SRC.SHADOW_FS), room: P(SRC.QUAD_VS, SRC.ROOM_FS), mote: P(SRC.MOTE_VS, SRC.MOTE_FS), ao: P(SRC.QUAD_VS, SRC.AO_FS), blur: P(SRC.QUAD_VS, SRC.BLUR_FS), down: P(SRC.QUAD_VS, SRC.DOWN_FS), post: P(SRC.QUAD_VS, SRC.POST_FS) };
+    this.pr = { main: P(SRC.MAIN_VS, SRC.MAIN_FS), glass: P(SRC.MAIN_VS, SRC.GLASS_FS), shadow: P(SRC.SHADOW_VS, SRC.SHADOW_FS), room: P(SRC.QUAD_VS, SRC.ROOM_FS), mote: P(SRC.MOTE_VS, SRC.MOTE_FS), beam: P(SRC.QUAD_VS, SRC.BEAM_FS), ao: P(SRC.QUAD_VS, SRC.AO_FS), blur: P(SRC.QUAD_VS, SRC.BLUR_FS), down: P(SRC.QUAD_VS, SRC.DOWN_FS), post: P(SRC.QUAD_VS, SRC.POST_FS) };
   }
   program(vs, fs) {
     const gl = this.gl, p = gl.createProgram();
@@ -63,9 +63,11 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     this.sh = { t, f, S };
   }
-  setPlate(img) { // the painted room
-    const gl = this.gl, t = this.plate = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+  setPlate(img) { this.plate = this.picture(img); this.setTex ||= this.plate; } // the painted room
+  picture(img) {
+    const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    return t;
   }
   tex(w, h, fmt, levels = 1, filter) {
     const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, fmt, w, h);
@@ -101,7 +103,7 @@ export class Renderer {
     for (const b of sc.batches) { const m = this.models.get(b.id); if (!m || !b.n) continue; gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); if (m.cap < b.data.length) { gl.bufferData(gl.ARRAY_BUFFER, b.data.byteLength, gl.DYNAMIC_DRAW); m.cap = b.data.length; } gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.data, 0, b.n * STRIDE); }
     const sun = norm(K.sun), ctr = sc.focus || [0, 2.3, 0], R = sc.shadowR || 4.6;
     const LVP = mmul(ortho(R, R, 1, 22), lookAt([ctr[0] + sun[0] * 11, ctr[1] + sun[1] * 11, ctr[2] + sun[2] * 11], ctr));
-    const U = { uVP: c.VP, uInvVP: c.IVP, uLVP: LVP, uEye: c.eye, uSun: sun, uSunC: K.sunC, uSky: K.sky, uGround: K.ground, uWall: K.wall, uOut1: K.out1, uOut2: K.out2, uRoom: K.room, uWood: K.table, uLight: K.light, uSat: K.sat, uSpan: sc.span || [13.7, 5.2, 0], uPlate: this.plate, uLampP: sc.lampP || [0, 0, 0, 0], uLampC: sc.lampC || [0, 0, 0], uTime: sc.time, uYaw: sc.yaw || 0, uRimY: sc.rimY ?? -99, uRimR: sc.rimR ?? 1, uBaseR: sc.baseR ?? 1, uBlooms: sc.blooms?.n || 0, 'uBloom[0]': sc.blooms?.a, 'uBloomF[0]': sc.blooms?.f, uNight: K.night, uRain: K.rain, uShadow: this.sh.t, uDisc: sc.disc || 0, uRes: [this.w, this.h] };
+    const U = { uVP: c.VP, uInvVP: c.IVP, uLVP: LVP, uEye: c.eye, uSun: sun, uSunC: K.sunC, uSky: K.sky, uGround: K.ground, uWall: K.wall, uOut1: K.out1, uOut2: K.out2, uRoom: K.room, uWood: K.table, uLight: K.light, uSat: K.sat, uSpan: sc.span || [13.7, 5.2, 0], uPlate: this.plate, uSetTex: this.setTex, uSet: sc.set || [0, 0, 1, 0], uDapple: sc.dapple || 0, uBeam: sc.beam || 0, uLampP: sc.lampP || [0, 0, 0, 0], uLampC: sc.lampC || [0, 0, 0], uTime: sc.time, uYaw: sc.yaw || 0, uRimY: sc.rimY ?? -99, uRimR: sc.rimR ?? 1, uBaseR: sc.baseR ?? 1, uBlooms: sc.blooms?.n || 0, 'uBloom[0]': sc.blooms?.a, 'uBloomF[0]': sc.blooms?.f, uNight: K.night, uRain: K.rain, uShadow: this.sh.t, uDisc: sc.disc || 0, uRes: [this.w, this.h] };
     const solid = sc.batches.filter(b => !b.glass), glass = sc.batches.filter(b => b.glass);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
     // 1. shadows
@@ -120,6 +122,7 @@ export class Renderer {
       gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); this.use(this.pr.glass, { ...U, uScene: T.col, uSide: side }); this.drawList(glass, 0);
     }
     if (sc.motes) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); this.use(this.pr.mote, { ...U, uPx: this.h }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.POINTS, 0, sc.motes); gl.disable(gl.BLEND); gl.depthMask(true); }
+    if (sc.beam) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); this.use(this.pr.beam, U); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
     resolve(gl.COLOR_BUFFER_BIT); resolve(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST);
     // 4. ambient occlusion, bloom, composite
     const cut = sc.alpha, ao = this.opts.ao && !cut;

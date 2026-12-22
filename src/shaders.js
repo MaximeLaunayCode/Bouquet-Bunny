@@ -100,10 +100,12 @@ in vec3 vP,vN,vO; in vec2 vU; in vec4 vC; flat in vec4 vM; flat in vec2 vI; flat
 vec3 bump(vec3 N, float h){ vec3 dx=dFdx(vP),dy=dFdy(vP); float hx=dFdx(h),hy=dFdy(h); vec3 r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1);
   vec3 r=abs(det)*N-sign(det)*(hx*r1+hy*r2); float l=dot(r,r); return l>1e-20?r*inversesqrt(l):N; }
 float ggx(float nh,float a){ a*=a; float d=nh*nh*(a*a-1.)+1.; return a*a/(3.1416*d*d+1e-5); }
+uniform sampler2D uSetTex; uniform float uDapple;
 float flower(vec2 p,float n,float r){ float a=atan(p.y,p.x),l=length(p); return smoothstep(.02,-.02,l-r*(.62+.38*cos(a*n))); }
 // Colours arrive clamped: under MSAA they can overshoot at triangle edges, and pow() of a negative is a black speck.
 void main(){
   int pat=int(vM.x+.5); float tr=vM.y, ro=vM.z, ao=clamp(vC.a,0.,1.), h=0., sheen=0., coat=0.; vec3 al=clamp(vC.rgb,0.,1.), em=vec3(0);
+  if(pat==27){ al=texture(uSetTex,vU).rgb; }
   if(pat<18) al=pow(al,vec3(2.2)); // the pattern library below mixes in linear light
   vec3 V=normalize(uEye-vP), N=normalize(vN+vec3(0.,1e-6,0.)); if(dot(N,V)<0.) N=-N;
   vec2 vuv=clamp(vU,0.,1.); float s=vuv.x*2.-1., v=vuv.y, px=length(fwidth(vU));
@@ -145,14 +147,23 @@ void main(){
   else if(pat>=18){
     if(pat==21&&vU.x>.42){ float a=atan(vO.x,vO.z), y=vO.y/.8, w=fwidth(y)+.004; // blue brushwork: a wave, two bands and rows of dots
       float b=smoothstep(w,-w,abs(y-1.26-.136*cos(8.*a))-.056); b=max(b,smoothstep(w,-w,abs(y-.33)-.048)); b=max(b,smoothstep(w,-w,abs(y-1.68)-.044)); float d=cos(16.*a)*cos(y*14.); b=max(b,smoothstep(.48-w*8.,.48+w*8.,d)*step(y,1.01)*step(.56,y)); al=mix(al,vec3(.22,.408,.655),b*(.86+.14*vn(vec2(a*9.,y*9.)))); }
-    al*=clamp(vU.x,0.,1.)*1.5; }
+    if(pat==22){ vec3 q=tr<.25?vO.xyz:tr<.75?vO.yxz:vO.zxy; float e=vU.y*37., a=q.y+q.z, fd=1.-smoothstep(.006,.03,length(fwidth(vO.xy))); // planks: q.x runs along the grain
+      float g=vn(vec2(q.x*1.1+e,a*13.+e)), r=sin(a*26.+vn(vec2(q.x*.9+e,a*2.6))*11.); al*=.885+.15*g+.035*r+.08*(vn(vec2(q.x*3.+e,a*60.))-.5)*fd; al=mix(al,al*vec3(1.05,.95,.82),vn(vec2(q.x*.6+e,a*2.))*.5); }
+    else if(pat==23){ al*=.93+.10*fbm(vO.xy*1.1+vO.z)+.035*vn(vO.xy*11.+vO.z*9.); }
+    else if(pat==24||pat==25){ vec2 g=abs(vN.y)>.5?vO.xz:abs(vN.z)>.5?vO.xy:vO.zy; float d,r; 
+      if(pat==25){ g*=vec2(1.55,3.1); float row=floor(g.y); g.x+=mod(row,2.)*.5; vec2 c=floor(g), f=abs(fract(g)-.5); r=hash(c); d=min((.5-f.x)*2.,.5-f.y)*1.2+.03*(vn(g*7.)-.5); }
+      else { g*=1.25; vec2 c=floor(g); float d1=9.,d2=9.; r=0.; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ vec2 q=c+vec2(i,j); float l=length(g-q-.15-.7*vec2(hash(q),hash(q+7.))); if(l<d1){ d2=d1; d1=l; r=hash(q+3.); } else if(l<d2) d2=l; } d=(d2-d1)*.7; }
+      al*=mix(vec3(.90,.86,.84),vec3(1.07,1.05,1.),r)*(.95+.1*fbm(g*3.)); al*=mix(vec3(.74,.70,.68),vec3(1.),smoothstep(.015,.085,d)); al*=1.+.05*smoothstep(.2,.09,d)*smoothstep(.05,.09,d); }
+    else if(pat==26){ vec2 g=vO.xy*46.+vO.z*20.; float fd=1.-smoothstep(.2,.8,length(fwidth(g))); al*=1.-.13*fd*(1.-sin(g.x)*sin(g.y))*.5; al*=.93+.13*fbm(vO.xy*3.); }
+    if(pat!=27) al*=clamp(vU.x,0.,1.)*1.5; }
   if(pat==2||pat==3||pat==6) al=mix(al,vec3(dot(al,vec3(.3,.6,.1))),.2);
   if(h!=0.) N=bump(N,h);
   float shine=pat>=18?ro:coat>.5?.7:ro<.3?.8:pat==15?.39:coat*.3; if(pat<18) al=pow(max(al,0.),vec3(1./2.2));
   float NV=clamp(dot(N,V),0.,1.), nl=dot(N,uSun), sky=N.y*.5+.5, shade=1.-shadow(vP+N*.03,1.7,.0022,0.);
   float dif=.769+.151*sky+.21*nl+.045*abs(nl), sp=pow(clamp(dot(N,normalize(V+uSun)),0.,1.),shine>.5?54.:13.);
   vec3 c=al*(vec3(.99,.949,.968)*dif+vec3(.04,.035,.01)*sky); c+=vec3(1.,.91,.73)*(.055+shine*.34)*sp;
-  c+=pow(1.-NV,3.)*vec3(.19,.132,.102)*(.6+sky); c*=mix(vec3(1.),vec3(.79,.705,.766),shade); c+=vec3(.074,.042,.032)*(1.-sky);
+  c+=pow(1.-NV,3.)*vec3(.19,.132,.102)*(.6+sky); c*=mix(vec3(1.),mix(vec3(.79,.705,.766),vec3(.87,.785,.755),uDapple),shade); c+=vec3(.074,.042,.032)*(1.-sky);
+  if(uDapple>.01){ vec2 q=vP.xz-uSun.xz/uSun.y*vP.y+vP.xy*.12; float d=vn(q*.9+uTime*.02)*.62+vn(q*2.6-uTime*.03)*.38; d=smoothstep(.47,.60,d)*(1.-shade)*(.35+.65*clamp(nl*1.6,0.,1.)); c*=mix(vec3(1.),mix(vec3(.93,.895,.90),vec3(1.15,1.09,.95),d),uDapple); } // sun through leaves
   c*=mix(vec3(.74,.62,.68),vec3(1.),mix(ao,1.,.25)); c-=max(c-.9,0.)*.44; c*=uLight;
   vec3 ld=uLampP.xyz-vP; float l2=dot(ld,ld); c+=al*uLampC*(clamp(dot(N,normalize(ld))*.7+.4,0.,1.))/(.9+l2)*mix(ao,1.,.3);
   c+=vI.x*(vec3(.09,.072,.054)+vec3(.30,.24,.18)*pow(1.-NV,2.6));
@@ -185,7 +196,7 @@ const QUAD_VS = HEAD + `out vec2 uv,uvq; void main(){ vec2 p=vec2((gl_VertexID<<
 // Bloomroom's painted garden room. The wall stands upright at the back edge of the table and the wood lies flat,
 // so real shadows fall on it and the room keeps its depth when the camera tilts.
 const ROOM_FS = HEAD + FRAME + NOISE + LIGHT + `
-in vec2 uv; out vec4 o; uniform float uDisc; uniform vec3 uSpan; uniform sampler2D uPlate; // uSpan: world width, wall height and centre of the painting
+in vec2 uv; out vec4 o; uniform float uDisc; uniform vec4 uSet; uniform vec3 uSpan; uniform sampler2D uPlate, uSetTex; // uSpan: world width, wall height and centre of the painting
 const float SEAM=.6050, FRONT=.945, ZT=-5.2, ZF=7.6;
 vec3 paint(vec2 q){ q.x=1.-abs(1.-mod(q.x,2.)); return texture(uPlate,q).rgb; } // mirrored past its sides
 void main(){
@@ -194,6 +205,8 @@ void main(){
   float wy=max(pw.y,0.)/uSpan.y, tz=(p.z-ZT)/(ZF-ZT); tz=1.-abs(1.-mod(tz,2.));
   vec2 q=on>.5?vec2((p.x-uSpan.z)/uSpan.x+.5,mix(SEAM+.002,FRONT,tz)):vec2((pw.x-uSpan.z)/uSpan.x+.5,SEAM-.002-(SEAM-.004)*(1.-abs(1.-mod(wy,2.)))); 
   vec3 c=paint(q); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uSat);
+  if(uSet.w>.5){ // a built set: only the garden far behind it. uSet: centre x, bottom y, width
+    vec3 g=ro+rd*(-9.-ro.z)/rd.z; pw=g; on=0.; dep=.99999; vec2 k=vec2((g.x-uSet.x)/uSet.z+.5,1.-(g.y-uSet.y)/(uSet.z*.594)); k.x=1.-abs(1.-mod(k.x,2.)); k.y=clamp(abs(k.y),.005,.995); c=textureLod(uSetTex,k*vec2(1.,.594),0.).rgb; c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,uSat); }
   if(on>.5){
     float r=length(p.xz), sh=1.-mix(shadow(p+vec3(0,.01,0),2.4,.001,.5),shadow(p+vec3(0,.01,0),7.,.001,1.),.5);
     c*=mix(vec3(1.),vec3(.72,.55,.45),sh*.72*(1.-.35*uRain)); // cast shadow, then the soft pool under the vase
@@ -215,6 +228,11 @@ void main(){ float i=float(gl_VertexID); vec3 p=vec3(h(i)*9.-4.5,h(i+.3)*6.,h(i+
   gl_Position=uVP*vec4(p,1.); float d=gl_Position.w; float bl=abs(d-9.); gl_PointSize=uPx*(.012+.010*bl)*h(i+.5)*2.; vA=(.10+.3*h(i+.9))/(1.+bl*1.2)*(.6+.4*sin(uTime*.6+i*3.))*smoothstep(0.,.6,p.y)*smoothstep(6.,5.,p.y); }`;
 const MOTE_FS = HEAD + FRAME + `in float vA; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; o=vec4(vec3(1.,.95,.78)*vA*smoothstep(1.,.3,d),0.); }`;
 
+// Slanting sunbeams, laid over the finished scene.
+const BEAM_FS = HEAD + FRAME + NOISE + `in vec2 uv; out vec4 o; uniform vec2 uRes; uniform float uBeam;
+void main(){ vec2 q=(uv-vec2(.02,1.1))*vec2(uRes.x/uRes.y,1.); float a=atan(q.x,-q.y), l=length(q); float b=smoothstep(.35,.75,vn(vec2(a*9.+uTime*.02,1.))*.6+vn(vec2(a*23.-uTime*.03,4.))*.4)*smoothstep(1.5,.15,l)*smoothstep(-.1,.35,a)*smoothstep(1.5,.9,a);
+  o=vec4(vec3(1.,.86,.55)*b*uBeam,0.); }`;
+
 const AO_FS = HEAD + `in vec2 uvq; out vec4 o; uniform sampler2D uDepth; uniform mat4 uP,uIP; uniform vec2 uPix;
 vec3 pos(vec2 q){ q=(floor(q/uPix+.001)+.5)*uPix; q=clamp(q,uPix*.5,1.-uPix*.5); float d=textureLod(uDepth,q,0.).r; vec4 p=uIP*vec4(vec3(q,d)*2.-1.,1.); return p.xyz/p.w; }
 void main(){ vec2 uv=(floor(uvq/uPix+.001)+.5)*uPix; vec3 p=pos(uv); if(p.z<-30.){ o=vec4(1); return; }
@@ -234,4 +252,4 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb; if(uHasAO>.5){ float a=texture
   vec3 k=max(c-.86,0.); c=min(c,.86)+.14*(1.-exp(-k/.14)); c=pow(max(c,0.),vec3(1./2.2)); // only the brightest whites are rolled off
   c+=(hash(gl_FragCoord.xy)-.5)*uGrain; o=vec4(c,1.); if(uAlpha>.5){ float a=1.-smoothstep(.0,.004,texture(uAO,uv).r-.995); o=vec4(c*a,a); } }`;
 
-export const SRC = { MAIN_VS, MAIN_FS, SHADOW_VS, SHADOW_FS, GLASS_FS, QUAD_VS, ROOM_FS, MOTE_VS, MOTE_FS, AO_FS, BLUR_FS, DOWN_FS, POST_FS };
+export const SRC = { MAIN_VS, MAIN_FS, SHADOW_VS, SHADOW_FS, GLASS_FS, QUAD_VS, ROOM_FS, MOTE_VS, MOTE_FS, BEAM_FS, AO_FS, BLUR_FS, DOWN_FS, POST_FS };
