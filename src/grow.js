@@ -1,0 +1,76 @@
+// The rules of the garden: seeds, growing, requests, coins and levels. No drawing and no page access here,
+// so the whole economy can be played by a script. Times are in milliseconds, taken from the clock,
+// which is why plants keep growing while the game is closed. Nothing ever wilts.
+const MIN = 60000;
+// species, level that unlocks it, minutes to bloom
+const LIST = [['daisy', 1, .5], ['eucalyptus', 1, 1], ['tulip', 1, 1.5], ['lavender', 2, 3], ['gypsophila', 2, 4], ['ranunculus', 3, 6], ['fern', 3, 5], ['cosmos', 4, 9], ['aster', 4, 12], ['rose', 5, 20], ['olive', 5, 12], ['sunflower', 6, 30], ['forgetmenot', 6, 18], ['poppy', 7, 28], ['gerbera', 7, 36], ['ruscus', 7, 20], ['peony', 8, 60], ['berries', 8, 45], ['anemone', 9, 75], ['willow', 9, 40], ['lily', 10, 90], ['delphinium', 10, 100], ['dahlia', 11, 120], ['wheat', 11, 60], ['hydrangea', 12, 180], ['bunnytail', 12, 90], ['pampas', 13, 150], ['zantedeschia', 13, 240], ['cotton', 14, 200], ['protea', 14, 300], ['monstera', 15, 240], ['lotus', 15, 300], ['blossom', 16, 420], ['orchid', 17, 480]];
+export const SEEDS = LIST.map(([id, level, min]) => { const value = Math.round(2 + 1.3 * Math.sqrt(min)); return { id, level, time: min * MIN, value, cost: id === 'daisy' ? 0 : value, yield: 3 }; });
+export const seedOf = Object.fromEntries(SEEDS.map(s => [s.id, s]));
+
+// Everything a shop could one day sell is a number in this block. All of it is earned by playing.
+export const POTS = 6, FREE_POTS = 3, POT_PRICE = [40, 110, 260], WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1, OPEN = 3;
+export const COLOUR_EVERY = 3;                                   // harvests of a kind that reveal its next colour
+const VASE_ORDER = ['flute', 'celadon', 'clay', 'blush', 'sky', 'cylinder', 'moon', 'porcelain', 'lilac', 'pitcher', 'fluted', 'stoneware', 'hobnail', 'demijohn', 'delft', 'basket', 'terracotta'];
+const EXTRA_ORDER = ['butterfly', 'heart', 'bunny', 'star', 'candle', 'pearl', 'teacup', 'glowtwig', 'toadstool', 'feather', 'pebbles'];
+const vaseLevel = id => Math.max(1, VASE_ORDER.indexOf(id) - 1), extraLevel = id => 2 + EXTRA_ORDER.indexOf(id);
+// Vases and decorations open with a level and are then bought once, with coins. The first three vases are a gift.
+export const goodsLevel = id => VASE_ORDER.includes(id) ? vaseLevel(id) : extraLevel(id), goodsPrice = id => VASE_ORDER.indexOf(id) >= 3 ? Math.round(5 * goodsLevel(id) ** 1.3) * 5 : VASE_ORDER.includes(id) ? 0 : 15 * goodsLevel(id);
+export const need = level => Math.round(14 + 12 * level ** 1.75);  // experience from this level to the next
+
+const PEOPLE = [['Nora', 'Something cheerful for my desk.'], ['Émile', 'It is our anniversary and I nearly forgot.'], ['Mrs. Okafor', 'My sister lands tonight. The hall looks bare.'], ['Theo', 'I need to say sorry, properly.'], ['Ines', 'First day in the new flat!'], ['Grandpa Lou', 'For the kitchen table, as every week.'], ['Mina', 'My teacher retires on Friday.'], ['Sacha', 'I want to paint it, so make it interesting.'], ['The bakery', 'Our counter is all brown. Help.'], ['Priya', 'She said yes!'], ['Jonas', 'A get-well bouquet for my neighbour.'], ['Aunt Rosa', 'Surprise me, dear, but make it full.'], ['Camille', 'For me. Just because.'], ['The library', 'Something quiet for the reading room.']];
+
+export class Garden {
+  constructor(data, rnd = Math.random) {
+    this.rnd = rnd; const d = data || {};
+    Object.assign(this, { coins: 10, xp: 0, level: 1, open: FREE_POTS, beams: BEAMS, have: {}, picked: {}, pots: [], orders: [], given: 0, own: [], b: null, look: 'morning', pin: 0 }, d);
+    this.pots = Array.from({ length: POTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; }); this.orders = this.orders.filter(o => o.want.every(w => !w.id || seedOf[w.id]));
+    if (!this.orders.length && !this.given) this.orders.push({ who: 'Nora', say: 'Something cheerful for my desk.', want: [{ id: 'daisy', k: 3 }], pay: 14 });
+    this.restock();
+  }
+  save() { const { rnd, ...d } = this; return d; }
+
+  /* pots */
+  growth(i, now = Date.now()) { const p = this.pots[i]; return p ? Math.min(1, Math.max(0, 1 - (p.end - now) / p.time)) : 0; }
+  left(i, now = Date.now()) { const p = this.pots[i]; return p ? Math.max(0, p.end - now) : 0; }
+  ready(i, now) { return !!this.pots[i] && this.left(i, now) <= 0; }
+  readyCount(now) { return this.pots.filter((p, i) => this.ready(i, now)).length; }
+  plant(id, col = 0, i = this.pots.findIndex((p, k) => !p && k < this.open), now = Date.now()) {
+    const s = seedOf[id]; if (!s || s.level > this.level) return { no: 'locked' }; if (i < 0 || i >= this.open || this.pots[i]) return { no: 'full' }; if (this.coins < s.cost) return { no: 'coins' };
+    this.coins -= s.cost; this.pots[i] = { id, col: col < this.colours(id) ? col : 0, time: s.time, end: now + s.time, wet: false }; return { i };
+  }
+  water(i, now = Date.now()) { const p = this.pots[i]; if (!p || p.wet || this.ready(i, now)) return false; p.wet = true; p.end -= (p.end - now) * WATER; return true; }
+  shine(i, now = Date.now()) { const p = this.pots[i]; if (!p || !this.beams || this.ready(i, now)) return false; this.beams--; p.end = now; return true; }
+  harvest(i, now = Date.now()) {
+    if (!this.ready(i, now)) return null; const p = this.pots[i], s = seedOf[p.id], k = p.id + ':' + p.col, before = this.colours(p.id); this.pots[i] = null; this.have[k] = (this.have[k] || 0) + s.yield; this.picked[p.id] = (this.picked[p.id] || 0) + 1;
+    return { id: p.id, col: p.col, n: s.yield, colour: this.colours(p.id) > before, levels: this.learn(Math.ceil(s.value * s.yield / 3)) };
+  }
+  colours(id) { return 1 + Math.floor((this.picked[id] || 0) / COLOUR_EVERY); }
+  potPrice() { return this.open < POTS ? POT_PRICE[this.open - FREE_POTS] : null; }
+  buyPot() { const c = this.potPrice(); if (c == null || this.coins < c) return false; this.coins -= c; this.open++; return true; }
+
+  owns(id) { return !goodsPrice(id) || this.own.includes(id); }
+  buy(id) { const c = goodsPrice(id); if (this.owns(id) || goodsLevel(id) > this.level || this.coins < c) return false; this.coins -= c; this.own.push(id); return true; }
+
+  /* bouquets. items: [{id, c}] as saved by the bouquet; decorations cost nothing and are not counted */
+  stock(id, col, items) { return (this.have[id + ':' + col] || 0) - items.filter(i => i.id === id && i.c === col).length; }
+  stems(items) { return items.filter(i => seedOf[i.id]); }
+  worth(items) { return this.stems(items).reduce((s, i) => s + seedOf[i.id].value, 0); }
+  check(o, items, ribbon) { const st = this.stems(items); return o.want.map(w => { const n = w.id ? st.filter(i => i.id === w.id).length : w.kinds ? new Set(st.map(i => i.id)).size : w.ribbon ? +!!ribbon : st.length, k = w.k || w.kinds || w.n || 1; return { n: Math.min(n, k), k, ok: n >= k }; }); }
+  pays(o, items) { return o.pay + Math.round(Math.max(0, this.worth(items) - o.base || 0) * .8); } // extra stems are thanked too
+  give(k, items, ribbon) { const o = this.orders[k]; if (!o || !this.check(o, items, ribbon).every(c => c.ok)) return null; const pay = this.pays(o, items); this.spend(items); this.orders.splice(k, 1); this.given++; this.coins += pay; this.pin = 0; const levels = this.learn(pay); this.restock(); return { who: o.who, pay, levels }; }
+  sell(items) { const pay = this.worth(items); if (!pay) return null; this.spend(items); this.coins += pay; return { pay, levels: this.learn(Math.ceil(pay / 3)) }; }
+  spend(items) { for (const i of this.stems(items)) { const k = i.id + ':' + i.c; this.have[k] = Math.max(0, (this.have[k] || 0) - 1); if (!this.have[k]) delete this.have[k]; } }
+  learn(xp) { const up = []; this.xp += xp; while (this.xp >= need(this.level)) { this.xp -= need(this.level); this.level++; this.beams += BEAMS_PER_LEVEL; up.push(this.level); } return up; }
+
+  /* requests */
+  restock() { while (this.orders.length < OPEN) this.orders.push(this.invent()); }
+  swap(k) { this.orders[k] = this.invent(); }
+  invent() {
+    const r = this.rnd, L = this.level, pool = SEEDS.filter(s => s.level <= L), late = pool.slice(-8), take = l => l[Math.floor(r() * l.length)], n = 3 + Math.floor(Math.min(11, L * .9) * (.5 + r() * .5));
+    const a = take(late), rest = pool.filter(s => s !== a), b = take(rest), want = [{ id: a.id, k: Math.max(2, Math.min(6, Math.round(n * (.35 + r() * .25)))) }]; if (L > 1 && n > 4 && r() < .65) want.push({ id: b.id, k: Math.max(1, Math.round(n * .25)) });
+    const sum = want.reduce((s, w) => s + w.k, 0); if (n > sum) want.push(L > 2 && r() < .4 ? { kinds: Math.min(5, want.length + 1 + Math.floor(r() * 2), pool.length) } : { n }); if (r() < .3) want.push({ ribbon: 1 });
+    const avg = pool.reduce((s, p) => s + p.value, 0) / pool.length, kinds = want.find(w => w.kinds)?.kinds || 0, base = Math.round(want.reduce((s, w) => s + (w.id ? seedOf[w.id].value * w.k : 0), 0) + Math.max(0, (want.find(w => w.n)?.n || sum + Math.max(0, kinds - want.filter(w => w.id).length)) - sum) * avg);
+    const used = this.orders.map(o => o?.who), [who, say] = take(PEOPLE.filter(p => !used.includes(p[0]))); return { who, say, want, base, pay: Math.round(base * 1.4 + 5) };
+  }
+}
+export const clock = ms => { const s = Math.ceil(ms / 1000); return s < 60 ? s + ' s' : s < 3600 ? Math.ceil(s / 60) + ' min' : (s / 3600 >= 10 ? Math.round(s / 3600) : Math.round(s / 360) / 10) + ' h'; };

@@ -15,7 +15,8 @@
 <canvas id="view" tabindex="0" aria-label="Your bouquet. Drag to turn it, tap a stem to change it."></canvas>
 
 <header id="top">
-  <h2 class="mark"><svg viewBox="0 0 54 54" aria-hidden="true"><use href="#logo"/></svg><span>Bloomroom</span></h2>
+  <h2 class="mark"><button id="mark" aria-label="Bloomroom, back to the title"><svg viewBox="0 0 54 54" aria-hidden="true"><use href="#logo"/></svg><span>Bloomroom</span></button></h2>
+  <div id="purse" role="status"></div>
   <nav aria-label="Game">
     <button id="bUndo" aria-label="Undo" title="Undo"></button>
     <button id="bRedo" aria-label="Redo" title="Redo"></button>
@@ -27,6 +28,9 @@
 </header>
 
 <p id="toast" role="status"></p>
+<div id="plotLabels" hidden></div>
+<div id="wish" hidden></div>
+<section id="ask" class="float" aria-label="Question" hidden><p id="askText"></p><div class="row"><button id="askYes" class="pill"></button><button id="askNo" class="pill quiet">Not now</button></div></section>
 
 <section id="tools" class="float" aria-label="Selected stem" hidden>
   <div id="tName"></div>
@@ -53,7 +57,7 @@
 <section id="title">
   <h1><svg viewBox="0 0 54 54" aria-hidden="true"><use href="#logo"/></svg>Bloomroom</h1>
   <p>Pick a stem, find it a place, take your time.</p>
-  <div><button id="go" class="big">Start arranging</button><button id="keep" class="big quiet">Continue mine</button></div>
+  <div><button id="garden" class="big">Grow a garden</button><button id="go" class="big quiet">Just arrange</button><button id="keep" class="big quiet">Continue mine</button></div>
 </section>
 
 <section id="load" aria-live="polite">
@@ -70,6 +74,8 @@
   <p id="prompt"></p>
   <div id="ideas"></div>
 </div></dialog>
+
+<dialog id="levelUp" aria-label="New level"><div class="sheet"><h3 id="lvN"></h3><p id="lvText"></p><div id="lvNew"></div><button id="lvOk" class="pill">Lovely</button></div></dialog>
 
 <dialog id="photo" aria-label="Photo"><div class="sheet"><button class="x" data-close aria-label="Close"></button><img id="pImg" alt="Photo of your bouquet"><div class="row"><button id="pSave" class="pill">Save photo</button></div><p id="pNote"></p></div></dialog>
 <script type="module" src="src/main.js"></script>

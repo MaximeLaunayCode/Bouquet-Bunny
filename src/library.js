@@ -4,7 +4,7 @@ import { rng, lin } from './math.js';
 import { FLOWERS as MORE } from './flowers.js';
 import { FOLIAGE as WILD, DECOR as THINGS, loosePetal } from './foliage.js';
 import { VASES as GLASSWARE } from './vases.js';
-import { BLOOMS, GREENS, CHARMS, POTS, bow } from './garden.js';
+import { BLOOMS, GREENS, CHARMS, POTS, bow, planter } from './garden.js';
 import { STRIDE } from './renderer.js';
 
 export const FLOWERS = [...BLOOMS, ...MORE], FOLIAGE = [...GREENS, ...WILD], DECOR = [...CHARMS, ...THINGS], VASES = [...POTS, ...GLASSWARE];
@@ -31,6 +31,7 @@ export function buildVase(R, v) {
   R.addModel('r:' + v.id, [make('r', (b, r) => bow(b, r, v.neck[0], v.neck[1], y => out[Math.round(y * 24)] || 0), 1, .5)]);
 }
 export function buildProps(R) {
+  R.addModel('planter', [make('planter', planter, 1, .5), make('planter', planter, .6, 0)]);
   R.addModel('petal', [make('petal', loosePetal, 1, 0)]);
 }
 // Write one instance. o: {root,c1,c2,tip,axis,len,twist,scale,seed,glow,nod,wing,cut,pal}

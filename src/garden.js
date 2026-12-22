@@ -152,6 +152,14 @@ const glaze = (id, ...also) => [id, ...also].map(k => ({ name: GLAZE[k][0], c: [
 const ALSO = { flute: ['blush', 'celadon', 'sky'], celadon: ['flute', 'lilac', 'blush'], blush: ['flute', 'lilac', 'sky'], clay: ['celadon', 'sky', 'blush'], porcelain: ['flute', 'blush'], sky: ['flute', 'celadon', 'lilac'], lilac: ['flute', 'sky', 'blush'] };
 export const POTS = Object.entries(SHAPES).map(([id, [name, , depth, R]]) => ({ id, name, rim: [(R[8] - .06) * POT, 2.49 * POT], foot: R[0] * POT, belly: (max(...R) + depth) * POT, neck: [R[7] * POT, 2.12 * POT], build: vase(id), pal: glaze(id, ...ALSO[id]) }));
 
+// A clay flower pot filled with soil, for growing.
+export const planter = inUnits(1, k => {
+  const path = spline([[.02, 0], [.36, 0], [.40, .05], [.50, .40], [.555, .60], [.63, .61], [.65, .68], [.645, .80], [.60, .82], [.575, .78], [.56, .70]]);
+  k.grid(64, 56, (u, t) => { const [r, y] = path(t); return [vec(u * TAU, max(.001, r), y), y > .6 && t < .85 ? EDGE : BASE, .80 + .2 * min(1, y * 1.6)]; }, PAT.paint, .1);
+  k.grid(48, 10, (u, v) => { const a = u * TAU, r = .575 * (1 - v) + .001; return [vec(a, r, .70 + .05 * (1 - r * r * 3) + .018 * sin(a * 7 + r * 20) * sin(a * 3 - r * 31)), HEART, .84 + .16 * sin(a * 11 + r * 40) * sin(r * 53)]; });
+  for (let i = 0; i < 26; i++) { const a = i * 2.4, r = .53 * sqrt(k.rand()), z = .02 + .025 * k.rand(); k.ball([sin(a) * r, .745 - r * r * .12, cos(a) * r], z, z * .7, z, HEART, UP, 5, 4); }
+});
+
 // A satin bow for any vase. outer(y) is the vase's radius at a height, so nothing sinks into the glaze.
 export function bow(m, r, R, y0, outer) {
   const s = POT * clamp((R + .02) / (.66 * POT), .72, 1.25), k = kit(m, r), Z = R / s - .66, put = (x, y, z, wrap) => { let q = [x * s, y0 + (y - 2.12) * s, z * s]; const lim = outer(q[1]) + .02, l = Math.hypot(q[0], q[2]); if (l < lim) { if (wrap) q = [q[0] * lim / l, q[1], q[2] * lim / l]; else q[2] = sqrt(max(0, lim * lim - q[0] * q[0])); } return q; }, S = .39;
