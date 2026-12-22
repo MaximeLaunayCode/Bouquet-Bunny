@@ -10,7 +10,7 @@ export class Renderer {
     if (!gl) throw new Error('webgl2');
     this.canvas = canvas; this.models = new Map(); this.targets = {};
     this.hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
-    this.opts = { shn: 12, ao: true, shadow: 2048, msaa: Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), fine: true };
+    this.opts = { shn: 4, ao: true, shadow: 2048, msaa: Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), fine: true };
     this.empty = gl.createVertexArray();
     this.build(); this.makeShadow();
   }

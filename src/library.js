@@ -19,7 +19,7 @@ const make = (id, build, q, ao = 1) => { const m = new Mesh(q); build(m, rng(has
 export function buildItem(R, s) {
   const m = make(s.id, s.build, 1), f = new Float32Array(m.v), lo = s.table ? -1 : s.role === 'line' || s.role === 'green' ? -1.5 : -.75, b = [0, 0, 0]; R.addModel(s.id, [m, make(s.id, s.build, .55)]);
   for (let i = 0; i < f.length; i += 7) { const y = f[i + 1]; if (y < lo) continue; b[0] = Math.min(b[0], y); b[1] = Math.max(b[1], y); b[2] = Math.max(b[2], Math.hypot(f[i], f[i + 2])); }
-  return b;
+  s.top = b[1]; return b;
 }
 export function buildVase(R, v) {
   R.addModel('v:' + v.id, [make(v.id, v.build, 1, v.glass ? 0 : .8), make(v.id, v.build, .6, 0)]);

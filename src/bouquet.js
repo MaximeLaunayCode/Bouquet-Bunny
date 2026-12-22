@@ -5,6 +5,8 @@ import { STRIDE } from './renderer.js';
 
 const GRAV = [0, 1, 0];
 export const DISC = 1.96, DISC_Y = .14; // the marble turntable everything stands on
+// how much of its radius a stem defends: blooms are solid, sprays and leaves mingle
+const SOFT = { focal: .97, accent: .96, filler: .86, line: .86, green: .62 };
 let uid = 1;
 
 export class Bouquet {
@@ -27,13 +29,17 @@ export class Bouquet {
   face(it, p = it.p) { const d = norm(sub(p, [0, this.rimY - (it.s.role === 'line' ? 2.4 : .8), 0])); return norm(mad(d, GRAV, it.s.up ?? (it.s.role === 'line' ? .5 : .12))); }
   beads(it, p = it.p) { const f = this.face(it, p), k = it.scale, b = [[mad(p, f, it.s.r * .35 * k), it.s.r * k]]; for (const [y, r] of it.s.bead || []) b.push([mad(p, f, y * k), r * k]); return b; }
 
-  step(dt, held) {
+  step(dt, held) { const n = Math.ceil(dt / .017); for (let i = 0; i < n; i++) this.tick(dt / n, held); }
+  tick(dt, held) {
     this.t += dt; this.pop = Math.min(1, this.pop + dt * 2.2); const st = this.items.filter(i => !i.s.table), n = st.length;
     const F = st.map(i => mul(sub(this.home(i), i.p), i === held ? 60 : 26)), B = st.map(i => this.beads(i));
     for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
-      if (len(sub(st[a].p, st[b].p)) > 2.6) continue; const soft = (st[a].s.role === 'green' || st[b].s.role === 'green' ? .45 : .8);
-      for (const [p, r] of B[a]) for (const [q, u] of B[b]) { const d = sub(p, q), l = len(d) || .01, o = (r + u) * soft - l; if (o > 0) { const k = 62 * o / l, wa = st[a] === held ? .35 : 1, wb = st[b] === held ? .35 : 1; F[a] = mad(F[a], d, k * wa); F[b] = mad(F[b], d, -k * wb); } }
+      if (len(sub(st[a].p, st[b].p)) > 2.6) continue; const soft = SOFT[st[a].s.role] * SOFT[st[b].s.role];
+      for (const [p, r] of B[a]) for (const [q, u] of B[b]) { const d = sub(p, q), l = len(d) || .01, o = (r + u) * soft - l; if (o > 0) { const k = 150 * o / l, wa = st[a] === held ? .35 : 1, wb = st[b] === held ? .35 : 1; F[a] = mad(F[a], d, k * wa); F[b] = mad(F[b], d, -k * wb); } }
     }
+    // stems step around other blooms instead of piercing them
+    const C = st.map(i => { const c = this.curve(i); return [.4, .62, .82].map(u => { const t = c.tm + (1 - c.tm) * u, s = 1 - t; return [0, 1, 2].map(k => c.root[k] * s ** 3 + 3 * c.c1[k] * s * s * t + 3 * c.c2[k] * s * t * t + c.tip[k] * t ** 3); }); });
+    for (let a = 0; a < n; a++) { if (SOFT[st[a].s.role] < .95) continue; const [c, r] = B[a][0]; for (let b = 0; b < n; b++) if (a !== b && !st[b].s.flap) for (const q of C[b]) { const d = sub(q, c), l = len(d) || .01, o = r * .85 - l; if (o > 0) { const k = 90 * o / l; F[b] = mad(F[b], d, k); F[a] = mad(F[a], d, -k * .7); } } }
     for (let i = 0; i < n; i++) {
       const it = st[i], w = this.t; it.v = mul(mad(it.v, F[i], dt), Math.exp(-dt * 9)); it.p = mad(it.p, it.v, dt);
       const lo = DISC_Y + it.s.r * .8; if (it.p[1] < lo) it.p[1] = lo; it.grow = Math.min(1, it.grow + dt * 1.7); it.glow += ((it === held || it.sel ? 1 : 0) - it.glow) * Math.min(1, dt * 9);
@@ -91,7 +97,7 @@ export class Bouquet {
     const st = this.items.filter(i => !i.s.table), role = s.role, [lo, hi] = limits(s); let best = null, bs = -1e9; const want = { focal: .62, accent: .8, filler: .72, line: .42, green: 1.08 }[role] ?? .7;
     for (let i = 0; i < 180; i++) {
       const y = 1 - (i % 90 + .5) / 90 * .84, far = i > 89 ? 1.3 : 1, q = Math.sqrt(1 - y * y), a = i * 2.39996 + .5, d = [Math.cos(a) * q, y, Math.sin(a) * q], v = rotY(d, yaw), pol = Math.acos(y);
-      let L = { focal: 1.22 + .3 * y, accent: 1.5, filler: 1.45, line: 1.8 + .45 * y, green: 1.5 }[role] ?? 1.5; L = clamp(L * far, lo, hi); const p = add(this.center, mul(d, L));
+      let L = { focal: 1.22 + .3 * y, accent: 1.5, filler: 1.45, line: 1.8 + .45 * y, green: 1.5 }[role] ?? 1.5; L = clamp(s.flap ? 2.1 : L * far, lo, hi); const p = add(this.center, mul(d, L));
       let sc = -Math.abs(pol - want) * .55 + (role === 'line' || role === 'green' ? -v[2] * .1 : v[2] * .42) + Math.sin(i * 7.1) * .04 - (far > 1 ? .22 : 0);
       for (const o of st) { const l = len(sub(o.p, p)), k = o.s.r + s.r; sc -= Math.max(0, k * 1.15 - l) * 2.4 + .05 / (l + .2) * (o.s.id === s.id ? 2.2 : 1); }
       if (sc > bs) { bs = sc; best = { dir: d, L }; }

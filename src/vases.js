@@ -10,7 +10,7 @@ function pot(m, pts, { th = .05, col = [0, 1, 0], lip = col, mod, nu = 72, nv = 
   m.lathe(s, nu, nv, (u, v) => v > .975 ? lip : col, mod);
   m.lathe(v => { const a = v * Math.PI; return [top[0] - th / 2 + Math.cos(a) * th / 2, top[1] + Math.sin(a) * th / 2]; }, nu, 6, lip, mod && ((u) => mod(u, 1)));
   m.lathe(v => { const [r, y] = s(1 - v * inner); return [Math.max(.01, r - th), y]; }, nu, 24, col);
-  if (foot) m.lathe(v => [pts[0][0] * v, pts[0][1] + .005], nu, 2, col);
+  if (foot) m.lathe(v => [pts[0][0] * v * .94, pts[0][1] + .03], nu, 2, col);
 }
 const T = [0, 1, 0], A = [1, 0, 0], C = [0, 0, 1];
 const glassSet = { pat: 0, tr: 0, ro: .05, tint: 1 };

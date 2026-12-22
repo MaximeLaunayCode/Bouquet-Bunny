@@ -14,8 +14,8 @@ function fern(m, r) {
   const L = 2.1; for (let i = 0; i < 30; i++) {
     const f = i / 29, y = .55 - f * L, l = .62 * Math.sin(Math.min(1, f * 1.15 + .05) * Math.PI * .62) * r.r(.95, 1.05), z = -.18 * (1 - f) ** 2 + .02;
     for (const s of [-1, 1]) { m.set({ ...LEAF, tr: .55 }); const n = Math.max(3, Math.round(l * 17)), a = .22 + .25 * (1 - f); // pinna built from small leaflets
-      const e = [s * l * Math.cos(a), y + l * Math.sin(a), z - l * .22]; m.set({ ...STEM }); m.tube([[0, y, z], e], v => .006 * (1.2 - v), 3, G.lime); m.set({ ...LEAF, tr: .55 }); const c = tone(r);
-      for (let k = 1; k <= n; k++) { const t = k / (n + .3), p = [e[0] * t, lerp(y, e[1], t), lerp(z, e[2], t * t)], h = .125 * (1 - t * .75) * Math.min(1, l * 2.6); for (const o of [-1, 1]) m.grid(2, Math.round(3 * m.q) + 1, (u, v) => { const w = h * .36 * Math.sqrt(1 - v ** 3) * (.75 + .5 * v * (1 - v) * 4), x = (u - .5) * 2 * w + v * h * .3; return [p[0] + s * x, p[1] + o * h * v + x * .25, p[2] - .10 * h * v - .012 * Math.abs(u - .5)]; }, (u, v) => c(0, v), o * s > 0); } }
+      const e = [s * l * Math.cos(a), y + l * Math.sin(a), z - l * .22]; m.set({ ...STEM }); m.tube([[0, y, z], e], v => .006 * (1.2 - v), 3, G.lime); m.set({ ...LEAF, tr: .55 }); const c = tone(r), W = .062 * Math.min(1, l * 2.4); // one lobed blade per side
+      m.grid(4, n * 4, (u, v) => { const k = u * 2 - 1, saw = .55 + .45 * Math.abs(Math.sin(v * n * Math.PI)), w = W * (1 - v ** 2.2) * saw * smooth(-.15, .12, v); return [e[0] * v + s * Math.abs(k) * w * .5, lerp(y, e[1], v) + k * w, lerp(z, e[2], v * v) - Math.abs(k) * w * .3]; }, (u, v) => c(0, v), s < 0); }
   }
   m.set(STEM); m.tube(arc([0, 0, 0], [0, .3, -.02], [0, .58, -.19], 5), v => .014 * (1 - .7 * v), 5, G.lime); m.stem(.02, G.lime, [.4, .36, .2]);
 }
@@ -40,7 +40,7 @@ function pampas(m, r) {
   m.set({ pat: 0, tr: .9, ro: .9, tint: 1 });
   for (let i = 0; i < 900; i++) { const f = r(), y = lerp(.95, -.85, f), a = r() * TAU, R = .055 + .17 * Math.sin(Math.min(1, f * 1.3 + .08) * Math.PI * .75) ** .8, c = Math.cos(a), s = Math.sin(a), l = r.r(.2, .42), w = .0065, k = r(), e = [c * R * r.r(.6, 1.35), y + l * .55 - .12 * r(), s * R * r.r(.6, 1.35)], p = arc([0, y - .1, 0], [c * R * .7, y + l * .5, s * R * .7], e, 4); m.grid(1, 4, (u, v) => { const q = p[Math.round(v * 4)], x = (u - .5) * w * (1.4 - v); return [q[0] - s * x, q[1], q[2] + c * x]; }, [k * .6, 1 - k * .5, k * k]); }
   m.set(STEM); m.tube([[0, 0, 0], [0, .4, 0], [0, .9, 0]], .01, 4, [.75, .66, .48]); m.stem(.024, [.72, .64, .42], [.62, .56, .34]);
-  for (const [y, p] of [[-1.2, 1], [-1.5, 4]]) leaf(m, r, { y, phi: p, pat: PAT.blade, tilt: .25, droop: 1.6, len: 1.1, w: .028, col: [.66, .62, .4], nu: 2, nv: 12 });
+  for (const [y, p] of [[-1.2, 1], [-1.5, 4]]) leaf(m, r, { y, phi: p, pat: PAT.blade, tilt: .2, droop: .9, len: .7, w: .024, col: [.66, .62, .4], nu: 2, nv: 12 });
 }
 function bunnytail(m, r) {
   const head = () => { m.set({ ...RAW, tint: 1, tr: .4 }); m.ball([0, .17, 0], .092, [.4, .6, 0], 12, 10, 1.7); m.set({ pat: 0, tr: .95, ro: .9 }); for (let i = 0; i < 620; i++) { const y = 1 - (i + .5) / 310, q = Math.sqrt(1 - y * y * .999), a = i * GA, d = [Math.cos(a) * q, y * 1.1 + .75, Math.sin(a) * q], b = [Math.cos(a) * q * .07, .17 + y * .135, Math.sin(a) * q * .07], l = r.r(.05, .1); const n = norm(d), k = r(), s = Math.sin(a), c = Math.cos(a); m.grid(1, 2, (u, v) => { const x = (u - .5) * .0055 * (1.2 - v); return [b[0] + n[0] * l * v - s * x, b[1] + n[1] * l * v, b[2] + n[2] * l * v + c * x]; }, [k * .4, 1 - k * .4, k * .5]); } };

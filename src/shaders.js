@@ -36,11 +36,12 @@ vec3 env(vec3 d, float r){
   return c;
 }
 uniform sampler2DShadow uShadow;
-const vec2 PD[12]=vec2[](vec2(-.326,-.406),vec2(-.84,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.48),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
-float shadow(vec3 p, float rad, float bias){
+// Regular grid of bilinear comparisons, spaced so their footprints overlap: soft without grain.
+// jit adds a little dither for very wide penumbras only.
+float shadow(vec3 p, float gap, float bias, float jit){
   vec4 q=uLVP*vec4(p,1.); vec3 s=q.xyz*.5+.5; if(any(greaterThan(abs(q.xy),vec2(.98)))||s.z>1.) return 1.;
-  float a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy+rad*3e4,vec2(.06711056,.00583715)))), c=cos(a), n=sin(a); mat2 R=mat2(c,n,-n,c);
-  float t=0.; for(int i=0;i<SHN;i++) t+=texture(uShadow,vec3(s.xy+R*PD[i]*rad,s.z-bias)); return t/float(SHN);
+  float px=gap/float(textureSize(uShadow,0).x), n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5; vec2 o=vec2(n,fract(n*7.31+.5)-.5)*jit;
+  float t=0.; const float H=float(SHN-1)*.5; for(int i=0;i<SHN;i++) for(int j=0;j<SHN;j++) t+=texture(uShadow,vec3(s.xy+(vec2(i,j)-H+o)*px,s.z-bias)); return t/float(SHN*SHN);
 }
 `;
 
@@ -133,13 +134,13 @@ void main(){
   if(pat==2||pat==3||pat==6) al=mix(al,vec3(dot(al,vec3(.3,.6,.1))),.2);
   if(h!=0.) N=bump(N,h);
   float NV=clamp(dot(N,V),.001,1.), nl=dot(N,uSun);
-  float soft=tr>.01?.0042:.0032; float sh=shadow(vP+N*.04,soft,.0022);
+  float sh=shadow(vP+N*.045,1.9,.0022,0.);
   vec3 L=uSun,H=normalize(L+V);
   float wrap=tr>.01?.28:.06; float dif=clamp((nl+wrap)/(1.+wrap),0.,1.); dif*=dif*(.4)+.6;
   al=max(al,0.); vec3 aoC=pow(vec3(ao),max(vec3(.6),1.35-al*.6)); // light bouncing between petals keeps their colour
   if(vM.w>.5) al*=.86;
   vec3 c=al*uSunC*1.5*dif*sh*mix(.35,1.,ao);
-  if(tr>.01){ float back=clamp(-nl*.75+.35,0.,1.); float sh2=mix(sh,shadow(vP+L*.12,.008,.0015),.6); vec3 tc=pow(al,vec3(1.25))*1.25; c+=tc*uSunC*.95*back*sh2*tr*mix(.45,1.,ao); c+=tc*env(-N,1.)*tr*.35*aoC; }
+  if(tr>.01){ float back=clamp(-nl*.75+.35,0.,1.); float sh2=mix(sh,shadow(vP+L*.12,3.6,.0015,.6),.6); vec3 tc=pow(al,vec3(1.25))*1.25; c+=tc*uSunC*.95*back*sh2*tr*mix(.45,1.,ao); c+=tc*env(-N,1.)*tr*.35*aoC; }
   c+=al*env(N,1.)*aoC*.80;
   float F=.04+.96*pow(1.-NV,5.)*(1.-ro*.75); float a=max(ro,.06);
   vec3 sp=vec3(ggx(clamp(dot(N,H),0.,1.),a)*(.04+.4*pow(1.-clamp(dot(V,H),0.,1.),5.))*clamp(nl,0.,1.)*sh)*uSunC*1.5;
@@ -172,7 +173,7 @@ void main(){
   o=vec4(c,1.);
 }`;
 
-const QUAD_VS = HEAD + `out vec2 uv; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); uv=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
+const QUAD_VS = HEAD + `out vec2 uv,uvq; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); uv=uvq=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 
 // Table and wall, drawn as one analytic full-screen pass with out-of-focus depth.
 const ROOM_FS = HEAD + FRAME + NOISE + LIGHT + `
@@ -198,7 +199,7 @@ void main(){
     float far=smoothstep(1.5,-5.,p.z); float pl=p.z*.42+40.; float id=floor(pl), f=fract(pl); vec2 q=vec2(p.x*.55+hash(vec2(id,2.))*20.,p.z*3.4+id*7.);
     float g=fbm(vec2(q.x+fbm(q*vec2(.6,.5))*1.5,q.y*2.2)); float ring=sin(g*21.+q.x*.6); vec3 t=uTable*(.66+.62*g)*(1.-.10*ring*ring*(1.-far))*(.9+.2*hash(vec2(id,5.)));
     t*=1.-.55*smoothstep(.02,.004,min(f,1.-f))*(1.-far);
-    float r=length(p.xz), sh=mix(shadow(p+vec3(0,.01,0),.0052,.001),shadow(p+vec3(.004,.01,.004),.0105,.001),.45); 
+    float r=length(p.xz), sh=mix(shadow(p+vec3(0,.01,0),2.4,.001,.5),shadow(p+vec3(0,.01,0),6.,.001,1.),.5); 
     float ao=1.-.62*exp(-max(r-uDisc,0.)*3.2); ao*=1.-.25*exp(-max(r-uDisc,0.)*.9);
     float gb=gobo(vec2((p.x+1.2)*.36,(p.z+.4)*.40),.07); float key=mix(.42,1.,gb*(1.-uRain)+uRain*.35);
     vec3 lit=t*uSunC*1.7*uSun.y*sh*key+t*env(vec3(0,1,0),1.)*ao*.9;
@@ -214,13 +215,13 @@ void main(){ float i=float(gl_VertexID); vec3 p=vec3(h(i)*9.-4.5,h(i+.3)*6.,h(i+
   gl_Position=uVP*vec4(p,1.); float d=gl_Position.w; float bl=abs(d-9.); gl_PointSize=uPx*(.012+.010*bl)*h(i+.5)*2.; vA=(.10+.3*h(i+.9))/(1.+bl*1.2)*(.6+.4*sin(uTime*.6+i*3.))*smoothstep(0.,.6,p.y)*smoothstep(6.,5.,p.y); }`;
 const MOTE_FS = HEAD + FRAME + `in float vA; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; o=vec4(uSunC*vA*smoothstep(1.,.3,d),0.); }`;
 
-const AO_FS = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D uDepth; uniform mat4 uP,uIP; uniform vec2 uPix;
-vec3 pos(vec2 q){ float d=textureLod(uDepth,q,0.).r; vec4 p=uIP*vec4(vec3(q,d)*2.-1.,1.); return p.xyz/p.w; }
-void main(){ vec3 p=pos(uv); if(p.z<-30.){ o=vec4(1); return; }
+const AO_FS = HEAD + `in vec2 uvq; out vec4 o; uniform sampler2D uDepth; uniform mat4 uP,uIP; uniform vec2 uPix;
+vec3 pos(vec2 q){ q=(floor(q/uPix+.001)+.5)*uPix; q=clamp(q,uPix*.5,1.-uPix*.5); float d=textureLod(uDepth,q,0.).r; vec4 p=uIP*vec4(vec3(q,d)*2.-1.,1.); return p.xyz/p.w; }
+void main(){ vec2 uv=(floor(uvq/uPix+.001)+.5)*uPix; vec3 p=pos(uv); if(p.z<-30.){ o=vec4(1); return; }
   vec3 r=pos(uv+vec2(uPix.x,0)),l=pos(uv-vec2(uPix.x,0)),t=pos(uv+vec2(0,uPix.y)),b=pos(uv-vec2(0,uPix.y));
   vec3 dx=abs(r.z-p.z)<abs(l.z-p.z)?r-p:p-l, dy=abs(t.z-p.z)<abs(b.z-p.z)?t-p:p-b; vec3 n=normalize(cross(dx,dy));
   float a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), s=0.; const float R=.42; vec2 pr=vec2(uP[0][0],uP[1][1])*.5*R/-p.z;
-  for(int i=0;i<10;i++){ float k=(float(i)+.6)/10.; float g=a+k*6.2832*2.4; vec3 q=pos(uv+vec2(cos(g),sin(g))*pr*k)-p; float d=dot(q,q); s+=max(0.,dot(q,n)-.012)/(d+.012)*max(0.,1.-d/(R*R)); }
+  for(int i=0;i<10;i++){ float k=(float(i)+.6)/10.; float g=a+k*6.2832*2.4; vec3 q=pos(uv+vec2(cos(g),sin(g))*pr*k)-p; float d=dot(q,q); s+=max(0.,dot(q,n)-.018)/(d+.012)*max(0.,1.-d/(R*R)); }
   o=vec4(clamp(1.-s*.052*3.2*R,0.,1.),0,0,1); }`;
 const BLUR_FS = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D uT; uniform vec2 uDir;
 void main(){ vec4 c=texture(uT,uv)*.227; c+=(texture(uT,uv+uDir*1.385)+texture(uT,uv-uDir*1.385))*.316; c+=(texture(uT,uv+uDir*3.231)+texture(uT,uv-uDir*3.231))*.0703; o=c; }`;

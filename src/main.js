@@ -167,14 +167,15 @@ $('pSave').onclick = async () => {
 /* ---------- camera & frame ---------- */
 function aim(w, h, photo) {
   const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, side = !photo && !titled && wide(), bh = !photo && !titled && !wide() ? $('bench').offsetHeight / cv.clientHeight : 0, bw = side ? 358 / cv.clientWidth : titled && !photo && wide() ? .34 : 0;
-  const top = photo || titled ? 0 : .07, fh = 1 - bh - top, fw = side ? 1 - bw : 1; let hi = B.rimY + 1.6; for (const i of B.items) if (!i.s.table) hi = Math.max(hi, i.p[1] + i.s.r + (i.s.role === 'line' ? .55 : .1));
-  if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, 4.5 / (asp * fw)), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled ? 1.12 : 1) + 1.1; cam.dist = photo ? D : lerp(cam.dist, D, .12);
+  const top = photo || titled ? 0 : .07, fh = 1 - bh - top, fw = side ? 1 - bw : 1; let hi = B.rimY + 1.6, wd = 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
+  if (!held) cam.wd = lerp(cam.wd ?? wd, wd, photo ? 1 : .04);
+  if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, 2.05 * cam.wd / (asp * fw)), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled ? 1.12 : 1) + 1.1; cam.dist = photo ? D : lerp(cam.dist, D, .12);
   const cy = (cam.hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : cam.dist, t = [0, cy, 0]; R.camera([0, cy + Math.sin(p) * d, Math.cos(p) * d], t, fov, asp, [-bw, -(bh - top)]);
 }
 function draw(dt, keepShadow) {
   const L = B.items.find(i => i.s.lamp && !i.out), k = .22 + .78 * look.night, fl = 1 + .08 * Math.sin(B.t * 11) + .05 * Math.sin(B.t * 17.3), lp = L ? rotY([L.p[0], .78, L.p[2]], cam.yaw) : [0, 0, 0];
   const bs = B.batches(); if (petals.length) bs.push(petalBatch(dt));
-  R.render({ batches: bs, look, time: B.t, yaw: cam.yaw, rimY: B.rimY, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], foot: B.vase.foot - .04, room: true, disc: DISC, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [1.7 * k * fl, .78 * k * fl, .26 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
+  R.render({ batches: bs, look, time: B.t, yaw: cam.yaw, rimY: B.rimY, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], foot: B.vase.foot - .04, room: true, disc: DISC, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [1.25 * k * fl, .60 * k * fl, .22 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
 }
 const quality = new Quality(coarse ? 1 : 0); let tick = 0;
 function fit() { const [d, ao, fine] = LEVELS[quality.level], r = Math.min(devicePixelRatio || 1, d), w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r)); R.opts.ao = !!ao; R.opts.fine = !!fine; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } R.size(w, h); }
@@ -196,7 +197,7 @@ function thumb(id, list, box, lean, glass) { // render one model with a transpar
 }
 async function boot() {
   try { R = new Renderer(cv); } catch (e) { console.error(e); $('ldText').textContent = 'This game needs WebGL 2. Please try a recent version of Safari, Chrome, Firefox or Edge.'; return; }
-  if (coarse) { R.opts.shn = 8; R.build(); }
+  if (coarse) { R.opts.shn = 3; R.build(); }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); holdRender = true; }); cv.addEventListener('webglcontextrestored', () => location.reload());
   const S = 264; cv.width = cv.height = S; R.size(S, S); buildProps(R); const all = [...ITEMS, ...VASES], one = (o, l) => { const b = new Float32Array(STRIDE); put(b, 0, o); return [{ id: l, data: b, n: 1 }]; };
   let done = 0, t = performance.now(); for (const s of all) {
