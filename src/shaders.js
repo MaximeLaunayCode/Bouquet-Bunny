@@ -50,6 +50,13 @@ layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2)
 layout(location=5) in vec4 i0; layout(location=6) in vec4 i1; layout(location=7) in vec4 i2; layout(location=8) in vec4 i3;
 layout(location=9) in vec4 i4; layout(location=10) in vec4 i5; layout(location=11) in vec4 i6; layout(location=12) in vec4 i7;
 // i0 root,twist  i1 c1,scale  i2 c2,seed  i3 tip,glow  i4 bend axis,length  i5-7 palette + (nod, wing, where the stem leaves the vase)
+// Solid blooms as spheres: xyz centre, w radius / xyz facing, w owner's seed.
+uniform vec4 uBloom[32], uBloomF[32]; uniform float uBlooms;
+// Move a point out of every bloom but its own. The pull towards the back of the bloom makes leaves tuck underneath.
+vec3 dodge(vec3 p, float own, float pad){
+  int n=int(uBlooms+.5); for(int i=0;i<n;i++){ vec4 b=uBloom[i], f=uBloomF[i]; float r=b.w+pad; vec3 d=p-b.xyz; float l2=dot(d,d);
+    if(l2<r*r&&abs(f.w-own)>1e-4){ d-=f.xyz*(r-sqrt(l2)); p=b.xyz+d*(r/max(length(d),1e-3)); } }
+  return p; }
 void bend(out vec3 P, out vec3 N){
   float sc=i1.w, seed=i2.w; vec3 p=aP*sc, n=aN;
   float pat=float(aM.x);
@@ -58,16 +65,18 @@ void bend(out vec3 P, out vec3 N){
   float nod=i5.w*smoothstep(-.12*sc,.1*sc,p.y); if(nod!=0.){ float c=cos(nod),d=sin(nod); p.yz=mat2(c,d,-d,c)*p.yz; n.yz=mat2(c,d,-d,c)*n.yz; }
   // living flutter: tiny, and larger away from the axis
   float fl=length(p.xz); p+=vec3(sin(uTime*1.7+seed+p.y*4.),0.,cos(uTime*1.3+seed*2.+p.y*5.))*.006*smoothstep(.1,.7,fl)*sc*(i4.w>1.05?1.:0.);
+  bool airy=i7.w>1.5; float tm=airy?i7.w-2.:i7.w; // sprays and greens carry +2
   float t=1.+min(p.y,0.)/i4.w, cut=t; t=max(t,0.);
   float s=1.-t; vec3 a=i0.xyz,b=i1.xyz,c=i2.xyz,d=i3.xyz;
   vec3 q=a*s*s*s+3.*b*s*s*t+3.*c*s*t*t+d*t*t*t;
+  if(tm>0.&&uBlooms>.5) q=mix(q,dodge(q,seed,.02),smoothstep(tm+.02,tm+.22,t));
   vec3 T=normalize((b-a)*s*s+2.*(c-b)*s*t+(d-c)*t*t+vec3(0,1e-5,0));
   vec3 X=normalize(i4.xyz-T*dot(T,i4.xyz)), Z=cross(X,T);
   float k=cut<0.?0.:1.;
-  if(i7.w>0.){ // florists strip leaves below the water line, and the glass holds the stems in
-    float r=length(q.xz); if(t<i7.w){ float m=mix(uBaseR,uRimR,clamp(q.y/uRimY,0.,1.))*.84; if(r>m) q.xz*=m/r; }
+  if(tm>0.){ // florists strip leaves below the water line, and the glass holds the stems in
+    float r=length(q.xz); if(t<tm){ float m=mix(uBaseR,uRimR,clamp(q.y/uRimY,0.,1.))*.84; if(r>m) q.xz*=m/r; }
     if(pat!=3.) k*=mix(max(smoothstep(uRimY-.08,uRimY+.38,q.y),smoothstep(uRimR*.9,uRimR*1.35,r)),1.,smoothstep(.8,.93,t)); }
-  P=q+(X*p.x+Z*p.z)*k+T*max(p.y,0.); N=normalize(X*n.x+T*n.y+Z*n.z);
+  P=q+(X*p.x+Z*p.z)*k+T*max(p.y,0.); if(tm>0.&&uBlooms>.5&&(airy||(aP.y<0.&&(pat==2.||pat==6.)))) P=mix(P,dodge(P,seed,.015),smoothstep(tm+.02,tm+.2,t)); N=normalize(X*n.x+T*n.y+Z*n.z);
   float cy=cos(uYaw),sy=sin(uYaw); P.xz=mat2(cy,-sy,sy,cy)*P.xz; N.xz=mat2(cy,-sy,sy,cy)*N.xz;
 }
 `;

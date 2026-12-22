@@ -67,7 +67,13 @@ export class Bouquet {
     if (it.s.table) { const y = (1 - e) * .9 + (1 - z) * .5; return put(b, k, upright([it.p[0], it.p[1] + y, it.p[2]], pal, { twist: it.twist, scale: pop, glow: it.glow, seed: it.seed })); }
     const c = this.curve(it), lift = (1 - e) * 1.5 + (1 - z) * 1.1; if (lift > .001) for (const q of ['root', 'c1', 'c2', 'tip']) c[q] = mad(c[q], q === 'tip' || q === 'c2' ? c.f : GRAV, lift);
     const fl = it.s.flap ? (Math.sin(this.t * 1.3 + it.seed) > .55 ? .55 + .5 * Math.sin(this.t * 15) : .42 + .25 * Math.sin(this.t * 1.9 + it.seed)) : 0;
-    put(b, k, { ...c, pal, twist: it.twist, scale: pop, seed: it.seed, glow: it.glow, nod: (it.s.nod || 0) * smooth(0, 1.2, Math.hypot(it.p[0], it.p[2])), wing: fl, cut: c.tm });
+    put(b, k, { ...c, pal, twist: it.twist, scale: pop, seed: it.seed, glow: it.glow, nod: (it.s.nod || 0) * smooth(0, 1.2, Math.hypot(it.p[0], it.p[2])), wing: fl, cut: c.tm + (SOFT[it.s.role] < .95 ? 2 : 0) });
+  }
+  // The solid heads that everything else has to bend around (largest first, 32 at most).
+  blooms() {
+    const l = this.items.filter(i => !i.s.table && !i.s.flap && SOFT[i.s.role] > .95).sort((a, b) => b.s.r * b.scale - a.s.r * a.scale).slice(0, 32); this.bl ||= { a: new Float32Array(128), f: new Float32Array(128) };
+    l.forEach((it, k) => { const p = add(it.p, it.sway || [0, 0, 0]), f = this.face(it, p); let c = 0; const g = it.grow, r = it.s.r * it.scale * smooth(.3, 1, g) * .94; for (; c < 3; c++) { this.bl.a[k * 4 + c] = p[c] + f[c] * it.s.r * .35 * it.scale; this.bl.f[k * 4 + c] = f[c]; } this.bl.a[k * 4 + 3] = r; this.bl.f[k * 4 + 3] = it.seed; });
+    this.bl.n = l.length; return this.bl;
   }
   batches() {
     const by = new Map(), out = []; for (const it of [...this.items, ...this.leaving]) { if (!by.has(it.s.id)) by.set(it.s.id, []); by.get(it.s.id).push(it); }

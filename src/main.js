@@ -175,7 +175,7 @@ function aim(w, h, photo) {
 function draw(dt, keepShadow) {
   const L = B.items.find(i => i.s.lamp && !i.out), k = .22 + .78 * look.night, fl = 1 + .08 * Math.sin(B.t * 11) + .05 * Math.sin(B.t * 17.3), lp = L ? rotY([L.p[0], .78, L.p[2]], cam.yaw) : [0, 0, 0];
   const bs = B.batches(); if (petals.length) bs.push(petalBatch(dt));
-  R.render({ batches: bs, look, time: B.t, yaw: cam.yaw, rimY: B.rimY, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], foot: B.vase.foot - .04, room: true, disc: DISC, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [1.25 * k * fl, .60 * k * fl, .22 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
+  R.render({ batches: bs, blooms: B.blooms(), look, time: B.t, yaw: cam.yaw, rimY: B.rimY, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], foot: B.vase.foot - .04, room: true, disc: DISC, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [1.25 * k * fl, .60 * k * fl, .22 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
 }
 const quality = new Quality(coarse ? 1 : 0); let tick = 0;
 function fit() { const [d, ao, fine] = LEVELS[quality.level], r = Math.min(devicePixelRatio || 1, d), w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r)); R.opts.ao = !!ao; R.opts.fine = !!fine; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } R.size(w, h); }
