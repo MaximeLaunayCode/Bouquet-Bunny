@@ -12,7 +12,7 @@ function blur(a, w, h, r) { // three box passes, close to a Gaussian
 }
 // From a cut-out picture to its pressed form: a soft pillow, the petals' own light and shade, a foil rim.
 const forms = new Map();
-function form(key, pic) {
+export function form(key, pic) {
   if (forms.has(key)) return forms.get(key); const N = 300, [c, x] = sheet(N, N); x.drawImage(pic, 0, 0, N, N); const I = x.getImageData(0, 0, N, N).data, A = new Float32Array(N * N), L = new Float32Array(N * N);
   for (let i = 0; i < A.length; i++) { A[i] = I[i * 4 + 3] / 255; L[i] = A[i] ? (I[i * 4] * .35 + I[i * 4 + 1] * .5 + I[i * 4 + 2] * .15) / 255 : .5; } const P = blur(A, N, N, 9), E = blur(A, N, N, 2), S = blur(L, N, N, 7), F = blur(L, N, N, 1);
   const out = (fn) => { const [q, y] = sheet(N, N), d = y.createImageData(N, N); for (let i = 0; i < A.length; i++) { const v = fn(i); d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = clamp(v) * 255; d.data[i * 4 + 3] = clamp((A[i] - .35) * 2.200) * 255; } y.putImageData(d, 0, 0); return q; };
@@ -31,8 +31,8 @@ const COVERS = {
 };
 // Which pictures of flowers the covers need.
 export const coverFlowers = () => [...new Set(Object.values(COVERS).flatMap(c => c.items.map(i => i[0] + ':' + i[1])))];
-const star = (x, X, Y, r, n = 5, k = .46) => { x.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * PI / n - PI / 2, q = i % 2 ? r * k : r; x.lineTo(X + cos(a) * q, Y + sin(a) * q); } x.closePath(); };
-const heart = (x, X, Y, s) => { x.beginPath(); x.moveTo(X, Y + s * .8); x.bezierCurveTo(X - s * 1.500, Y - s * .2, X - s * .75, Y - s * 1.150, X, Y - s * .35); x.bezierCurveTo(X + s * .75, Y - s * 1.150, X + s * 1.500, Y - s * .2, X, Y + s * .8); };
+export const star = (x, X, Y, r, n = 5, k = .46) => { x.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * PI / n - PI / 2, q = i % 2 ? r * k : r; x.lineTo(X + cos(a) * q, Y + sin(a) * q); } x.closePath(); };
+export const heart = (x, X, Y, s) => { x.beginPath(); x.moveTo(X, Y + s * .8); x.bezierCurveTo(X - s * 1.500, Y - s * .2, X - s * .75, Y - s * 1.150, X, Y - s * .35); x.bezierCurveTo(X + s * .75, Y - s * 1.150, X + s * 1.500, Y - s * .2, X, Y + s * .8); };
 function pattern(kind, each) { // calls each(draw) with a path to fill, in card coordinates
   if (kind === 'stripes') for (let i = 0; i < 16; i++) each(x => { x.beginPath(); x.rect(12 + i * 41, 0, 9, CH); });
   if (kind === 'gingham') { for (let i = 0; i < 9; i++) { each(x => { x.beginPath(); x.rect(i * 76 + 14, 0, 7, CH); }); each(x => { x.beginPath(); x.rect(0, i * 76 + 14, CW, 7); }); } }
@@ -59,7 +59,7 @@ export function paintCover(who, pic, thanks) {
   if (thanks) banner('Thank you', c, h, f, X);
   return { col, map: merge(high, foil, glit) };
 }
-const tints = new Map(); function tinted(src, key) { if (tints.has(key)) return tints.get(key); const [q, y] = sheet(src.width, src.height); y.drawImage(src, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#fff6e6'; y.fillRect(0, 0, q.width, q.height); tints.set(key, q); return q; }
+const tints = new Map(); export function tinted(src, key) { if (tints.has(key)) return tints.get(key); const [q, y] = sheet(src.width, src.height); y.drawImage(src, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#fff6e6'; y.fillRect(0, 0, q.width, q.height); tints.set(key, q); return q; }
 function banner(text, c, h, f, X) { const Y = 402; for (const [x, a] of [[c, '#fff6e6'], [h, 'rgb(150,150,150)'], [f, '#000']]) { x.fillStyle = a; x.beginPath(); x.moveTo(X - 172, Y - 30); x.quadraticCurveTo(X, Y - 54, X + 172, Y - 30); x.lineTo(X + 158, Y + 4); x.lineTo(X + 172, Y + 40); x.quadraticCurveTo(X, Y + 16, X - 172, Y + 40); x.lineTo(X - 158, Y + 4); x.fill(); } for (const [x, a] of [[c, '#c08a3a'], [f, '#fff'], [h, 'rgb(190,190,190)']]) { x.fillStyle = a; x.font = '600 50px Fraunces,Georgia,serif'; x.textAlign = 'center'; x.fillText(text, X, Y + 6); } }
 function merge(high, foil, glit) { const [q, y] = sheet(), d = y.createImageData(SW, SH), A = [high, foil, glit].map(k => k.getContext('2d').getImageData(0, 0, SW, SH).data); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = A[0][i]; d.data[i + 1] = A[1][i]; d.data[i + 2] = A[2][i]; d.data[i + 3] = 255; } return d; }
 // The back of the cover: plain board that shows where the petals reach past it, with a few foil outlines.
@@ -98,5 +98,5 @@ export class Press {
   }
   ink(plate) { const gl = this.gl; const had = this.done.get(plate); if (had) { this.done.delete(plate); this.done.set(plate, had); return had; } if (this.done.size > 5) { const [old, l] = this.done.entries().next().value; l.forEach(t => gl.deleteTexture(t)); this.done.delete(old); } const tex = [plate.col, plate.map].map(s => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, s === plate.col); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s); gl.generateMipmap(gl.TEXTURE_2D); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t; }); this.done.set(plate, tex); return tex; }
   // Light a plate for this tilt and copy it onto a page canvas.
-  print(plate, to, tx, ty, dim = 1) { const gl = this.gl, x = to.getContext('2d'); if (!gl) { x.drawImage(plate.col, 0, 0); return; } const tex = this.ink(plate); gl.viewport(0, 0, SW, SH); tex.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); const u = this.u; gl.uniform1i(u.uC, 0); gl.uniform1i(u.uM, 1); gl.uniform2f(u.uS, SW, SH); gl.uniform2f(u.uTilt, tx, ty); gl.uniform3f(u.uGold, .90, .68, .30); gl.uniform1f(u.uDim, dim); gl.drawArrays(gl.TRIANGLES, 0, 3); x.clearRect(0, 0, SW, SH); x.drawImage(this.cv, 0, 0); }
+  print(plate, to, tx, ty, dim = 1) { const gl = this.gl, x = to.getContext('2d'); if (!gl) { x.drawImage(plate.col, 0, 0); return; } const tex = this.ink(plate), W = plate.col.width, H = plate.col.height; if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; } gl.viewport(0, 0, W, H); tex.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); const u = this.u; gl.uniform1i(u.uC, 0); gl.uniform1i(u.uM, 1); gl.uniform2f(u.uS, W, H); gl.uniform2f(u.uTilt, tx, ty); gl.uniform3f(u.uGold, .90, .68, .30); gl.uniform1f(u.uDim, dim); gl.drawArrays(gl.TRIANGLES, 0, 3); x.clearRect(0, 0, W, H); x.drawImage(this.cv, 0, 0); }
 }

@@ -7,6 +7,7 @@ import { RECIPES, PROMPTS, RIBBONS } from './recipes.js';
 import { Sound } from './audio.js';
 import { Quality, LEVELS } from './quality.js';
 import { createPlot, TABS as GROW_TABS, TABLE } from './plot.js';
+import { sticker, photo, unpack } from './scrapbook.js';
 import { clamp, lerp, lin, norm, rotY, TAU } from './math.js';
 
 const $ = id => document.getElementById(id), body = document.body, cv = $('view');
@@ -17,9 +18,6 @@ const IC = {
   morning: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>', golden: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M4.5 10.5l2 1.5M19.500 10.500l-2 1.500M8 21h8"/>', rain: '<path d="M7 14a4 4 0 0 1 .5-8A5 5 0 0 1 17 7a3.500 3.500 0 0 1 0 7zM8 17l-1 3M12.500 17l-1 3M17 17l-1 3"/>', night: '<path d="M19 14.500A7.500 7.500 0 0 1 9.500 5 7.500 7.500 0 1 0 19 14.500z"/>',
   on: '<path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>', off: '<path d="M4 10v4h3l5 4V6L7 10zM16 10l4 4M20 10l-4 4"/>',
   photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>', shelf: '<path d="M4 20h16M6 20V9h5v11M13 20V5h5v15M8.500 9V6"/>',
-  flowers: '<circle cx="12" cy="8" r="2"/><path d="M12 6a3 3 0 1 1 3 3 3 3 0 1 1-3 3 3 3 0 1 1-3-3 3 3 0 1 1 3-3M12 12v9M12 21c-4 0-6-2-7-5 4 0 6 1 7 5 1-4 3-5 7-5-1 3-3 5-7 5"/>', greens: '<path d="M5 20c0-9 5-14 15-15 1 10-4 15-12 14M5 20c2-5 5-8 9-9"/>', extras: '<path d="m11 4 1.800 5.200L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800zM19 3v4M17 5h4M18 17v4M16 19h4"/>', vase: '<path d="M9 3h6M10 3v4c-3 1.500-4 4-4 6.500C6 17 7.500 19 9 21h6c1.500-2 3-4 3-7.500C18 11 17 8.500 14 7V3M6.500 11.500h11"/>',
- table: '<path d="M12 13V5M12 5c-2-2-5-1-5 1.500S10 10 12 9c2 1 5 0 5-2.500S14 3 12 5M8 13h8l-1.500 8h-5z"/>', shop: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-6h6v6"/>',
- plots: '<path d="M6 13h12l-1.500 8h-9zM12 13V8M12 8c0-3 2-5 6-5 0 4-2 6-6 6M12 10c0-2-1.500-4-5-4 0 3 2 5 5 5"/>', stems: '<path d="M12 21V11M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 18c0-2 2-4 5-4 0 3-2 5-5 5"/>', letters: '<path d="M4 6h16v12H4zM4 7l8 6 8-6"/>',
   up: '<path d="M12 20V5M6 11l6-6 6 6"/>', down: '<path d="M12 4v15M6 13l6 6 6-6"/>', turn: '<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4h-4"/>', big: '<circle cx="12" cy="12" r="8"/><path d="M12 8.500v7M8.500 12h7"/>', small: '<circle cx="12" cy="12" r="8"/><path d="M8.500 12h7"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 5V4H4v12h1"/>', del: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>'
 };
 for (const [id, k] of [['bUndo', 'undo'], ['bRedo', 'redo'], ['bLook', 'morning'], ['bSound', 'on'], ['bPhoto', 'photo'], ['bShelf', 'shelf']]) $(id).innerHTML = icon(IC[k]);
@@ -47,16 +45,14 @@ function setLook(id, quiet) { if (!LOOKS[id]) id = 'morning'; lookFrom = { ...lo
 
 /* ---------- bench ---------- */
 const TABS = [['flowers', 'Flowers', FLOWERS], ['greens', 'Greens', FOLIAGE], ['extras', 'Extras', DECOR], ['vase', 'Vase', VASES]], lastCol = {};
-const drawTabs = () => $('tabs').innerHTML = (grow?.on ? GROW_TABS : TABS).map(([id, n]) => `<button class="tab" role="tab" data-t="${id}">${icon(IC[id])}<span>${n}</span></button>`).join('');
+const drawTabs = () => $('tabs').innerHTML = (grow?.on ? GROW_TABS : TABS).map(([id, n]) => `<button class="tab" role="tab" data-t="${id}"><i class="pin">${sticker('t-' + id)}</i><span>${n}</span></button>`).join('');
 $('subs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { snd.tick(); grow.go(t); } };
 $('tabs').onclick = e => { const t = e.target.closest('.tab')?.dataset.t; if (t && grow.on) { snd.tick(); return grow.go(t); } if (t) { tab = t; if (t === 'vase') select(null); snd.tick(); drawBench(); $('shelfRow').scrollTo(0, 0); } };
-// card colours from Bloomroom's tray
-const TINTS = { greens: ['#deeee0', '#eaf0d7', '#f0efcf'], rest: ['#fce5e4', '#fbefd7', '#fce5d8', '#fff0bf', '#fbe1df', '#eee5fa', '#ffe1ec', '#fff0da', '#f1e5fb', '#fde0d5', '#fbefcf', '#ffdacc', '#e2effd', '#e3efdb'] };
 const swatch = (c, on, name, attr) => `<button class="sw" ${attr} aria-pressed="${on}" aria-label="${name}" title="${name}"><i ${c ? `style="background:${c}"` : 'class="no"'}></i></button>`;
 function drawBench() {
   if (grow?.on) tab = grow.tab; document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.t === (grow?.on ? grow.place() : tab))); const sub = $('subs'); sub.hidden = !(grow?.on && grow.onTable()); if (!sub.hidden) sub.innerHTML = TABLE.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join(''); const row = $('shelfRow'), list = grow?.on ? [] : TABS.find(t => t[0] === tab)[2], keep = [row.scrollLeft, row.scrollTop]; row.textContent = ''; let opt = null;
   if (tab === 'vase') { const o = document.createElement('div'); o.className = 'opts'; o.innerHTML = `<div role="group" aria-label="Vase colour">${B.vase.pal.map((p, i) => swatch(p.c[1], i === B.vaseCol, p.name, `data-vc="${i}"`)).join('')}</div><div role="group" aria-label="Ribbon">${RIBBONS.map(r => swatch(r[2], (B.ribbonId || 'none') === r[0], r[1], `data-rb="${r[0]}"`)).join('')}</div>`; opt = o; }
-  for (const s of list) { const b = document.createElement('button'), n = document.createElement('span'); b.className = 'card'; b.dataset.id = s.id; b.style.setProperty('--tint', TINTS[tab === 'greens' ? 'greens' : 'rest'][row.childElementCount % (tab === 'greens' ? 3 : 14)]); n.textContent = s.name; if (thumbs[s.id]) b.append(thumbs[s.id]); b.append(n); if (tab === 'vase') b.setAttribute('aria-pressed', s.id === B.vase.id); row.append(b); }
+  for (const s of list) { const b = document.createElement('button'); b.className = 'card'; b.dataset.id = s.id; b.innerHTML = photo(s.id, s.name, row.childElementCount); if (tab === 'vase') b.setAttribute('aria-pressed', s.id === B.vase.id); row.append(b); }
   if (grow?.on) grow.bench(row);
   const fl = $('vaseOpts'); fl.textContent = ''; if (opt) (wide() ? row : fl).append(opt); fl.hidden = !opt || wide() || !!sel;
   row.scrollLeft = keep[0]; row.scrollTop = keep[1];
@@ -153,11 +149,11 @@ $('bShelf').onclick = () => { drawShelf(); $('prompt').textContent = 'Or start f
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }));
 function drawShelf() {
   const l = store.get('shelf', []), box = $('saved'); box.textContent = ''; if (!l.length) { const p = document.createElement('p'); p.textContent = 'Bouquets you keep will stand here.'; box.append(p); }
-  l.forEach((s, i) => { const d = document.createElement('div'), b = document.createElement('button'), im = new Image(), x = document.createElement('button'); d.className = 'keep'; im.src = s.img; im.alt = 'Bouquet ' + (l.length - i); b.append(im); b.onclick = () => { restore(s.b, false); setLook(s.look, true); commit(); $('shelf').close(); }; x.className = 'x'; x.innerHTML = icon(IC.x); x.setAttribute('aria-label', 'Remove from shelf'); x.onclick = () => { if (x.dataset.sure) { const n = store.get('shelf', []); n.splice(i, 1); store.set('shelf', n); drawShelf(); } else { x.dataset.sure = 1; x.style.background = '#d95c73', x.style.color = '#fff'; x.setAttribute('aria-label', 'Press again to remove'); } }; d.append(b, x); box.append(d); });
+  l.forEach((s, i) => { const d = document.createElement('div'), b = document.createElement('button'), im = new Image(), x = document.createElement('button'); d.className = `keep taped b${i % 5}`; im.src = s.img; im.alt = 'Bouquet ' + (l.length - i); b.append(im); b.onclick = () => { restore(s.b, false); setLook(s.look, true); commit(); $('shelf').close(); }; x.className = 'x'; x.innerHTML = icon(IC.x); x.setAttribute('aria-label', 'Remove from shelf'); x.onclick = () => { if (x.dataset.sure) { const n = store.get('shelf', []); n.splice(i, 1); store.set('shelf', n); drawShelf(); } else { x.dataset.sure = 1; x.style.background = '#d95c73', x.style.color = '#fff'; x.setAttribute('aria-label', 'Press again to remove'); } }; d.append(b, x); box.append(d); });
 }
 $('sSave').onclick = () => { select(null); if (!B.items.length) return toast('Put a stem in first.'), $('shelf').close(); const img = capture(320, 400, .82), l = store.get('shelf', []); l.unshift({ b: B.save(), look: lookId, img }); if (l.length > 24) { $('shelf').close(); return toast('The shelf is full. Remove a bouquet to make room.'); } if (!store.set('shelf', l)) { $('shelf').close(); return toast('This browser would not save it.'); } drawShelf(); snd.vase(); };
 $('sNew').onclick = () => { $('shelf').close(); stopRecipe(); select(null); B.items.forEach(i => shed(i, 2)); B.clear(); snd.drop(); commit(); toast('A fresh start. Undo brings it back.'); };
-RECIPES.forEach((r, i) => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); b.className = 'idea'; n.textContent = r.name; s.textContent = r.note; b.append(n, s); b.onclick = () => { $('shelf').close(); playRecipe(RECIPES[i]); }; $('ideas').append(b); });
+RECIPES.forEach((r, i) => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); b.className = `idea slip taped b${i % 5}`; n.textContent = r.name; s.textContent = r.note; b.append(n, s); b.onclick = () => { $('shelf').close(); playRecipe(RECIPES[i]); }; $('ideas').append(b); });
 
 let rec = null; const stopRecipe = () => { clearTimeout(rec); rec = null; };
 const expand = r => r.stems || r.items.flatMap(s => { const [id, c, n] = s.split(':'); return Array.from({ length: +n }, () => [id, +c]); });
@@ -214,7 +210,7 @@ function frame(now) {
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
-const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic); }, tints: TINTS.rest, clearPetals: () => { petals.length = 0; },
+const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic); }, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); drawTabs(); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
 drawTabs(); addEventListener('resize', () => { if (grow.on) { grow.resized(); drawBench(); } });
 function home() { // back to the title, keeping whatever was on the table
@@ -233,10 +229,10 @@ async function picture(src) { // as an element first, then as raw data for brows
 }
 async function boot() {
   try { R = new Renderer(cv); } catch (e) { console.error(e); $('ldText').textContent = 'This game needs WebGL 2. Please try a recent version of Safari, Chrome, Firefox or Edge.'; return; }
-  if (coarse) { R.opts.shn = 3; R.build(); }
+  const S = 264, all = [...ITEMS, ...VASES]; if (coarse) { R.opts.shn = 3; R.build(); }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); holdRender = true; }); cv.addEventListener('webglcontextrestored', () => location.reload());
-  try { roomPic = picture('assets/room.webp'); R.setPlate(await roomPic); } catch (e) { console.error(e); $('ldText').textContent = 'The room did not load. Please check your connection and reload.'; return; }
-  const S = 264; cv.width = cv.height = S; R.size(S, S); buildProps(R); const all = [...ITEMS, ...VASES], one = (o, l) => { const b = new Float32Array(STRIDE); put(b, 0, o); return [{ id: l, data: b, n: 1 }]; };
+  try { unpack(all); roomPic = picture('assets/room.webp'); R.setPlate(await roomPic); } catch (e) { console.error(e); $('ldText').textContent = 'The room did not load. Please check your connection and reload.'; return; }
+  cv.width = cv.height = S; R.size(S, S); buildProps(R); const one = (o, l) => { const b = new Float32Array(STRIDE); put(b, 0, o); return [{ id: l, data: b, n: 1 }]; };
   let done = 0, t = performance.now(); for (const s of all) {
     if (s.rim) { buildVase(R, s); const H = s.rim[1], b = one(upright([0, 0, 0], s.pal[0].lin, { twist: s.id === 'pitcher' ? .5 : 0 }), 'v:' + s.id); b[0].glass = s.glass; thumb(s.id, b, [-.1, H + .1, 1.05], .18, s.glass); }
     else { const bx = buildItem(R, s), ln = s.table ? 0 : s.stand ? .12 : { line: .1, green: .2, filler: .3 }[s.role] ?? .72, d = [0, Math.cos(ln), Math.sin(ln)], at = k => d.map(x => x * -k); thumb(s.id, one(s.table ? upright([0, 0, 0], s.pal[0].lin, { twist: -.45 }) : { root: at(4), c1: at(2.667), c2: at(1.333), tip: [0, 0, 0], axis: [1, 0, 0], len: 4, pal: s.pal[0].lin, wing: s.flap ? .35 : 0, seed: 1, twist: s.stand ? .2 : .4 }, s.id), bx, ln); }
@@ -250,6 +246,6 @@ async function boot() {
   $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); B.clear(); snd.drop(); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
   $('garden').onclick = enter(() => grow.start());
   $('keep').onclick = enter(() => { const saved = store.get('now', null); restore(saved.b, false); setLook(saved.look, true); });
-  window.game = { capture, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, drawPots, hold: v => holdRender = v, quality };
+  window.game = { capture, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, drawPots, hold: v => holdRender = v, quality };
 }
 boot();
