@@ -4,11 +4,12 @@
 const MIN = 60000;
 // species, level that unlocks it, minutes to bloom
 const LIST = [['daisy', 1, .5], ['eucalyptus', 1, 1], ['tulip', 1, 1.5], ['lavender', 2, 3], ['gypsophila', 2, 4], ['ranunculus', 3, 6], ['fern', 3, 5], ['cosmos', 4, 9], ['aster', 4, 12], ['rose', 5, 20], ['olive', 5, 12], ['sunflower', 6, 30], ['forgetmenot', 6, 18], ['poppy', 7, 28], ['gerbera', 7, 36], ['ruscus', 7, 20], ['peony', 8, 60], ['berries', 8, 45], ['anemone', 9, 75], ['willow', 9, 40], ['lily', 10, 90], ['delphinium', 10, 100], ['dahlia', 11, 120], ['wheat', 11, 60], ['hydrangea', 12, 180], ['bunnytail', 12, 90], ['pampas', 13, 150], ['zantedeschia', 13, 240], ['cotton', 14, 200], ['protea', 14, 300], ['monstera', 15, 240], ['lotus', 15, 300], ['blossom', 16, 420], ['orchid', 17, 480]];
+import { FOLK, folkById } from './folk.js';
 export const SEEDS = LIST.map(([id, level, min]) => { const value = Math.round(2 + 1.3 * Math.sqrt(min)); return { id, level, time: min * MIN, value, cost: id === 'daisy' ? 0 : value, yield: 3 }; });
 export const seedOf = Object.fromEntries(SEEDS.map(s => [s.id, s]));
 
 // Everything a shop could one day sell is a number in this block. All of it is earned by playing.
-export const POTS = 9, FREE_POTS = 3, POT_PRICE = [40, 110, 260, 500, 900, 1500], WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1, OPEN = 3;
+export const POTS = 9, FREE_POTS = 3, POT_PRICE = [40, 110, 260, 500, 900, 1500], WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1;
 // The shop: display places, what the next ones cost, and how long a bouquet waits for its buyer.
 export const SPOTS = 6, FREE_SPOTS = 2, SPOT_PRICE = [60, 150, 320, 600], LEAST = 3, FIRST_SALE = 25000, WHO = ['nora', 'lou', 'mina', 'theo', 'ines', 'papaya'];
 export const COLOUR_EVERY = 3;                                   // harvests of a kind that reveal its next colour
@@ -19,15 +20,16 @@ const vaseLevel = id => Math.max(1, VASE_ORDER.indexOf(id) - 1), extraLevel = id
 export const goodsLevel = id => VASE_ORDER.includes(id) ? vaseLevel(id) : extraLevel(id), goodsPrice = id => VASE_ORDER.indexOf(id) >= 3 ? Math.round(5 * goodsLevel(id) ** 1.3) * 5 : VASE_ORDER.includes(id) ? 0 : 15 * goodsLevel(id);
 export const need = level => Math.round(14 + 12 * level ** 1.75);  // experience from this level to the next
 
-const PEOPLE = [['Nora', 'Something cheerful for my desk.'], ['Émile', 'It is our anniversary and I nearly forgot.'], ['Mrs. Okafor', 'My sister lands tonight. The hall looks bare.'], ['Theo', 'I need to say sorry, properly.'], ['Ines', 'First day in the new flat!'], ['Grandpa Lou', 'For the kitchen table, as every week.'], ['Mina', 'My teacher retires on Friday.'], ['Sacha', 'I want to paint it, so make it interesting.'], ['The bakery', 'Our counter is all brown. Help.'], ['Priya', 'She said yes!'], ['Jonas', 'A get-well bouquet for my neighbour.'], ['Aunt Rosa', 'Surprise me, dear, but make it full.'], ['Camille', 'For me. Just because.'], ['The library', 'Something quiet for the reading room.']];
+// Letters. How many requests can wait at once, how long the post takes, and how many bouquets make a friend.
+export const OPEN = level => level < 6 ? 3 : 4, POST = [60000, 240000], HEARTS = [1, 3, 6, 10, 15], TIP = .15;
 
 export class Garden {
   constructor(data, rnd = Math.random) {
     this.rnd = rnd; const d = data || {};
-    Object.assign(this, { coins: 10, xp: 0, level: 1, open: FREE_POTS, beams: BEAMS, have: {}, picked: {}, pots: [], orders: [], given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0 }, d); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null);
-    this.pots = Array.from({ length: POTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; }); this.orders = this.orders.filter(o => o.want.every(w => !w.id || seedOf[w.id]));
-    if (!this.orders.length && !this.given) this.orders.push({ who: 'Nora', say: 'Something cheerful for my desk.', want: [{ id: 'daisy', k: 3 }], pay: 14 });
-    this.restock();
+    Object.assign(this, { coins: 10, xp: 0, level: 1, open: FREE_POTS, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0 }, d); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null);
+    this.pots = Array.from({ length: POTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; });
+    delete this.orders; this.letters = this.letters.filter(l => folkById[l.who] && (l.want || []).every(w => !w.id || seedOf[w.id])); if (!this.letter(this.pin)) this.pin = 0; const now = Date.now();
+    if (!this.letters.length && !this.given) { this.send({ kind: 'ask', who: 'nora', text: folkById.nora.asks[0], want: [{ id: 'daisy', k: 3 }], base: 6, pay: 14, at: now }); this.restock(now, [25000, 80000]); } this.restock(now);
   }
   save() { const { rnd, ...d } = this; return d; }
 
@@ -59,7 +61,12 @@ export class Garden {
   worth(items) { return this.stems(items).reduce((s, i) => s + seedOf[i.id].value, 0); }
   check(o, items, ribbon) { const st = this.stems(items); return o.want.map(w => { const n = w.id ? st.filter(i => i.id === w.id).length : w.kinds ? new Set(st.map(i => i.id)).size : w.ribbon ? +!!ribbon : st.length, k = w.k || w.kinds || w.n || 1; return { n: Math.min(n, k), k, ok: n >= k }; }); }
   pays(o, items) { return o.pay + Math.round(Math.max(0, this.worth(items) - o.base || 0) * .8); } // extra stems are thanked too
-  give(k, items, ribbon) { const o = this.orders[k]; if (!o || !this.check(o, items, ribbon).every(c => c.ok)) return null; const pay = this.pays(o, items); this.spend(items); this.orders.splice(k, 1); this.given++; this.coins += pay; this.pin = 0; const levels = this.learn(pay); this.restock(); return { who: o.who, pay, levels }; }
+  give(id, items, ribbon, now = Date.now()) {
+    const o = this.letter(id); if (!o || o.kind !== 'ask' || !this.check(o, items, ribbon).every(c => c.ok)) return null; const pay = this.pays(o, items), before = this.hearts(o.who); this.spend(items); this.letters = this.letters.filter(l => l !== o); this.given++; this.friends[o.who] = (this.friends[o.who] || 0) + 1; this.coins += pay; this.pin = 0;
+    // A thank-you card follows by post, with a tip. A new heart brings a sunbeam, the third and the fifth a present.
+    const h = this.hearts(o.who), up = h > before, l = folkById[o.who].thanks, gift = up && (h === 3 || h === 5) ? [...VASE_ORDER, ...EXTRA_ORDER].filter(g => !this.owns(g)).sort((a, b) => goodsPrice(a) - goodsPrice(b))[0] : null; this.send({ kind: 'thanks', who: o.who, text: l[this.given % l.length], coins: Math.max(3, Math.round(pay * TIP)), beam: up ? 1 : 0, gift, at: now + 15000 + this.rnd() * 45000 });
+    const levels = this.learn(pay); this.restock(now); return { who: o.who, pay, levels };
+  }
   /* the shop: a displayed bouquet finds a buyer after a while, also while the game is closed. Its coins wait on the shelf. */
   price(items) { const w = this.worth(items), kinds = new Set(this.stems(items).map(i => i.id)).size; return w ? Math.round(w * (1.2 + .04 * Math.min(6, kinds - 1))) + 2 : 0; }
   display(k, b, now = Date.now()) {
@@ -75,15 +82,22 @@ export class Garden {
   spend(items) { for (const i of this.stems(items)) { const k = i.id + ':' + i.c; this.have[k] = Math.max(0, (this.have[k] || 0) - 1); if (!this.have[k]) delete this.have[k]; } }
   learn(xp) { const up = []; this.xp += xp; while (this.xp >= need(this.level)) { this.xp -= need(this.level); this.level++; this.beams += BEAMS_PER_LEVEL; up.push(this.level); } return up; }
 
-  /* requests */
-  restock() { while (this.orders.length < OPEN) this.orders.push(this.invent()); }
-  swap(k) { this.orders[k] = this.invent(); }
+  /* letters: {id, kind: 'ask' | 'thanks', who, text, at: when it arrives, read, ...} */
+  letter(id) { return this.letters.find(l => l.id === id); }
+  mail(now = Date.now()) { return this.letters.filter(l => l.at <= now).sort((a, b) => !!a.read - !!b.read || b.at - a.at); }
+  unread(now) { return this.mail(now).filter(l => !l.read).length; }
+  nextMail(now = Date.now()) { const l = this.letters.filter(l => l.at > now); return l.length ? Math.min(...l.map(l => l.at)) - now : 0; }
+  hearts(who) { return HEARTS.filter(n => (this.friends[who] || 0) >= n).length; }
+  send(l) { this.letters.push({ id: this.next++, ...l }); }
+  restock(now = Date.now(), delays = []) { while (this.letters.filter(l => l.kind === 'ask').length < OPEN(this.level)) this.send({ kind: 'ask', ...this.invent(), at: now + (delays.shift() ?? POST[0] + this.rnd() * (POST[1] - POST[0])) }); }
+  decline(id, now) { this.letters = this.letters.filter(l => l.id !== id); if (this.pin === id) this.pin = 0; this.restock(now); }
+  thank(id) { const l = this.letter(id); if (!l || l.kind !== 'thanks') return null; this.letters = this.letters.filter(x => x !== l); this.coins += l.coins; this.beams += l.beam; if (l.gift && !this.own.includes(l.gift)) this.own.push(l.gift); return l; }
   invent() {
     const r = this.rnd, L = this.level, pool = SEEDS.filter(s => s.level <= L), late = pool.slice(-8), take = l => l[Math.floor(r() * l.length)], n = 3 + Math.floor(Math.min(11, L * .9) * (.5 + r() * .5));
     const a = take(late), rest = pool.filter(s => s !== a), b = take(rest), want = [{ id: a.id, k: Math.max(2, Math.min(6, Math.round(n * (.35 + r() * .25)))) }]; if (L > 1 && n > 4 && r() < .65) want.push({ id: b.id, k: Math.max(1, Math.round(n * .25)) });
     const sum = want.reduce((s, w) => s + w.k, 0); if (n > sum) want.push(L > 2 && r() < .4 ? { kinds: Math.min(5, want.length + 1 + Math.floor(r() * 2), pool.length) } : { n }); if (r() < .3) want.push({ ribbon: 1 });
     const avg = pool.reduce((s, p) => s + p.value, 0) / pool.length, kinds = want.find(w => w.kinds)?.kinds || 0, base = Math.round(want.reduce((s, w) => s + (w.id ? seedOf[w.id].value * w.k : 0), 0) + Math.max(0, (want.find(w => w.n)?.n || sum + Math.max(0, kinds - want.filter(w => w.id).length)) - sum) * avg);
-    const used = this.orders.map(o => o?.who), [who, say] = take(PEOPLE.filter(p => !used.includes(p[0]))); return { who, say, want, base, pay: Math.round(base * 1.4 + 5) };
+    const used = this.letters.filter(l => l.kind === 'ask').map(l => l.who), p = take(FOLK.filter(f => !used.includes(f.id))); return { who: p.id, text: take(p.asks), want, base, pay: Math.round((base * 1.4 + 5) * (1 + .04 * this.hearts(p.id))) };
   }
 }
 export const clock = ms => { const s = Math.ceil(ms / 1000); return s < 60 ? s + ' s' : s < 3600 ? Math.ceil(s / 60) + ' min' : (s / 3600 >= 10 ? Math.round(s / 3600) : Math.round(s / 360) / 10) + ' h'; };

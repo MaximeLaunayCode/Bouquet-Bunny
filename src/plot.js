@@ -8,24 +8,25 @@ const $ = id => document.getElementById(id), svg = (p, c = '') => `<svg viewBox=
 const COIN = svg('<circle cx="12" cy="12" r="9" fill="#ffcf57" stroke="#d99a2b" stroke-width="1.6"/><path d="M12 7.500c2 1.500 2 3 0 4.500-2-1.500-2-3 0-4.500zM12 16.500c-2-1.500-2-3 0-4.500 2 1.500 2 3 0 4.500zM7.500 12c1.500-2 3-2 4.500 0-1.500 2-3 2-4.500 0zM16.500 12c-1.500 2-3 2-4.500 0 1.500-2 3-2 4.500 0z" fill="#e5a83a"/>', 'coin');
 const DROP = svg('<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="#6fb3e8"/>', 'coin'), BEAM = svg('<circle cx="12" cy="12" r="5" fill="#ffb92e"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke="#f0a020" stroke-width="2" stroke-linecap="round"/>', 'coin');
 const LOCK = svg('<path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>', 'coin'), TICK = svg('<path d="m5 12.500 4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>', 'coin');
-const GOLD = ['#ffcf57', '#ffe08a', '#fff2c0'].map(lin), PALE = ['#d8bb95', '#e6c39a', '#edd0ac'].map(lin), WATER_C = ['#6fb3e8', '#8cc8f4', '#c4e6ff'].map(lin);
+const GOLD = ['#ffcf57', '#ffe08a', '#fff2c0'].map(lin), BOUQUET = '<svg viewBox="0 0 64 64"><path d="M32 58 20 32M32 58l12-26M32 58V28" stroke="#7f9f63" stroke-width="3" fill="none" stroke-linecap="round"/><g stroke="#fff6" stroke-width="1"><circle cx="18" cy="24" r="10" fill="#ef9aa6"/><circle cx="46" cy="24" r="10" fill="#b9a0dc"/><circle cx="32" cy="17" r="11" fill="#f8cf6a"/></g><g fill="#fff8"><circle cx="18" cy="24" r="4"/><circle cx="46" cy="24" r="4"/><circle cx="32" cy="17" r="4"/></g><path d="M25 41h14l-2 5h-10z" fill="#d95c73"/></svg>', BOW = '<svg viewBox="0 0 64 64"><g fill="#e27a8b" stroke="#c75a6e" stroke-width="1.500" stroke-linejoin="round"><path d="M30 30 20 56l8-3 4 6 4-6 8 3-10-26z"/><path d="M32 28C20 10 6 14 8 26s14 12 24 2zM32 28c12-18 26-14 24-2s-14 12-24 2z" fill="#ee93a0"/><circle cx="32" cy="28" r="6"/></g></svg>', PALE = ['#d8bb95', '#e6c39a', '#edd0ac'].map(lin), WATER_C = ['#6fb3e8', '#8cc8f4', '#c4e6ff'].map(lin);
 import { folkById } from './folk.js';
+import { holdCard, envelopeHTML, platesOf, cover, faces } from './cardview.js';
 // The places you can be in. The table has its own small tabs.
-export const TABS = [['plots', 'Greenhouse'], ['table', 'Bouquet'], ['shop', 'Shop'], ['orders', 'Requests']], TABLE = [['stems', 'Stems'], ['extras', 'Extras'], ['vase', 'Vase']];
+export const TABS = [['plots', 'Greenhouse'], ['table', 'Bouquet'], ['shop', 'Shop'], ['letters', 'Letters']], TABLE = [['stems', 'Stems'], ['extras', 'Extras'], ['vase', 'Vase']];
 const onTable = t => TABLE.some(x => x[0] === t);
 
 export function createPlot(a) { // a: what main.js lends us
   let G = null, on = false, tab = 'plots', seedCol = {}, clockT = 0, stage = new Stage(), lean = [0, 0], aimed = [0, 0], pop = Array(POTS).fill(1), labels = [], ask = null;
-  const items = () => a.B.save().items, plots = () => on && (tab === 'plots' || tab === 'shop'), inShop = () => tab === 'shop', name = id => (byId[id] || vaseById[id]).name, many = (id, k) => { const n = name(id).toLowerCase(); return k + ' ' + (k === 1 || /s$|s’|grass|wheat|lavender|eucalyptus|fern|olive|breath|cotton|branch|leaf|blossom/.test(n) ? n : /y$/.test(n) ? n.replace(/y$/, /[aeiou]y$/.test(n) ? 'ys' : 'ies') : n + 's'); };
+  const items = () => a.B.save().items, plots = () => on && !onTable(tab), inShop = () => tab === 'shop', reading = () => tab === 'letters', name = id => (byId[id] || vaseById[id]).name, many = (id, k) => { const n = name(id).toLowerCase(); return k + ' ' + (k === 1 || /s$|s’|grass|wheat|lavender|eucalyptus|fern|olive|breath|cotton|branch|leaf|blossom/.test(n) ? n : /y$/.test(n) ? n.replace(/y$/, /[aeiou]y$/.test(n) ? 'ys' : 'ies') : n + 's'); };
   const save = () => { if (!on) return; G.b = a.B.save(); G.look = a.look(); a.store.set('garden', G.save()); };
   const spot = i => inShop() ? standSpot(i) : potSpot(i), ready = () => on && G.stems(items()).length >= LEAST;
-  let benchT = 0, sales = [], tableTab = 'stems', leaving = []; // leaving: buyers still on their way out after their coins were taken
+  let known = new Set(), held = null, stillFor = '', benchT = 0, sales = [], tableTab = 'stems', leaving = []; // leaving: buyers still on their way out after their coins were taken
   for (let i = 0; i < POTS; i++) { const b = document.createElement('button'); b.className = 'plot'; b.onclick = () => tap(i); $('plotLabels').append(b); labels.push(b); }
 
   /* ---------- entering and leaving ---------- */
-  function start() { G = new Garden(a.store.get('garden', null)); on = true; tab = 'plots'; document.body.classList.add('growing'); a.restore(G.b || { vase: 'flute', vc: 0, rb: 'rose', items: [] }); a.setLook(G.look, true); a.room(prepare); refresh(); const n = G.readyCount(), c = G.boughtCount(); sales = G.shop.map((s, k) => G.bought(k)); a.toast(c ? (c === 1 ? 'A bouquet found a home while you were away.' : c + ' bouquets found a home while you were away.') : n ? (n === 1 ? 'A pot bloomed while you were away.' : n + ' pots bloomed while you were away.') : G.given || Object.keys(G.picked).length ? 'Welcome back to your greenhouse.' : 'Pick a seed to plant it. Daisies are always free.'); }
-  function leave() { save(); on = false; document.body.classList.remove('growing', 'plots'); $('ask').hidden = true; }
-  const waiting = () => { const d = a.store.get('garden', null); if (!d) return null; const g = new Garden(d); return { n: g.readyCount(), sold: g.boughtCount() }; };
+  function start() { G = new Garden(a.store.get('garden', null)); on = true; tab = 'plots'; document.body.classList.add('growing'); a.restore(G.b || { vase: 'flute', vc: 0, rb: 'rose', items: [] }); a.setLook(G.look, true); a.room(prepare); refresh(); const n = G.readyCount(), c = G.boughtCount(), m = G.unread(); known = new Set(G.mail().map(l => l.id)); sales = G.shop.map((s, k) => G.bought(k)); a.toast(!G.given && m ? 'Nora wrote to you. Look in Letters.' : c ? (c === 1 ? 'A bouquet found a home while you were away.' : c + ' bouquets found a home while you were away.') : n ? (n === 1 ? 'A pot bloomed while you were away.' : n + ' pots bloomed while you were away.') : G.given || Object.keys(G.picked).length ? 'Welcome back to your greenhouse.' : 'Pick a seed to plant it. Daisies are always free.'); }
+  function leave() { putAway(); save(); on = false; document.body.classList.remove('growing', 'plots'); $('ask').hidden = true; $('letters').hidden = true; document.body.classList.remove('reading'); }
+  const waiting = () => { const d = a.store.get('garden', null); if (!d) return null; const g = new Garden(d); return { n: g.readyCount(), sold: g.boughtCount(), mail: g.unread() }; };
 
   /* ---------- pots ---------- */
   function tapShop(i) {
@@ -40,7 +41,7 @@ export function createPlot(a) { // a: what main.js lends us
     if (i < 0) return a.toast('Every place is taken. Someone will come by soon.'); if (!ready()) return a.toast(`A bouquet needs ${LEAST} stems or more.`); const b = a.B.save(), s = G.display(i, b); if (!s) return; sales[i] = false; a.fresh(); tab = 'shop'; const at = standSpot(i); done(); a.burst([at[0], at[1] + .9, at[2]], ['#f5b1b4', '#fff2dc', '#f7c65e'].map(lin), 10); a.snd.place(3); a.toast(`On display for ${s.price} coins.`);
   }
   function tap(i) {
-    if (inShop()) return tapShop(i); if (i > G.open) return; const at = spot(i);
+    if (reading()) return; if (inShop()) return tapShop(i); if (i > G.open) return; const at = spot(i);
     if (i === G.open) { const c = G.potPrice(); return question(`Add another pot for ${COIN}${c}?`, G.coins >= c ? 'Add pot' : `You have ${G.coins}`, () => { if (G.buyPot()) { pop[i] = 0; a.snd.vase(); a.burst([at[0], at[1] + .8, at[2]], ['#ffcf57', '#ffe08a', '#fff2c0'].map(lin), 8); done(); } }, G.coins < c); }
     const p = G.pots[i]; if (!p) return a.toast('This pot is empty. Pick a seed below.');
     if (G.ready(i)) { const r = G.harvest(i), pal = byId[r.id].pal[r.col].lin; pop[i] = 0; a.burst([at[0], at[1] + 1.5, at[2]], pal, 12); a.snd.place(i * 2); fly(i, '+' + many(r.id, r.n)); if (r.colour && byId[r.id].pal[G.colours(r.id) - 1]) a.toast(`New ${name(r.id).toLowerCase()} colour: ${byId[r.id].pal[G.colours(r.id) - 1].name.toLowerCase()}.`); done(r.levels); return; }
@@ -60,15 +61,37 @@ export function createPlot(a) { // a: what main.js lends us
   }
   function refresh() {
     if (!on) return; document.body.classList.toggle('plots', plots()); $('purse').innerHTML = `<span class="lv" style="--p:${Math.round(G.xp / need(G.level) * 100)}%" title="Level ${G.level}"><i>${G.level}</i></span><span>${COIN}${G.coins}</span><span>${BEAM}${G.beams}</span>`; $('purse').setAttribute('aria-label', `Level ${G.level}, ${G.coins} coins, ${G.beams} sunbeams`);
-    drawWish(); drawLabels(true); a.drawBench();
+    drawWish(); drawLabels(true); a.drawBench(); document.body.classList.toggle('reading', reading()); drawLetters(); badge();
   }
   function drawWish() {
-    const w = $('wish'), o = G.orders[G.pin]; w.hidden = !on || !onTable(tab) || !o; if (w.hidden) return; const st = G.check(o, items(), a.B.ribbonId), ok = st.every(s => s.ok);
-    w.innerHTML = `<span><b>For ${o.who.replace(/^The/, 'the')}</b> ${o.want.map((x, i) => chip(x, st[i])).join('')}</span>${ok ? `<button class="pill">Give it ${COIN}${G.pays(o, items())}</button>` : ready() ? `<button class="pill quiet">To the shop ${COIN}${G.price(items())}</button>` : ''}`; const go = w.querySelector('button'); if (go) go.onclick = ok ? give : () => display();
+    const w = $('wish'), o = G.letter(G.pin); w.hidden = !on || !onTable(tab) || (!o && !ready()); if (w.hidden) return; const st = o ? G.check(o, items(), a.B.ribbonId) : [], ok = o && st.every(s => s.ok);
+    w.innerHTML = `<span>${o ? `<b>For ${folkById[o.who].name}</b> ${o.want.map((x, i) => chip(x, st[i])).join('')}` : '<b>A bouquet for the shop</b>'}</span>${ok ? `<button class="pill">Give it ${COIN}${G.pays(o, items())}</button>` : ready() ? `<button class="pill quiet">To the shop ${COIN}${G.price(items())}</button>` : ''}`; const go = w.querySelector('button'); if (go) go.onclick = ok ? give : () => display();
   }
   const chip = (w, s) => `<em class="${s.ok ? 'ok' : ''}">${s.ok ? TICK : ''}${w.id ? many(w.id, w.k) : w.kinds ? w.kinds + ' different kinds' : w.ribbon ? 'a ribbon' : w.n + ' stems'}${s.ok || w.ribbon ? '' : ` <small>${s.n}/${s.k}</small>`}</em>`;
-  function give() { const who = G.orders[G.pin].who, r = G.give(G.pin, items(), a.B.ribbonId); if (!r) return; finish(`${who} loves it. You earned ${r.pay} coins.`, r.levels); }
-  function finish(text, levels) { a.fresh(); a.toast(text); tab = 'orders'; done(levels); }
+  function give() { const r = G.give(G.pin, items(), a.B.ribbonId); if (!r) return; a.fresh(); a.toast(`${folkById[r.who].name} loves it. You earned ${r.pay} coins.`); a.snd.vase(); go('letters'); done(r.levels); }
+
+  /* ---------- letters ---------- */
+  const present = id => vaseById[id] ? `the ${name(id).toLowerCase().replace(/ vase$/, '')} vase` : `a ${name(id).toLowerCase()}`, tilt = l => ((l.id * 37) % 9 - 4) * .7;
+  function drawLetters() {
+    const box = $('mail'), list = G.mail(); $('letters').hidden = !on || !reading(); if ($('letters').hidden) return; const next = G.nextMail(); $('mailNote').textContent = list.length ? '' : 'Your letterbox is empty for a moment.'; $('mailNext').textContent = next ? `Next post in ${clock(next)}` : '';
+    const key = list.map(l => l.id + (l.read ? 'r' : '') + (l.id === G.pin ? 'p' : '')).join(); if (box.dataset.k === key) return; box.dataset.k = key; box.textContent = '';
+    for (const l of list) { const d = document.createElement('div'); d.style.rotate = tilt(l) + 'deg'; if (l.read) { d.innerHTML = `<button class="kept" data-open="${l.id}" aria-label="Card from ${folkById[l.who].name}"></button>${l.id === G.pin ? '<em>Making this one</em>' : `<em>${folkById[l.who].name}</em>`}`; cover(l).then(c => d.firstChild.prepend(c)).catch(() => { d.innerHTML = envelopeHTML(l.who, faces); d.firstChild.dataset.open = l.id; }); } else { d.innerHTML = envelopeHTML(l.who, faces, 'new'); d.firstChild.dataset.open = l.id; } box.append(d); }
+  }
+  $('mail').onclick = e => { const b = e.target.closest('[data-open]'); if (b) hold(+b.dataset.open); };
+  const wantHTML = w => w.id ? `<canvas width="128" height="128" data-pic="${w.id}"></canvas>${many(w.id, w.k)}` : w.kinds ? `${BOUQUET}${w.kinds} kinds` : w.ribbon ? `${BOW}a ribbon` : `${BOUQUET}${w.n} stems in all`;
+  async function hold(id) {
+    const l = G.letter(id); if (!l || held) return; held = { id }; a.snd.pick(); let p; try { p = await platesOf(l); } catch { held = null; return a.toast('That card did not arrive. Please try again.'); } if (!held || !reading()) return;
+    const first = !l.read, c = holdCard({ who: l.who, text: l.text, hearts: G.hearts(l.who), wants: l.want?.map(wantHTML), pay: l.want ? l.pay : l.coins, gift: l.gift ? `<canvas width="128" height="128" data-pic="${l.gift}"></canvas>${present(l.gift)}` : l.beam ? `${BEAM}A sunbeam for you` : '' }, p, { onOpen: () => { a.snd.place(2); if (!l.read) { l.read = true; save(); badge(); } } }); held = { id, c };
+    c.el.classList.add('in'); for (const k of c.el.querySelectorAll('[data-pic]')) k.getContext('2d').drawImage(a.thumbs[k.dataset.pic], 0, 0, 128, 128); $('stage').append(c.el); $('desk').hidden = false; document.body.classList.add('holding'); $('swap').hidden = !l.want; if (!first) c.open();
+    c.el.querySelector('.tag').onclick = () => { if (l.want) { G.pin = id; putAway(); a.snd.tick(); go('stems'); save(); if (!Object.keys(G.have).length) a.toast('Grow the flowers in the greenhouse first.'); } else { const r = G.thank(id); putAway(); if (!r) return; a.snd.vase(); a.toast(`${r.coins} coins${r.beam ? ' and a sunbeam' : ''}${r.gift ? `, and ${present(r.gift)}` : ''} from ${folkById[r.who].name}.`); done(); } };
+  }
+  function putAway() { if (!held) return; held.c?.stop(); held = null; $('desk').hidden = true; document.body.classList.remove('holding'); if (on) drawLetters(); }
+  $('desk').onclick = e => { if (e.target.id === 'desk' || e.target.id === 'stage' || e.target.closest('#deskBack')) { a.snd.tick(); putAway(); } if (e.target.closest('#swap')) { G.decline(held.id); a.snd.drop(); putAway(); save(); refresh(); a.toast('Maybe another time. More post is on its way.'); } };
+  function badge() { const b = document.querySelector('#tabs [data-t=letters]'), n = on ? G.unread() : 0; if (b) { if (n) b.dataset.n = n; else delete b.dataset.n; } }
+  // The post keeps coming while you do other things.
+  setInterval(() => { if (!on || document.hidden) return; const fresh = G.mail().filter(l => !known.has(l.id)); fresh.forEach(l => known.add(l.id)); if (fresh.length) { a.snd.tick(); a.toast(`${fresh[0].kind === 'thanks' ? 'A thank-you card' : 'A letter'} from ${folkById[fresh[0].who].name} has arrived.`); badge(); } if (reading() && !held) drawLetters(); }, 1500);
+  // Behind the letters stands the shop, out of focus: one small picture of it, so nothing has to be drawn while you read.
+  function backdrop(cv, look) { const k = $('blur'), w = 54; k.width = w; k.height = Math.round(w * cv.height / cv.width); const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; const m = document.createElement('canvas'); m.width = w * 4; m.height = k.height * 4; m.getContext('2d').drawImage(cv, 0, 0, m.width, m.height); x.drawImage(m, 0, 0, w, k.height); stillFor = look; }
 
   /* ---------- bench ---------- */
   const pic = id => { const s = a.thumbs[id], c = document.createElement('canvas'); c.width = s.width; c.height = s.height; c.className = s.className; c.getContext('2d').drawImage(s, 0, 0); return c; };
@@ -77,8 +100,8 @@ export function createPlot(a) { // a: what main.js lends us
     const L = G.level, its = items(), tint = i => a.tints[i % a.tints.length];
     if (tab === 'plots') SEEDS.filter(s => s.level <= L + 2).forEach((s, i) => { const col = seedCol[s.id] || 0, p = byId[s.id].pal, n = Math.min(p.length, G.colours(s.id)), lock = s.level > L; const c = card(s.id, lock ? `${LOCK}Level ${s.level}` : `${s.cost ? COIN + s.cost : 'Free'} · ${clock(s.time)}`, { off: lock || s.cost > G.coins, tint: tint(i), dot: n > 1 && (p[col].s || p[col].c[1]) }); if (n > 1 && !lock) { const d = c.querySelector('.dot'); d.dataset.turn = s.id; d.title = 'Change colour'; } row.append(c); });
     if (tab === 'stems') { const l = Object.keys(G.have).filter(k => G.have[k] > 0); l.forEach((k, i) => { const [id, c] = k.split(':'), n = G.stock(id, +c, its), p = byId[id].pal[+c] || byId[id].pal[0]; row.append(card(id, n + ' left', { off: n < 1, tint: tint(i), col: +c, dot: +c ? p.s || p.c[1] : '' })); }); if (!l.length) row.append(note('No stems yet. Harvest a pot and they will wait for you here, always fresh.')); }
-    if (tab === 'extras' || tab === 'vase') (tab === 'vase' ? VASES : DECOR).slice().sort((x, y) => goodsLevel(x.id) - goodsLevel(y.id)).forEach((s, i) => { const lv = goodsLevel(s.id), own = G.owns(s.id); if (lv > L + 3) return; const c = card(s.id, lv > L ? `${LOCK}Level ${lv}` : own ? '' : COIN + goodsPrice(s.id), { off: lv > L, tint: tint(i), sold: !own || lv > L }); if (tab === 'vase') c.setAttribute('aria-pressed', s.id === a.B.vase.id); row.append(c); });
-    if (tab === 'orders') { G.orders.forEach((o, k) => { const st = G.check(o, its, a.B.ribbonId), d = document.createElement('div'); d.className = 'order'; d.setAttribute('aria-current', k === G.pin); d.innerHTML = `<button class="go" data-pin="${k}"><b>${o.who}</b><q>${o.say}</q><p>${o.want.map((w, i) => chip(w, st[i])).join('')}</p></button><button class="swap" data-swap="${k}">Not this one</button><strong>${COIN}${o.pay}</strong>`; row.append(d); }); }
+    if (tab === 'extras' || tab === 'vase') (tab === 'vase' ? VASES : DECOR).slice().sort((x, y) => goodsLevel(x.id) - goodsLevel(y.id)).forEach((s, i) => { const lv = goodsLevel(s.id), own = G.owns(s.id) && (goodsPrice(s.id) > 0 || lv <= L); if (lv > L + 3 && !own) return; const c = card(s.id, !own && lv > L ? `${LOCK}Level ${lv}` : own ? '' : COIN + goodsPrice(s.id), { off: !own && lv > L, tint: tint(i), sold: !own }); if (tab === 'vase') c.setAttribute('aria-pressed', s.id === a.B.vase.id); row.append(c); });
+    if (reading()) row.append(note('Tap a letter to read it.'));
     if (tab === 'shop') { const put = (html, attr = '', on) => { const d = document.createElement('div'); d.className = 'order'; if (on) d.setAttribute('aria-current', true); d.innerHTML = `<button class="go" ${attr}>${html}</button>`; row.append(d); }, free = G.shop.findIndex((s, k) => !s && k < G.places);
       put(ready() ? `<b>Your bouquet</b><q>${free < 0 ? 'Every place is taken for now.' : 'Put it on display and see who falls for it.'}</q><p><em class="ok">${COIN}${G.price(its)}</em></p>` : `<b>Make a bouquet</b><q>Arrange ${LEAST} stems or more, then bring it here. Mixed bouquets sell for more.</q>`, ready() ? 'data-show="1"' : 'data-make="1"', ready() && free >= 0);
       G.shop.forEach((s, k) => { if (!s) return; const n = G.stems(s.b.items).length, b = G.bought(k); put(`<b>${b ? 'Sold to ' + folkById[s.who].name : n + ' stems on display'}</b><q>${b ? folkById[s.who].thanks[Math.floor(s.at / 1000) % 2] : 'A buyer will pass by in ' + clock(s.end - Date.now()) + '.'}</q><p><em class="${b ? 'ok' : ''}">${COIN}${s.price}</em></p>`, `data-spot="${k}"`); }); }
@@ -86,20 +109,20 @@ export function createPlot(a) { // a: what main.js lends us
   const note = t => { const p = document.createElement('p'); p.className = 'none'; p.textContent = t; return p; };
   function benchTap(t, e) { // returns true when the garden has dealt with it
     const turn = e.target.dataset.turn; if (turn) { const n = Math.min(byId[turn].pal.length, G.colours(turn)); seedCol[turn] = ((seedCol[turn] || 0) + 1) % n; a.toast(name(turn) + ' in ' + byId[turn].pal[seedCol[turn]].name.toLowerCase() + '.'); a.snd.tick(); refresh(); return true; }
-    if (t.dataset.pin) { G.pin = +t.dataset.pin; a.snd.tick(); go('stems'); return true; } if (t.dataset.swap) { G.swap(+t.dataset.swap); a.snd.tick(); done(); return true; } if (t.dataset.show) { display(); return true; } if (t.dataset.make) { go('stems'); return true; } if (t.dataset.spot) { tapShop(+t.dataset.spot); return true; }
+    if (t.dataset.show) { display(); return true; } if (t.dataset.make) { go('stems'); return true; } if (t.dataset.spot) { tapShop(+t.dataset.spot); return true; }
     if (tab === 'plots') { sow(t.dataset.id); return true; } return !offer(t.dataset.id);
   }
   // May this vase or decoration be used? If not yet bought, ask.
-  function offer(id) { if (seedOf[id] || !id || (G.owns(id) && goodsLevel(id) <= G.level)) return true; const lv = goodsLevel(id), c = goodsPrice(id); if (lv > G.level) a.toast(`${name(id)} opens at level ${lv}.`); else question(`${name(id)} for ${COIN}${c}?`, G.coins >= c ? 'Buy it' : `You have ${G.coins}`, () => { if (G.buy(id)) { a.snd.vase(); vaseById[id] ? a.useVase(id) : a.add(id); done(); } }, G.coins < c); return false; }
+  function offer(id) { if (seedOf[id] || !id || (G.owns(id) && (goodsPrice(id) || goodsLevel(id) <= G.level))) return true; const lv = goodsLevel(id), c = goodsPrice(id); if (lv > G.level) a.toast(`${name(id)} opens at level ${lv}.`); else question(`${name(id)} for ${COIN}${c}?`, G.coins >= c ? 'Buy it' : `You have ${G.coins}`, () => { if (G.buy(id)) { a.snd.vase(); vaseById[id] ? a.useVase(id) : a.add(id); done(); } }, G.coins < c); return false; }
   function take(id, col) { if (!seedOf[id]) return offer(id); if (G.stock(id, col, items()) > 0) return true; a.toast(`No ${name(id).toLowerCase()} left. Grow some more in the greenhouse.`); return false; }
-  function go(t) { if (onTable(t)) tableTab = t; tab = t === 'table' ? tableTab : t; if (tab === 'shop') prepareShop(a.R()); labels.forEach(b => { delete b.dataset.h; }); $('ask').hidden = true; a.select(null); a.clearPetals(); refresh(); $('shelfRow').scrollTo(0, 0); }
+  function go(t) { if (onTable(t)) tableTab = t; tab = t === 'table' ? tableTab : t; putAway(); stillFor = ''; if (tab === 'shop' || tab === 'letters') prepareShop(a.R()); labels.forEach(b => { delete b.dataset.h; }); $('ask').hidden = true; a.select(null); a.clearPetals(); refresh(); $('shelfRow').scrollTo(0, 0); }
 
   /* ---------- drawing ---------- */
-  function aim(w, h, R, side, bench) { for (const k of [0, 1]) lean[k] += (aimed[k] - lean[k]) * .12; setCam(R, inShop() ? 'shop' : 'greenhouse', { w, h, side: side ? 358 / innerWidth : 0, bench, top: side ? .06 : .075 }, lean); }
+  function aim(w, h, R, side, bench) { for (const k of [0, 1]) lean[k] += (aimed[k] - lean[k]) * .12; setCam(R, tab === 'plots' ? 'greenhouse' : 'shop', { w, h, side: side ? 358 / innerWidth : 0, bench, top: side ? .06 : .075 }, lean); }
   // Lean to look around the shelves. The view stays where it is left, within reason.
   const turn = (dx, dy) => { aimed = [clamp(aimed[0] - dx * .0016, -.30, .30), clamp(aimed[1] + dy * .0012, -.07, .22)]; };
   function drawLabels(force) {
-    const box = $('plotLabels'); box.hidden = !plots(); if (box.hidden) return; const VP = a.R().cam.VP;
+    const box = $('plotLabels'); box.hidden = !plots() || reading(); if (box.hidden) return; const VP = a.R().cam.VP;
     if (inShop()) return shopLabels(VP, force);
     labels.forEach((b, i) => {
       b.hidden = i > G.open; if (b.hidden) return; const s = spot(i), q = xform(VP, [s[0], s[1] + .30, s[2] + .52]); b.style.left = (q[0] * .5 + .5) * 100 + '%'; b.style.top = (.5 - q[1] * .5) * 100 + '%'; if (!force && performance.now() - clockT < 400) return;
@@ -120,7 +143,7 @@ export function createPlot(a) { // a: what main.js lends us
   }
   let groups = null;
   function batches(time, dt) {
-    if (inShop() && isReady()) { stage.clear(); return shopBatches(Date.now()); } groups = null;
+    if (tab !== 'plots' && isReady()) { stage.clear(); return shopBatches(Date.now()); } groups = null;
     stage.clear(); if (isReady()) addGreenhouse(stage);
     for (let i = 0; i < Math.min(POTS, G.open + 1); i++) {
       pop[i] = Math.min(1, pop[i] + dt * 2.4); const s = spot(i), sq = 1 + .10 * Math.sin(pop[i] * Math.PI * 2) * (1 - pop[i]), ghost = i === G.open, p = G.pots[i]; stage.add('planter', upright(s, ghost ? PALE : CLAY, { scale: (ghost ? .8 : .96) * sq, twist: i * 1.7 })); if (!p || ghost) continue;
@@ -128,8 +151,9 @@ export function createPlot(a) { // a: what main.js lends us
     }
     return stage.batches();
   }
+  const nearBox = ray => { const v = [2.42 - ray.o[0], 1.5 - ray.o[1], 3.05 - ray.o[2]], t = v[0] * ray.d[0] + v[1] * ray.d[1] + v[2] * ray.d[2]; return Math.hypot(...v.map((x, n) => x - ray.d[n] * t)) < .75; };
   function pickShop(ray) { let best = -1, bd = .95; for (let i = 0; i <= Math.min(G.places, SPOTS - 1); i++) { const s = standSpot(i), v = [s[0] - ray.o[0], s[1] + (G.shop[i] ? .85 : .3) - ray.o[1], s[2] - ray.o[2]], t = v[0] * ray.d[0] + v[1] * ray.d[1] + v[2] * ray.d[2], d = Math.hypot(...v.map((x, n) => x - ray.d[n] * t)); if (d < bd) { bd = d; best = i; } } return best; }
   function pick(ray) { if (inShop()) return pickShop(ray); let best = -1, bd = 1e9; for (let i = 0; i <= Math.min(G.open, POTS - 1); i++) for (const y of [.45, 1.3]) { if (y > 1 && !G.pots[i]) continue; const s = spot(i), v = [s[0] - ray.o[0], s[1] + y - ray.o[1], s[2] - ray.o[2]], t = v[0] * ray.d[0] + v[1] * ray.d[1] + v[2] * ray.d[2], d = Math.hypot(...v.map((x, n) => x - ray.d[n] * t)); if (d < .72 && t < bd) { bd = t; best = i; } } return best; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on) refresh(); });
-  return { start, leave, waiting, plots, take, bench, benchTap, go, aim, turn, batches, drawLabels, light: (look, calm) => ({ ...setLight(inShop() ? 'shop' : 'greenhouse', look, calm), groups }), prepared: isReady, place: () => onTable(tab) ? 'table' : tab, onTable: () => onTable(tab), changed() { save(); drawWish(); if (tab !== 'plots') a.drawBench(); }, tapRay(r) { const i = pick(r); if (i >= 0) tap(i); }, over: r => pick(r) >= 0, get on() { return on; }, get tab() { return tab; }, get G() { return G; } };
+  return { start, leave, waiting, plots, take, bench, benchTap, go, aim, turn, batches, drawLabels, light: (look, calm) => ({ ...setLight(tab === 'plots' ? 'greenhouse' : 'shop', look, calm), groups }), prepared: isReady, place: () => onTable(tab) ? 'table' : tab, onTable: () => onTable(tab), changed() { save(); drawWish(); if (tab !== 'plots') a.drawBench(); }, tapRay(r) { if (inShop() && nearBox(r)) { a.snd.tick(); return go('letters'); } const i = pick(r); if (i >= 0) tap(i); }, over: r => reading() ? false : pick(r) >= 0 || (inShop() && nearBox(r)), still: look => reading() && isReady() && stillFor === look, after: (cv, look) => { if (reading()) backdrop(cv, look); }, resized() { stillFor = ''; }, get on() { return on; }, get tab() { return tab; }, get G() { return G; } };
 }
