@@ -26,7 +26,7 @@ document.querySelectorAll('#tBtns button').forEach(b => b.innerHTML = icon(IC[b.
 $('ldBloom').innerHTML = [...Array(8)].map((_, i) => `<ellipse cx="60" cy="40" rx="12" ry="22" fill="#e97383" transform="rotate(${i * 45} 60 66)"/>`).join('') + '<circle cx="60" cy="66" r="13" fill="#ffdb72"/>';
 
 const B = new Bouquet(), snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let R, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, holdRender = true;
+let R, roomPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, holdRender = true;
 const cam = { yaw: .2, pitch: .2, zoom: 1, vy: 0, tyaw: null, dist: 11, shift: [0, 0] }, thumbs = {}, petals = [];
 
 /* ---------- saving & undo ---------- */
@@ -93,18 +93,18 @@ function petalBatch(dt) {
 }
 
 /* ---------- pointer input ---------- */
-const pts = new Map(), bench = { moved: false }; let held = null, mode = null, base = 1, start = null, pinch = null, lastTouch = performance.now();
+const pts = new Map(), bench = { moved: false }; let held = null, mode = null, base = 1, start = null, pinch = null, lastTouch = performance.now(), look0 = null;
 const ray = e => { const r = cv.getBoundingClientRect(), q = R.ray((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); return { o: rotY(q.o, -turned()), d: rotY(q.d, -turned()) }; };
 const overBench = e => { const r = $('bench').getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
 const lifted = e => e.pointerType === 'touch' ? { clientX: e.clientX, clientY: e.clientY - 44 } : e; // keep the bloom visible above a fingertip
 function grab(it) { held = it; mode = 'item'; base = it.L; body.classList.add('dragging'); cv.classList.add('held'); select(null); }
 cv.addEventListener('pointerdown', e => {
-  if (titled) return; if (grow.plots()) { lastTouch = performance.now(); snd.start(); return grow.tapRay(ray(e)); } lastTouch = performance.now(); snd.start(); pts.set(e.pointerId, e); try { cv.setPointerCapture(e.pointerId); } catch { }
+  if (titled) return; if (grow.plots()) { lastTouch = performance.now(); snd.start(); look0 = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch { } return; } lastTouch = performance.now(); snd.start(); pts.set(e.pointerId, e); try { cv.setPointerCapture(e.pointerId); } catch { }
   if (pts.size === 2) { if (held) release(e, true); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: cam.zoom }; mode = 'pinch'; return; }
   const hit = B.pick(ray(e), e.pointerType === 'touch' ? .06 : 0); start = { x: e.clientX, y: e.clientY, hit, t: performance.now() }; mode = hit && hit !== 'vase' ? 'maybe' : 'turn'; cam.vy = 0; cam.tyaw = null;
 });
 cv.addEventListener('pointermove', e => {
-  if (grow.plots() && !titled) { if (e.pointerType === 'mouse') cv.classList.toggle('over', grow.over(ray(e))); return; }
+  if (grow.plots() && !titled) { if (look0?.id === e.pointerId) { lastTouch = performance.now(); if (look0.on ||= Math.hypot(e.clientX - look0.x, e.clientY - look0.y) > 8) grow.turn(e.clientX - look0.px, e.clientY - look0.py); look0.px = e.clientX; look0.py = e.clientY; return; } if (e.pointerType === 'mouse') cv.classList.toggle('over', grow.over(ray(e))); return; }
   const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse' && !titled) cv.classList.toggle('over', !!B.pick(ray(e))); return; } lastTouch = performance.now();
   const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY; pts.set(e.pointerId, e);
   if (mode === 'pinch' && pts.size === 2) { const [a, b] = [...pts.values()]; cam.zoom = clamp(pinch.z * pinch.d / Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), .5, 1.5); return; }
@@ -114,6 +114,7 @@ cv.addEventListener('pointermove', e => {
 function moveHeld(e) { const off = overBench(e); body.classList.toggle('binned', off); if (!off) B.drag(held, ray(start?.fresh || held.s.table ? lifted(e) : e), base); }
 function release(e, cancel) { if (held) { if (!cancel && overBench(e)) { shed(held, 7); B.remove(held); snd.drop(); } else { snd.place(B.items.indexOf(held)); if (!cancel) select(held); } held = null; commit(); } body.classList.remove('dragging', 'binned'); cv.classList.remove('held'); }
 const up = e => {
+  if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
   if (!pts.delete(e.pointerId)) return; if (mode === 'item') release(e, e.type === 'pointercancel');
   else if (e.type === 'pointerup' && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) { if (start.hit === 'vase') { tab = 'vase'; drawBench(); $('shelfRow').scrollTo(0, 0); select(null); snd.tick(); } else { select(start.hit); if (start.hit) snd.pick(); } }
   mode = pts.size ? 'idle' : null; if (performance.now() - lastTouch > 60) cam.vy = 0;
@@ -187,9 +188,9 @@ function aim(w, h, photo) {
   const wall = (x, y) => { const q = R.ray(x, y), k = (-5.2 - q.o[2]) / q.d[2]; return [q.o[0] + q.d[0] * k, q.o[1] + q.d[1] * k]; }, xl = wall(-1, 0)[0], xr = wall(1, 0)[0], A = asp < 1 ? 1.95 : 2.6, H = Math.max(wall(0, 1)[1], (xr - xl) / A), half = H * A / 2; cam.span = [half * 2, H, clamp(0, xr - half, xl + half)];
   R.camera([0, cy + Math.sin(p) * d, Math.cos(p) * d], t, fov, asp, [-bw, -(bh - top)]);
 }
-function drawPots(dt) {
-  const bh = wide() ? 0 : $('bench').offsetHeight / cv.clientHeight, span = grow.aim(cv.width, cv.height, R, wide(), bh), bs = grow.batches(B.t, dt); if (petals.length) bs.push(petalBatch(dt));
-  R.render({ batches: bs, look, time: B.t, yaw: 0, room: true, disc: -50, span, motes: calm ? 0 : 70, focus: [0, .9, 0], shadowR: 4.6 }); grow.drawLabels();
+function drawPots(dt, keepShadow) {
+  if (!grow.prepared()) return;   const bh = wide() ? 0 : $('bench').offsetHeight / cv.clientHeight, bs = grow.batches(B.t, dt); grow.aim(cv.width, cv.height, R, wide(), bh); if (petals.length) bs.push(petalBatch(dt));
+  R.render({ batches: bs, time: B.t, ...grow.light(look, calm), keepShadow }); grow.drawLabels();
 }
 function draw(dt, keepShadow) {
   const L = B.items.find(i => i.s.lamp && !i.out), k = .22 + .78 * look.night, fl = 1 + .08 * Math.sin(B.t * 11) + .05 * Math.sin(B.t * 17.3), lp = L ? rotY([L.p[0], .64, L.p[2]], cam.yaw) : [0, 0, 0];
@@ -206,14 +207,14 @@ function frame(now) {
   if (now - lastTouch < 12000) quality.frame(raw);
   if (lookT < 1) { lookT = Math.min(1, lookT + dt / 1.6); const e = lookT * lookT * (3 - 2 * lookT); look = blend(lookFrom, LOOKS[lookId], e); }
   if (titled && !calm) cam.yaw += dt * .12; else if (mode !== 'turn') { cam.yaw += cam.vy * dt; cam.vy *= Math.exp(-dt * 3); }
-  if (grow.plots() && !titled) { B.t += dt; fit(); return drawPots(dt); }
+  if (grow.plots() && !titled) { B.t += dt; fit(); return drawPots(dt, LEVELS[quality.level][3] && (tick ^= 1)); }
   B.step(dt, held); fit(); aim(cv.width, cv.height); draw(dt, LEVELS[quality.level][3] && (tick ^= 1));
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
-const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, useVase: id => useVase(id, 0), add: id => autoAdd(id), burst, look: () => lookId, R: () => R, aspect: () => { const w = wide(); return (cv.clientWidth - (w ? 358 : 0)) / (cv.clientHeight - (w ? 0 : 190)) > 1.05 ? 2 : .5; }, tints: TINTS.rest, clearPetals: () => { petals.length = 0; },
+const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, useVase: id => useVase(id, 0), add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic); }, tints: TINTS.rest, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); drawTabs(); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
-drawTabs(); addEventListener('resize', () => { if (grow.on) { grow.layout(); drawBench(); } });
+drawTabs(); addEventListener('resize', () => { if (grow.on) drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
   if (titled) return; select(null); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); drawTabs(); tab = 'flowers'; drawBench(); } titled = true; petals.length = 0; $('vaseOpts').hidden = true; fillNow(RECIPES[0]); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
 }
@@ -232,7 +233,7 @@ async function boot() {
   try { R = new Renderer(cv); } catch (e) { console.error(e); $('ldText').textContent = 'This game needs WebGL 2. Please try a recent version of Safari, Chrome, Firefox or Edge.'; return; }
   if (coarse) { R.opts.shn = 3; R.build(); }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); holdRender = true; }); cv.addEventListener('webglcontextrestored', () => location.reload());
-  try { R.setPlate(await picture('assets/room.webp')); } catch (e) { console.error(e); $('ldText').textContent = 'The room did not load. Please check your connection and reload.'; return; }
+  try { roomPic = picture('assets/room.webp'); R.setPlate(await roomPic); } catch (e) { console.error(e); $('ldText').textContent = 'The room did not load. Please check your connection and reload.'; return; }
   const S = 264; cv.width = cv.height = S; R.size(S, S); buildProps(R); const all = [...ITEMS, ...VASES], one = (o, l) => { const b = new Float32Array(STRIDE); put(b, 0, o); return [{ id: l, data: b, n: 1 }]; };
   let done = 0, t = performance.now(); for (const s of all) {
     if (s.rim) { buildVase(R, s); const H = s.rim[1], b = one(upright([0, 0, 0], s.pal[0].lin, { twist: s.id === 'pitcher' ? .5 : 0 }), 'v:' + s.id); b[0].glass = s.glass; thumb(s.id, b, [-.1, H + .1, 1.05], .18, s.glass); }

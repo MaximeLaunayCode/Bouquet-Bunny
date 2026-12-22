@@ -8,7 +8,7 @@ export const SEEDS = LIST.map(([id, level, min]) => { const value = Math.round(2
 export const seedOf = Object.fromEntries(SEEDS.map(s => [s.id, s]));
 
 // Everything a shop could one day sell is a number in this block. All of it is earned by playing.
-export const POTS = 6, FREE_POTS = 3, POT_PRICE = [40, 110, 260], WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1, OPEN = 3;
+export const POTS = 9, FREE_POTS = 3, POT_PRICE = [40, 110, 260, 500, 900, 1500], WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1, OPEN = 3;
 export const COLOUR_EVERY = 3;                                   // harvests of a kind that reveal its next colour
 const VASE_ORDER = ['flute', 'celadon', 'clay', 'blush', 'sky', 'cylinder', 'moon', 'porcelain', 'lilac', 'pitcher', 'fluted', 'stoneware', 'hobnail', 'demijohn', 'delft', 'basket', 'terracotta'];
 const EXTRA_ORDER = ['butterfly', 'heart', 'bunny', 'star', 'candle', 'pearl', 'teacup', 'glowtwig', 'toadstool', 'feather', 'pebbles'];

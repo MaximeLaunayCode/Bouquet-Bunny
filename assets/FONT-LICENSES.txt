@@ -579,3 +579,67 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+-----------------------------------------------------------
+@fontsource/caveat (assets/hand-caveat.woff2)
+Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/gochi-hand (assets/hand-gochi-hand.woff2)
+Copyright (c) 2011, HT Fonts (www.htfonts.com info@htfonts.com), with Reserved Font Names "Gochi" and "Gochi Hand"
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/nothing-you-could-do (assets/hand-nothing-you-could-do.woff2)
+Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com kimberlygeswein@gmail.com). This Font Software is licensed under the SIL Open Font License, Version 1.1. This license available with a FAQ at: http://scripts.sil.org/OFL
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/la-belle-aurore (assets/hand-la-belle-aurore.woff2)
+Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com kimberlygeswein@gmail.com)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/cedarville-cursive (assets/hand-cedarville-cursive.woff2)
+Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com kimberlygeswein@gmail.com)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/homemade-apple (assets/hand-homemade-apple.woff2)
+Homemade Apple, by Font Diner. Licensed under the Apache License, Version 2.0, copied above.
