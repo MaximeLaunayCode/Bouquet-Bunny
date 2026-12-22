@@ -1,0 +1,33 @@
+// A card you can hold: it leans with your finger, its foil glints, and a tap opens it upwards like a real one.
+import { Press, SW, SH, CW, CH, PAD } from './cards.js';
+import { folkById } from './folk.js';
+const esc = s => s.replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`);
+const HEART = '<path d="M12 20C5 15 3 11.500 3 8.500A4.800 4.800 0 0 1 12 6.500 4.800 4.800 0 0 1 21 8.500C21 11.500 19 15 12 20z"/>';
+export const hearts = n => `<span class="hearts" role="img" aria-label="Friendship ${n} of 5">${[0, 1, 2, 3, 4].map(i => `<svg viewBox="0 0 24 24" class="${i < n ? 'on' : ''}">${HEART}</svg>`).join('')}</span>`;
+// What is written inside. wants: chips of the flowers asked for, foot: reward and button.
+export const pageHTML = l => { const p = folkById[l.who]; return `<div class="sheetlet${l.wants ? '' : ' note'}" style="--scarf:${p.s}"><p class="hand">${esc(l.text)}</p><p class="sign">${p.name} ${hearts(l.hearts || 0)}</p>${l.wants ? `<ul class="wants">${l.wants.map(w => `<li>${w}</li>`).join('')}</ul>` : ''}<footer>${l.foot || ''}</footer></div>`; };
+// The envelope a card arrives in. stamps: {id: picture of the neighbour}.
+export const envelopeHTML = (who, stamps, extra = '') => `<button class="envelope ${extra}" data-open="${who}" style="--bg:${folkById[who].bg};--scarf:${folkById[who].s}"><i></i><span class="stamp"><img src="${stamps[who]}" alt=""></span><b>${folkById[who].name}</b><svg class="seal" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 3 11.500 3 8.500A4.800 4.800 0 0 1 12 6.500 4.800 4.800 0 0 1 21 8.500C21 11.500 19 15 12 20z"/></svg></button>`;
+let press;
+// plates: {front, back} from paintCover and paintInside. Returns {el, open(), close(), toggle(), stop()}.
+export function holdCard(l, plates, { onOpen } = {}) {
+  press ||= new Press(); const name = folkById[l.who].name, el = document.createElement('div'); el.className = 'gift'; el.style.setProperty('--bg', folkById[l.who].bg);
+  el.innerHTML = `<div class="lean"><div class="inner"><div class="page">${pageHTML(l)}</div><i class="fall"></i></div><button class="cover" aria-expanded="false" aria-label="Card from ${name}. Open it"><canvas class="front" width="${SW}" height="${SH}"></canvas><canvas class="back" width="${SW}" height="${SH}"></canvas></button></div>`;
+  const q = s => el.querySelector(s), lean = q('.lean'), cover = q('.cover'), page = q('.page'), fall = q('.fall'), [F, B] = el.querySelectorAll('canvas'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let a = 0, va = 0, goal = 0, tx = 0, ty = 0, gx = 0, gy = 0, t0 = performance.now(), last = t0, touch = -1e9, raf = 0, down = null, moved = false, seen = ''; page.inert = true;
+  const point = e => { const r = el.getBoundingClientRect(); gx = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)); gy = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1)); touch = performance.now(); };
+  el.addEventListener('pointermove', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 9) moved = true; point(e); }); el.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; moved = false; point(e); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(k, () => { down = null; });
+  const set = o => { goal = o ? 1 : 0; cover.setAttribute('aria-expanded', !!o); cover.setAttribute('aria-label', o ? 'Close the card' : `Card from ${name}. Open it`); page.inert = !o; el.classList.toggle('open', !!o); if (o) onOpen?.(); };
+  cover.addEventListener('click', () => { if (!moved) set(!goal); });
+  const draw = () => {
+    const A = a * 176; lean.style.transform = `translateY(${a * 50}%) rotateX(${(-ty * 9 * (1 - a * .6)).toFixed(2)}deg) rotateY(${(tx * 11 * (1 - a * .5)).toFixed(2)}deg)`; cover.style.transform = `rotateX(${A.toFixed(2)}deg)`; fall.style.opacity = Math.max(0, 1 - a * 1.300);
+    const back = A > 90, key = [back, tx.toFixed(3), ty.toFixed(3), a.toFixed(3)].join(); if (key === seen) return; seen = key; const s = Math.sin(a * Math.PI); press.print(back ? plates.back : plates.front, back ? B : F, tx, back ? ty - s * .5 : ty + s * .8, 1 - .22 * s);
+  };
+  const tick = now => {
+    raf = requestAnimationFrame(tick); let dt = Math.min(.05, (now - last) / 1000); last = now; const T = (now - t0) / 1000; let X = gx, Y = gy; if (now - touch > 1600) { X = calm ? 0 : Math.sin(T * .7) * .5; Y = calm ? 0 : Math.sin(T * .53 + 1) * .4; }
+    const k = 1 - Math.exp(-dt * 7); tx += (X - tx) * k; ty += (Y - ty) * k; if (calm) a = goal; else while (dt > 0) { const h = Math.min(dt, .008); va += ((goal - a) * 46 - va * 11.500) * h; a += va * h; dt -= h; } if (Math.abs(goal - a) < .0004 && Math.abs(va) < .002) { a = goal; va = 0; } draw();
+  };
+  raf = requestAnimationFrame(tick);
+  return { el, open: () => set(true), close: () => set(false), toggle: () => set(!goal), pose: (o, x, y) => { cancelAnimationFrame(raf); if (o > .5) set(true); a = o; tx = x; ty = y; seen = ''; draw(); }, stop: () => { cancelAnimationFrame(raf); el.remove(); } };
+}
+export const RATIO = CH / CW, SPILL = PAD / CW;
