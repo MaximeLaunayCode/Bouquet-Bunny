@@ -6,7 +6,7 @@ import { LOOKS, blend } from './looks.js';
 import { RECIPES, PROMPTS, RIBBONS } from './recipes.js';
 import { Sound } from './audio.js';
 import { Quality, LEVELS } from './quality.js';
-import { createPlot, TABS as GROW_TABS } from './plot.js';
+import { createPlot, TABS as GROW_TABS, TABLE } from './plot.js';
 import { clamp, lerp, lin, norm, rotY, TAU } from './math.js';
 
 const $ = id => document.getElementById(id), body = document.body, cv = $('view');
@@ -18,6 +18,7 @@ const IC = {
   on: '<path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>', off: '<path d="M4 10v4h3l5 4V6L7 10zM16 10l4 4M20 10l-4 4"/>',
   photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>', shelf: '<path d="M4 20h16M6 20V9h5v11M13 20V5h5v15M8.500 9V6"/>',
   flowers: '<circle cx="12" cy="8" r="2"/><path d="M12 6a3 3 0 1 1 3 3 3 3 0 1 1-3 3 3 3 0 1 1-3-3 3 3 0 1 1 3-3M12 12v9M12 21c-4 0-6-2-7-5 4 0 6 1 7 5 1-4 3-5 7-5-1 3-3 5-7 5"/>', greens: '<path d="M5 20c0-9 5-14 15-15 1 10-4 15-12 14M5 20c2-5 5-8 9-9"/>', extras: '<path d="m11 4 1.800 5.200L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800zM19 3v4M17 5h4M18 17v4M16 19h4"/>', vase: '<path d="M9 3h6M10 3v4c-3 1.500-4 4-4 6.500C6 17 7.500 19 9 21h6c1.500-2 3-4 3-7.500C18 11 17 8.500 14 7V3M6.500 11.500h11"/>',
+ table: '<path d="M12 13V5M12 5c-2-2-5-1-5 1.500S10 10 12 9c2 1 5 0 5-2.500S14 3 12 5M8 13h8l-1.500 8h-5z"/>', shop: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-6h6v6"/>',
  plots: '<path d="M6 13h12l-1.500 8h-9zM12 13V8M12 8c0-3 2-5 6-5 0 4-2 6-6 6M12 10c0-2-1.500-4-5-4 0 3 2 5 5 5"/>', stems: '<path d="M12 21V11M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 18c0-2 2-4 5-4 0 3-2 5-5 5"/>', orders: '<path d="M5 4h14v12h-7l-4 4v-4H5zM9 8h6M9 12h4"/>',
   up: '<path d="M12 20V5M6 11l6-6 6 6"/>', down: '<path d="M12 4v15M6 13l6 6 6-6"/>', turn: '<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4h-4"/>', big: '<circle cx="12" cy="12" r="8"/><path d="M12 8.500v7M8.500 12h7"/>', small: '<circle cx="12" cy="12" r="8"/><path d="M8.500 12h7"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 5V4H4v12h1"/>', del: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>'
 };
@@ -47,12 +48,13 @@ function setLook(id, quiet) { if (!LOOKS[id]) id = 'morning'; lookFrom = { ...lo
 /* ---------- bench ---------- */
 const TABS = [['flowers', 'Flowers', FLOWERS], ['greens', 'Greens', FOLIAGE], ['extras', 'Extras', DECOR], ['vase', 'Vase', VASES]], lastCol = {};
 const drawTabs = () => $('tabs').innerHTML = (grow?.on ? GROW_TABS : TABS).map(([id, n]) => `<button class="tab" role="tab" data-t="${id}">${icon(IC[id])}<span>${n}</span></button>`).join('');
+$('subs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { snd.tick(); grow.go(t); } };
 $('tabs').onclick = e => { const t = e.target.closest('.tab')?.dataset.t; if (t && grow.on) { snd.tick(); return grow.go(t); } if (t) { tab = t; if (t === 'vase') select(null); snd.tick(); drawBench(); $('shelfRow').scrollTo(0, 0); } };
 // card colours from Bloomroom's tray
 const TINTS = { greens: ['#deeee0', '#eaf0d7', '#f0efcf'], rest: ['#fce5e4', '#fbefd7', '#fce5d8', '#fff0bf', '#fbe1df', '#eee5fa', '#ffe1ec', '#fff0da', '#f1e5fb', '#fde0d5', '#fbefcf', '#ffdacc', '#e2effd', '#e3efdb'] };
 const swatch = (c, on, name, attr) => `<button class="sw" ${attr} aria-pressed="${on}" aria-label="${name}" title="${name}"><i ${c ? `style="background:${c}"` : 'class="no"'}></i></button>`;
 function drawBench() {
-  if (grow?.on) tab = grow.tab; document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.t === tab)); const row = $('shelfRow'), list = grow?.on ? [] : TABS.find(t => t[0] === tab)[2], keep = [row.scrollLeft, row.scrollTop]; row.textContent = ''; let opt = null;
+  if (grow?.on) tab = grow.tab; document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.t === (grow?.on ? grow.place() : tab))); const sub = $('subs'); sub.hidden = !(grow?.on && grow.onTable()); if (!sub.hidden) sub.innerHTML = TABLE.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join(''); const row = $('shelfRow'), list = grow?.on ? [] : TABS.find(t => t[0] === tab)[2], keep = [row.scrollLeft, row.scrollTop]; row.textContent = ''; let opt = null;
   if (tab === 'vase') { const o = document.createElement('div'); o.className = 'opts'; o.innerHTML = `<div role="group" aria-label="Vase colour">${B.vase.pal.map((p, i) => swatch(p.c[1], i === B.vaseCol, p.name, `data-vc="${i}"`)).join('')}</div><div role="group" aria-label="Ribbon">${RIBBONS.map(r => swatch(r[2], (B.ribbonId || 'none') === r[0], r[1], `data-rb="${r[0]}"`)).join('')}</div>`; opt = o; }
   for (const s of list) { const b = document.createElement('button'), n = document.createElement('span'); b.className = 'card'; b.dataset.id = s.id; b.style.setProperty('--tint', TINTS[tab === 'greens' ? 'greens' : 'rest'][row.childElementCount % (tab === 'greens' ? 3 : 14)]); n.textContent = s.name; if (thumbs[s.id]) b.append(thumbs[s.id]); b.append(n); if (tab === 'vase') b.setAttribute('aria-pressed', s.id === B.vase.id); row.append(b); }
   if (grow?.on) grow.bench(row);
@@ -116,7 +118,7 @@ function release(e, cancel) { if (held) { if (!cancel && overBench(e)) { shed(he
 const up = e => {
   if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
   if (!pts.delete(e.pointerId)) return; if (mode === 'item') release(e, e.type === 'pointercancel');
-  else if (e.type === 'pointerup' && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) { if (start.hit === 'vase') { tab = 'vase'; drawBench(); $('shelfRow').scrollTo(0, 0); select(null); snd.tick(); } else { select(start.hit); if (start.hit) snd.pick(); } }
+  else if (e.type === 'pointerup' && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) { if (start.hit === 'vase') { tab = 'vase'; if (grow.on) grow.go('vase'); else drawBench(); $('shelfRow').scrollTo(0, 0); select(null); snd.tick(); } else { select(start.hit); if (start.hit) snd.pick(); } }
   mode = pts.size ? 'idle' : null; if (performance.now() - lastTouch > 60) cam.vy = 0;
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -212,14 +214,14 @@ function frame(now) {
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
-const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, useVase: id => useVase(id, 0), add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic); }, tints: TINTS.rest, clearPetals: () => { petals.length = 0; },
+const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic); }, tints: TINTS.rest, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); drawTabs(); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
 drawTabs(); addEventListener('resize', () => { if (grow.on) drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
   if (titled) return; select(null); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); drawTabs(); tab = 'flowers'; drawBench(); } titled = true; petals.length = 0; $('vaseOpts').hidden = true; fillNow(RECIPES[0]); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
 }
 $('mark').onclick = home; $('lvOk').onclick = () => $('levelUp').close();
-function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; }
+function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; }
 
 /* ---------- boot ---------- */
 function thumb(id, list, box, lean, glass) { // render one model with a transparent backdrop

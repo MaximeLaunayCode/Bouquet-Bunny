@@ -9,6 +9,8 @@ export const seedOf = Object.fromEntries(SEEDS.map(s => [s.id, s]));
 
 // Everything a shop could one day sell is a number in this block. All of it is earned by playing.
 export const POTS = 9, FREE_POTS = 3, POT_PRICE = [40, 110, 260, 500, 900, 1500], WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1, OPEN = 3;
+// The shop: display places, what the next ones cost, and how long a bouquet waits for its buyer.
+export const SPOTS = 6, FREE_SPOTS = 2, SPOT_PRICE = [60, 150, 320, 600], LEAST = 3, FIRST_SALE = 25000, WHO = ['nora', 'lou', 'mina', 'theo', 'ines', 'papaya'];
 export const COLOUR_EVERY = 3;                                   // harvests of a kind that reveal its next colour
 const VASE_ORDER = ['flute', 'celadon', 'clay', 'blush', 'sky', 'cylinder', 'moon', 'porcelain', 'lilac', 'pitcher', 'fluted', 'stoneware', 'hobnail', 'demijohn', 'delft', 'basket', 'terracotta'];
 const EXTRA_ORDER = ['butterfly', 'heart', 'bunny', 'star', 'candle', 'pearl', 'teacup', 'glowtwig', 'toadstool', 'feather', 'pebbles'];
@@ -22,7 +24,7 @@ const PEOPLE = [['Nora', 'Something cheerful for my desk.'], ['Émile', 'It is o
 export class Garden {
   constructor(data, rnd = Math.random) {
     this.rnd = rnd; const d = data || {};
-    Object.assign(this, { coins: 10, xp: 0, level: 1, open: FREE_POTS, beams: BEAMS, have: {}, picked: {}, pots: [], orders: [], given: 0, own: [], b: null, look: 'morning', pin: 0 }, d);
+    Object.assign(this, { coins: 10, xp: 0, level: 1, open: FREE_POTS, beams: BEAMS, have: {}, picked: {}, pots: [], orders: [], given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0 }, d); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null);
     this.pots = Array.from({ length: POTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; }); this.orders = this.orders.filter(o => o.want.every(w => !w.id || seedOf[w.id]));
     if (!this.orders.length && !this.given) this.orders.push({ who: 'Nora', say: 'Something cheerful for my desk.', want: [{ id: 'daisy', k: 3 }], pay: 14 });
     this.restock();
@@ -58,7 +60,18 @@ export class Garden {
   check(o, items, ribbon) { const st = this.stems(items); return o.want.map(w => { const n = w.id ? st.filter(i => i.id === w.id).length : w.kinds ? new Set(st.map(i => i.id)).size : w.ribbon ? +!!ribbon : st.length, k = w.k || w.kinds || w.n || 1; return { n: Math.min(n, k), k, ok: n >= k }; }); }
   pays(o, items) { return o.pay + Math.round(Math.max(0, this.worth(items) - o.base || 0) * .8); } // extra stems are thanked too
   give(k, items, ribbon) { const o = this.orders[k]; if (!o || !this.check(o, items, ribbon).every(c => c.ok)) return null; const pay = this.pays(o, items); this.spend(items); this.orders.splice(k, 1); this.given++; this.coins += pay; this.pin = 0; const levels = this.learn(pay); this.restock(); return { who: o.who, pay, levels }; }
-  sell(items) { const pay = this.worth(items); if (!pay) return null; this.spend(items); this.coins += pay; return { pay, levels: this.learn(Math.ceil(pay / 3)) }; }
+  /* the shop: a displayed bouquet finds a buyer after a while, also while the game is closed. Its coins wait on the shelf. */
+  price(items) { const w = this.worth(items), kinds = new Set(this.stems(items).map(i => i.id)).size; return w ? Math.round(w * (1.2 + .04 * Math.min(6, kinds - 1))) + 2 : 0; }
+  display(k, b, now = Date.now()) {
+    if (k < 0 || k >= this.places || this.shop[k] || this.stems(b.items).length < LEAST) return null; const price = this.price(b.items), wait = this.sold || this.shop.some(Boolean) ? Math.min(25, 1.5 + price * .09) * (.7 + this.rnd() * .6) * MIN : FIRST_SALE, busy = this.shop.map(s => s?.who), l = WHO.filter(w => !busy.includes(w));
+    this.spend(b.items); return this.shop[k] = { b, price, at: now, end: now + wait, who: l[Math.floor(this.rnd() * l.length)] };
+  }
+  bought(k, now = Date.now()) { return !!this.shop[k] && this.shop[k].end <= now; }
+  boughtCount(now) { return this.shop.filter((s, k) => this.bought(k, now)).length; }
+  collect(k, now) { if (!this.bought(k, now)) return null; const s = this.shop[k]; this.shop[k] = null; this.sold++; this.coins += s.price; return { ...s, levels: this.learn(Math.ceil(s.price / 3)) }; }
+  takeBack(k, now) { const s = this.shop[k]; if (!s || this.bought(k, now)) return null; this.shop[k] = null; for (const i of this.stems(s.b.items)) this.have[i.id + ':' + i.c] = (this.have[i.id + ':' + i.c] || 0) + 1; return s; }
+  spotPrice() { return this.places < SPOTS ? SPOT_PRICE[this.places - FREE_SPOTS] : null; }
+  buySpot() { const c = this.spotPrice(); if (c == null || this.coins < c) return false; this.coins -= c; this.places++; return true; }
   spend(items) { for (const i of this.stems(items)) { const k = i.id + ':' + i.c; this.have[k] = Math.max(0, (this.have[k] || 0) - 1); if (!this.have[k]) delete this.have[k]; } }
   learn(xp) { const up = []; this.xp += xp; while (this.xp >= need(this.level)) { this.xp -= need(this.level); this.level++; this.beams += BEAMS_PER_LEVEL; up.push(this.level); } return up; }
 
