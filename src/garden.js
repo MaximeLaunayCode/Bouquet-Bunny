@@ -164,7 +164,10 @@ export const planter = inUnits(1, k => {
 export const bowSize = R => POT * clamp((R + .02) / (.66 * POT), .72, 1.25);
 export function bow(m, r, R, y0, outer) {
   const s = bowSize(R), k = kit(m, r), Z = R / s - .66, put = (x, y, z, wrap) => { let q = [x * s, y0 + (y - 2.12) * s, z * s]; const lim = outer(q[1]) + .02, l = Math.hypot(q[0], q[2]); if (l < lim) { if (wrap) q = [q[0] * lim / l, q[1], q[2] * lim / l]; else q[2] = sqrt(max(0, lim * lim - q[0] * q[0])); } return q; }, S = .39;
-  k.grid(112, 12, (u, v) => { const a = vec(u * TAU, R / s + .025 + .012 * sin(PI * v), 2.02 + v * .204 + .023 * sin(u * TAU * 2)); return [put(...a, 1), BASE, .86 + .13 * v + .04 * sin(v * 8)]; }, PAT.paint, S);
+  // The band: one straight, snug strip around the neck. It keeps off a flaring shoulder or rim, and has two soft folds.
+  let lo = y0 - .1 * s, hi = y0 + .11 * s; while (lo < y0 - .04 * s && outer(lo) > R + .05) lo += .005; while (hi > y0 + .05 * s && outer(hi) > R + .05) hi -= .005;
+  let a = max(R, outer(lo)), b = max(R, outer(hi)), gap = 0; for (let i = 0; i <= 12; i++) gap = max(gap, outer(lerp(lo, hi, i / 12)) - lerp(a, b, i / 12)); a += gap + .022; b += gap + .022;
+  k.grid(144, 20, (u, v) => { const fold = sin((v + .05 * sin(u * TAU * 2 + 1)) * TAU * 2.5), w = sin(PI * v) ** .5, y = lerp(lo, hi, v) + .012 * s * sin(u * TAU * 2 + .6); return [vec(u * TAU, lerp(a, b, v) + (.012 + .007 * fold) * w, y), BASE, .88 + .08 * v + .05 * fold * w]; }, PAT.paint, S);
   for (const h of [-1, 1]) {
     k.grid(18, 44, (u, t) => { const x = u * 2 - 1, w = (.055 + .16 * sin(PI * t)) * x; return [put(h * (.055 + .685 * sin(PI * t) + w * .23), 2.127 + .21 * sin(t * TAU) + .13 * sin(PI * t) + w * .43, .807 + Z + .14 * sin(t * TAU + .3) + w + .027 * sin(u * PI * 3)), BASE, .89 + .1 * sin(t * TAU) + .055 * cos(u * 6 * PI)]; }, PAT.paint, S);
     k.grid(18, 34, (u, t) => { const x = u * 2 - 1, q = t * (1 - .115 * (1 - abs(x))), w = x * (.096 + .064 * q); return [put(h * (.065 + .51 * q + .045 * sin(7 * q) + w), 2.135 - (h === 1 ? .96 : 1.13) * q + .07 * x * q, .86 + Z + .34 * sin(q * 1.6) + .06 * sin(8 * q) + .04 * cos(u * 2 * PI) + h * w * cos(4 * q)), BASE, .87 + .08 * sin(q * 11) + .052 * cos(u * 5 * PI)]; }, PAT.paint, S);
