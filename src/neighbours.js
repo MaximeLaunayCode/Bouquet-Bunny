@@ -37,7 +37,7 @@ export const critter = (o, cell = .024, part = '', hold = false) => (m, r) => {
   const hy = .935, hx = .385, hh = .335, hz = .335, long = e === 'long', round = e === 'round', point = e === 'point', top = hy + hh;
   const head = (x, y, w) => join(ell(x, y, w, [0, hy, 0], [hx, hh, hz]), ell(x, y, w, [.17, hy - .10, .08], [.19, .175, .21]), .16);
   const trunk = (x, y, w) => { const d = join(ell(x, y, w, [0, .27, 0], [.272, .245, .24]), ell(x, y, w, [0, .47, 0], [.20, .17, .17]), .16); return join(d, ell(x, y, w, [.135, .062, .10], [.115, .068, .155]), .045); };
-  const body = (x, y, w) => { let d = trunk(x, y, w); d = hold ? join(d, cap(x, y, w, [.170, .455, .06], [.185, .300, .435], .052, .070), .028) : join(d, cap(x, y, w, [.185, .485, .02], [.300, .275, .10], .056, .082), .028); return long ? join(d, ell(x, y, w, [0, .21, -.255], [.11, .11, .10]), .03) : d; };
+  const body = (x, y, w) => { let d = trunk(x, y, w); d = hold ? join(d, cap(x, y, w, [.168, .450, .07], [.178, .318, .375], .045, .059), .028) : join(d, cap(x, y, w, [.185, .485, .02], [.300, .275, .10], .056, .082), .028); return long ? join(d, ell(x, y, w, [0, .21, -.255], [.11, .11, .10]), .03) : d; };
   // a long ear is one leaf shape, leaning outwards: its own axes are q (across) and l (along)
   const lean = .17, EC = [.185, top + .235], leaf = (x, y) => [(x - EC[0]) * cos(lean) - (y - EC[1]) * sin(lean), (x - EC[0]) * sin(lean) + (y - EC[1]) * cos(lean)];
   const ear = (x, y, w) => long ? (([q, l]) => ell(q * (1 + .22 * clamp(-l / .3)), l, w, [0, 0, -.02], [.094, .335, .058]))(leaf(x, y)) : round ? ell(x, y, w, [hx * .70, hy + hh * .80, -.01], [.128, .128, .078]) : cap(x, y, w, [hx * .52, hy + hh * .72, -.01], [hx * .70, hy + hh * 1.32, -.02], .125, .026, 1.8);
@@ -45,7 +45,7 @@ export const critter = (o, cell = .024, part = '', hold = false) => (m, r) => {
   const fur = C(f), pale = C(b), tip = o.tip && C(o.tip), blend = (a, c, t) => a.map((v, i) => v + (c[i] - v) * t);
   const blob = (p, h, c, d = UP, w = 26, q = 18, shine) => k.ball(p, ...h, c, d, w, q, z);
   m.at([0, 0, 0], UP, PI, 1, () => {
-    if (part !== 'head') surf((x, y, w) => body(abs(x), y, w), [-.45, -.03, -.40], [.45, .70, hold ? .56 : .36], cell, p => blend(fur, pale, ss(1.08, .94, hypot(p[0] / .185, (p[1] - .30) / .215)) * ss(.02, .08, p[2])));
+    if (part !== 'head') surf((x, y, w) => body(abs(x), y, w), [-.45, -.03, -.40], [.45, .70, hold ? .50 : .36], cell, p => blend(fur, pale, ss(1.08, .94, hypot(p[0] / .185, (p[1] - .30) / .215)) * ss(.02, .08, p[2])));
     if (part !== 'body') surf((x, y, w) => { const a = abs(x); return join(head(a, y, w), ear(a, y, w), .045); }, [-.52, .48, -.42], [.52, long ? top + .60 : top + .22, .44], cell, p => tip && point ? blend(fur, tip, ss(hy + hh * 1.12, hy + hh * 1.20, p[1])) : fur);
     const front = (x, y, F = head) => { let a = 0, c = .6; for (let i = 0; i < 13; i++) { const q = (a + c) / 2; F(abs(x), y, q) < 0 ? a = q : c = q; } return a; }, facing = (x, y, F = head) => { const h = .01, p = [x, y, front(x, y, F)]; return norm(cross(sub([x + h, y, front(x + h, y, F)], p), sub([x, y + h, front(x, y + h, F)], p))); };
     if (part !== 'body') {
