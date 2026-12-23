@@ -263,6 +263,7 @@ function frame(now) {
 /* ---------- the garden, and the way back to the title ---------- */
 const grow = createPlot({ B, snd, dissolve, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
+addEventListener('keydown', () => body.classList.add('keys'), true); addEventListener('pointerdown', () => body.classList.remove('keys'), true);
 addEventListener('resize', () => { if (grow.on) grow.resized(); drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
   if (titled) return; dissolve(); $('menu').close(); select(null); setTray(false); showWish(false); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); } tab = 'flowers'; drawBench(); titled = true; petals.length = 0; body.classList.remove('hist'); fillNow(RECIPES[0]); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
