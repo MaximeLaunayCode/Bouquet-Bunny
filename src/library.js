@@ -2,12 +2,13 @@
 import { Mesh, PAT } from './mesh.js';
 import { rng, lin, lerp } from './math.js';
 import { FLOWERS as MORE } from './flowers.js';
-import { FOLIAGE as WILD, DECOR as THINGS, loosePetal } from './foliage.js';
+import { FOLIAGE as WILD, loosePetal } from './foliage.js';
+import { EXTRAS } from './extras.js';
 import { VASES as GLASSWARE } from './vases.js';
-import { BLOOMS, GREENS, CHARMS, POTS, bow, planter } from './garden.js';
+import { BLOOMS, GREENS, POTS, bow, planter } from './garden.js';
 import { STRIDE } from './renderer.js';
 
-export const FLOWERS = [...BLOOMS, ...MORE], FOLIAGE = [...GREENS, ...WILD], DECOR = [...CHARMS, ...THINGS], VASES = [...POTS, ...GLASSWARE];
+export const FLOWERS = [...BLOOMS, ...MORE], FOLIAGE = [...GREENS, ...WILD], DECOR = EXTRAS, VASES = [...POTS, ...GLASSWARE];
 export const ITEMS = [...FLOWERS, ...FOLIAGE, ...DECOR];
 export const byId = Object.fromEntries(ITEMS.map(s => [s.id, s]));
 export const vaseById = Object.fromEntries(VASES.map(s => [s.id, s]));
