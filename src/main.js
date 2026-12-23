@@ -45,12 +45,12 @@ function setLook(id, quiet) { if (!LOOKS[id]) id = 'morning'; lookFrom = { ...lo
 
 /* ---------- bench ---------- */
 const TABS = [['flowers', 'Flowers', FLOWERS], ['greens', 'Greens', FOLIAGE], ['extras', 'Extras', DECOR], ['vase', 'Vase', VASES]], lastCol = {};
-const drawTabs = () => $('tabs').innerHTML = (grow?.on ? GROW_TABS : TABS).map(([id, n]) => `<button class="tab" role="tab" data-t="${id}"><i class="pin">${sticker('t-' + id)}</i><span>${n}</span></button>`).join('');
+const drawTabs = () => $('tabs').innerHTML = (grow?.on ? GROW_TABS : TABS).map(([id, n]) => `<button class="tab" role="tab" aria-label="${n}" data-t="${id}"><i class="pin">${sticker('t-' + id)}</i><span>${n}</span></button>`).join('');
 $('subs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { snd.tick(); grow.go(t); } };
 $('tabs').onclick = e => { const t = e.target.closest('.tab')?.dataset.t; if (t && grow.on) { snd.tick(); return grow.go(t); } if (t) { tab = t; if (t === 'vase') select(null); snd.tick(); drawBench(); $('shelfRow').scrollTo(0, 0); } };
 const swatch = (c, on, name, attr) => `<button class="sw" ${attr} aria-pressed="${on}" aria-label="${name}" title="${name}"><i ${c ? `style="background:${c}"` : 'class="no"'}></i></button>`;
 function drawBench() {
-  if (grow?.on) tab = grow.tab; document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.t === (grow?.on ? grow.place() : tab))); const sub = $('subs'); sub.hidden = !(grow?.on && grow.onTable()); if (!sub.hidden) sub.innerHTML = TABLE.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join(''); const row = $('shelfRow'), list = grow?.on ? [] : TABS.find(t => t[0] === tab)[2], keep = [row.scrollLeft, row.scrollTop]; row.textContent = ''; let opt = null;
+  if (grow?.on) tab = grow.tab; body.classList.toggle('arranging', !grow?.on || grow.onTable()); $('bench').dataset.name = grow?.on && !grow.onTable() ? GROW_TABS.find(t => t[0] === tab)[1] : ''; document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.t === (grow?.on ? grow.place() : tab))); const sub = $('subs'); sub.hidden = !(grow?.on && grow.onTable()); if (!sub.hidden) sub.innerHTML = TABLE.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join(''); const row = $('shelfRow'), list = grow?.on ? [] : TABS.find(t => t[0] === tab)[2], keep = [row.scrollLeft, row.scrollTop]; row.textContent = ''; let opt = null;
   if (tab === 'vase') { const o = document.createElement('div'); o.className = 'opts'; o.innerHTML = `<div role="group" aria-label="Vase colour">${B.vase.pal.map((p, i) => swatch(p.c[1], i === B.vaseCol, p.name, `data-vc="${i}"`)).join('')}</div><div role="group" aria-label="Ribbon">${RIBBONS.map(r => swatch(r[2], (B.ribbonId || 'none') === r[0], r[1], `data-rb="${r[0]}"`)).join('')}</div>`; opt = o; }
   for (const s of list) { const b = document.createElement('button'); b.className = 'card'; b.dataset.id = s.id; b.innerHTML = photo(s.id, s.name, row.childElementCount); if (tab === 'vase') b.setAttribute('aria-pressed', s.id === B.vase.id); row.append(b); }
   if (grow?.on) grow.bench(row);
@@ -64,7 +64,9 @@ const benchTap = e => {
   else if (tab === 'vase') { useVase(t.dataset.id, 0); drawBench(); } else autoAdd(t.dataset.id, t.dataset.col ? +t.dataset.col : undefined);
 };
 $('shelfRow').addEventListener('click', benchTap); $('vaseOpts').addEventListener('click', benchTap); matchMedia('(min-width:860px) and (min-height:480px)').addEventListener('change', drawBench);
-function autoAdd(id, col = lastCol[id] || 0) { if (full() || (grow.on && !grow.take(id, col))) return; const s = byId[id], p = B.suggest(s, cam.yaw), it = B.add(id, col, p.dir || [0, 1, 0], p.L || 1, { tab: p.tab }); snd.place(B.items.length); shed(it, 3); select(it); commit(); return it; }
+function autoAdd(id, col = lastCol[id] || 0) { if (full() || (grow.on && !grow.take(id, col))) return; const s = byId[id], p = B.suggest(s, cam.yaw), it = B.add(id, col, p.dir || [0, 1, 0], p.L || 1, { tab: p.tab }); snd.place(B.items.length); shed(it, 3); if (wide()) select(it); else hint(); commit(); return it; }
+// On a phone the tools stay away until a stem is tapped. Say so once.
+function hint() { if (store.get('hint', 0) || B.items.length < 3) return; store.set('hint', 1); toast('Tap a stem in the vase to change it.'); }
 const full = () => B.items.length >= 70 && (toast('That vase is wonderfully full. Take something out first.'), true);
 
 /* ---------- selection tools ---------- */
@@ -107,13 +109,13 @@ cv.addEventListener('pointermove', e => {
   const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY; pts.set(e.pointerId, e);
   if (mode === 'pinch' && pts.size === 2) { const [a, b] = [...pts.values()]; cam.zoom = clamp(pinch.z * pinch.d / Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), .5, 1.5); return; }
   if (mode === 'maybe' && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7) { grab(start.hit); snd.pick(); }
-  if (mode === 'item') { moveHeld(e); } else if (mode === 'turn') { const k = 5 / Math.max(420, cv.clientWidth); cam.yaw += dx * k * 1.2; cam.vy = lerp(cam.vy, dx * k * 70, .4); cam.pitch = clamp(cam.pitch + dy * .004, -.02, .95); }
+  if (mode === 'item') { moveHeld(e); } else if (mode === 'turn') { if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) body.classList.add('turning'); const k = 5 / Math.max(420, cv.clientWidth); cam.yaw += dx * k * 1.2; cam.vy = lerp(cam.vy, dx * k * 70, .4); cam.pitch = clamp(cam.pitch + dy * .004, -.02, .95); }
 });
 function moveHeld(e) { const off = overBench(e); body.classList.toggle('binned', off); if (!off) B.drag(held, ray(start?.fresh || held.s.table ? lifted(e) : e), base); }
-function release(e, cancel) { if (held) { if (!cancel && overBench(e)) { shed(held, 7); B.remove(held); snd.drop(); } else { snd.place(B.items.indexOf(held)); if (!cancel) select(held); } held = null; commit(); } body.classList.remove('dragging', 'binned'); cv.classList.remove('held'); }
+function release(e, cancel) { if (held) { if (!cancel && overBench(e)) { shed(held, 7); B.remove(held); snd.drop(); } else { snd.place(B.items.indexOf(held)); if (!cancel && (wide() || !start?.fresh)) select(held); } held = null; commit(); } body.classList.remove('dragging', 'binned'); cv.classList.remove('held'); }
 const up = e => {
   if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
-  if (!pts.delete(e.pointerId)) return; if (mode === 'item') release(e, e.type === 'pointercancel');
+  if (!pts.delete(e.pointerId)) return; body.classList.remove('turning'); if (mode === 'item') release(e, e.type === 'pointercancel');
   else if (e.type === 'pointerup' && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) { if (start.hit === 'vase') { tab = 'vase'; if (grow.on) grow.go('vase'); else drawBench(); $('shelfRow').scrollTo(0, 0); select(null); snd.tick(); } else { select(start.hit); if (start.hit) snd.pick(); } }
   mode = pts.size ? 'idle' : null; if (performance.now() - lastTouch > 60) cam.vy = 0;
 };
@@ -144,7 +146,8 @@ addEventListener('keydown', e => {
 let tt; function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
 $('bUndo').onclick = () => travel(past, future); $('bRedo').onclick = () => travel(future, past);
 $('bLook').onclick = () => { const k = Object.keys(LOOKS); snd.start(); setLook(k[(k.indexOf(lookId) + 1) % k.length]); snd.tick(); };
-$('bSound').onclick = () => { snd.start(); const on = snd.toggle(); $('bSound').innerHTML = icon(IC[on ? 'on' : 'off']); $('bSound').setAttribute('aria-pressed', on); store.set('sound', on); };
+const showSound = on => { $('bSound').innerHTML = icon(IC[on ? 'on' : 'off']); $('bSound').setAttribute('aria-pressed', on); $('sSound').textContent = on ? 'Sound is on' : 'Sound is off'; };
+$('bSound').onclick = $('sSound').onclick = () => { snd.start(); const on = snd.toggle(); showSound(on); store.set('sound', on); };
 $('bShelf').onclick = () => { drawShelf(); $('prompt').textContent = 'Or start from a thought: ' + PROMPTS[Math.random() * PROMPTS.length | 0].toLowerCase() + '.'; $('shelf').showModal(); };
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }));
 function drawShelf() {
@@ -177,12 +180,12 @@ $('pSave').onclick = async () => {
 /* ---------- camera & frame ---------- */
 function aim(w, h, photo) {
   const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, side = !photo && !titled && wide(), bh = !photo && !titled && !wide() ? $('bench').offsetHeight / cv.clientHeight : 0, bw = side ? 358 / cv.clientWidth : titled && !photo && wide() ? .34 : 0;
-  const top = photo || titled ? 0 : .07, fh = 1 - bh - top, fw = side ? 1 - bw : 1; let hi = B.rimY + 1.6, wd = 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
+  const top = photo || titled ? 0 : .07, fh = 1 - bh - top, fw = side ? 1 - bw : 1; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = B.rimY + 1.6, wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
   if (!held) cam.wd = lerp(cam.wd ?? wd, wd, photo ? 1 : .04);
-  if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, 2.05 * cam.wd / (asp * fw)), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled ? 1.12 : 1) + 1.1; cam.dist = photo ? D : lerp(cam.dist, D, .12);
+  if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, 2.05 * cam.wd / (asp * fw)), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled ? 1.12 : 1) + near; cam.dist = photo ? D : lerp(cam.dist, D, .12);
   const cy = (cam.hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : cam.dist, t = [0, cy, 0];
   // Hang the painted room so it fills the resting view. Tilting and moving closer then reveal its depth.
-  const rp = titled ? .13 : .2, rd = photo ? D : (D - 1.1) / cam.zoom * Math.max(1, cam.zoom) + 1.1; R.camera([0, cy + Math.sin(rp) * rd, Math.cos(rp) * rd], t, fov, asp, [-bw, -(bh - top)]);
+  const rp = titled ? .13 : .2, rd = photo ? D : (D - near) / cam.zoom * Math.max(1, cam.zoom) + near; R.camera([0, cy + Math.sin(rp) * rd, Math.cos(rp) * rd], t, fov, asp, [-bw, -(bh - top)]);
   const wall = (x, y) => { const q = R.ray(x, y), k = (-5.2 - q.o[2]) / q.d[2]; return [q.o[0] + q.d[0] * k, q.o[1] + q.d[1] * k]; }, xl = wall(-1, 0)[0], xr = wall(1, 0)[0], A = asp < 1 ? 1.95 : 2.6, H = Math.max(wall(0, 1)[1], (xr - xl) / A), half = H * A / 2; cam.span = [half * 2, H, clamp(0, xr - half, xl + half)];
   R.camera([0, cy + Math.sin(p) * d, Math.cos(p) * d], t, fov, asp, [-bw, -(bh - top)]);
 }
@@ -239,7 +242,7 @@ async function boot() {
     done++; $('ldStem').style.strokeDashoffset = 1 - Math.min(1, done / all.length * 1.5); if (done > all.length * .45) $('ldLeaf').style.transform = 'scale(1)'; if (done > all.length * .6) $('ldBloom').style.transform = `scale(${(done / all.length - .6) * 2.5})`;
     if (performance.now() - t > 30) { await new Promise(r => setTimeout(r)); t = performance.now(); }
   }
-  snd.on = store.get('sound', true); if (!snd.on) { $('bSound').innerHTML = icon(IC.off); $('bSound').setAttribute('aria-pressed', false); }
+  snd.on = store.get('sound', true); showSound(snd.on);
   const show = RECIPES[0]; fillNow(show); body.classList.add('titled'); look = { ...LOOKS[show.look] }; lookId = show.look; page(lookId); drawBench(); marks(); titleButtons();
   fit(); aim(cv.width, cv.height); cam.dist = 13; holdRender = false; requestAnimationFrame(frame); requestAnimationFrame(() => body.classList.remove('loading'));
   const enter = f => () => { snd.start(); titled = false; body.classList.remove('titled'); cam.pitch = .2; lastTouch = performance.now(); f(); cur = null; past = []; commit(); marks(); };

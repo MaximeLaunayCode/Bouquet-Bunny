@@ -9,7 +9,7 @@ const COIN = '<i class="coin"></i>', BEAM = '<i class="coin sun"></i>';
 const DROP = svg('<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="#6fb3e8"/>', 'coin');
 const LOCK = svg('<path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>', 'coin'), TICK = svg('<path d="m5 12.500 4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>', 'coin');
 const GOLD = ['#ffcf57', '#ffe08a', '#fff2c0'].map(lin), BOUQUET = '<svg viewBox="0 0 64 64"><path d="M32 58 20 32M32 58l12-26M32 58V28" stroke="#7f9f63" stroke-width="3" fill="none" stroke-linecap="round"/><g stroke="#fff6" stroke-width="1"><circle cx="18" cy="24" r="10" fill="#ef9aa6"/><circle cx="46" cy="24" r="10" fill="#b9a0dc"/><circle cx="32" cy="17" r="11" fill="#f8cf6a"/></g><g fill="#fff8"><circle cx="18" cy="24" r="4"/><circle cx="46" cy="24" r="4"/><circle cx="32" cy="17" r="4"/></g><path d="M25 41h14l-2 5h-10z" fill="#d95c73"/></svg>', BOW = '<svg viewBox="0 0 64 64"><g fill="#e27a8b" stroke="#c75a6e" stroke-width="1.500" stroke-linejoin="round"><path d="M30 30 20 56l8-3 4 6 4-6 8 3-10-26z"/><path d="M32 28C20 10 6 14 8 26s14 12 24 2zM32 28c12-18 26-14 24-2s-14 12-24 2z" fill="#ee93a0"/><circle cx="32" cy="28" r="6"/></g></svg>', PALE = ['#d8bb95', '#e6c39a', '#edd0ac'].map(lin), WATER_C = ['#6fb3e8', '#8cc8f4', '#c4e6ff'].map(lin);
-import { photo, seal } from './scrapbook.js';
+import { photo, seal, sticker } from './scrapbook.js';
 import { folkById } from './folk.js';
 import { holdCard, envelopeHTML, platesOf, cover, faces } from './cardview.js';
 // The places you can be in. The table has its own small tabs.
@@ -65,10 +65,12 @@ export function createPlot(a) { // a: what main.js lends us
     drawWish(); drawLabels(true); a.drawBench(); document.body.classList.toggle('reading', reading()); drawLetters(); badge();
   }
   function drawWish() {
-    const w = $('wish'), o = G.letter(G.pin); w.hidden = !on || !onTable(tab) || (!o && !ready()); if (w.hidden) return; const st = o ? G.check(o, items(), a.B.ribbonId) : [], ok = o && st.every(s => s.ok);
-    w.innerHTML = `<span>${o ? `<b>For ${folkById[o.who].name}</b> ${o.want.map((x, i) => chip(x, st[i])).join('')}` : '<b>A bouquet for the shop</b>'}</span>${ok ? `<button class="pill">Give it ${COIN}${G.pays(o, items())}</button>` : ready() ? `<button class="pill quiet">To the shop ${COIN}${G.price(items())}</button>` : ''}`; const go = w.querySelector('button'); if (go) go.onclick = ok ? give : () => display();
+    const w = $('wish'), o = G.letter(G.pin); w.hidden = !on || !onTable(tab) || (!o && !ready()); document.body.classList.toggle('wished', !w.hidden && !!o); if (w.hidden) return; const st = o ? G.check(o, items(), a.B.ribbonId) : [], ok = o && st.every(s => s.ok);
+    w.innerHTML = (o ? `<button class="slip order-tag${o.want.length > 3 ? ' four' : ''}" aria-label="${asks(o)}"><img class="face" src="${faces[o.who]}" alt="">${o.want.map((x, i) => chip(x, st[i])).join('')}</button>` : '') + (ok ? `<button class="pill">Give it ${COIN}${G.pays(o, items())}</button>` : ready() ? `<button class="pill quiet" aria-label="Sell it in the shop for ${G.price(items())} coins">${sticker('t-shop')}${COIN}${G.price(items())}</button>` : '');
+    const go = w.querySelector('.pill'), tag = w.querySelector('.order-tag'); if (go) go.onclick = ok ? give : () => display(); if (tag) tag.onclick = () => a.toast(asks(o));
   }
-  const chip = (w, s) => `<em class="${s.ok ? 'ok' : ''}">${s.ok ? TICK : ''}${w.id ? many(w.id, w.k) : w.kinds ? w.kinds + ' different kinds' : w.ribbon ? 'a ribbon' : w.n + ' stems'}${s.ok || w.ribbon ? '' : ` <small>${s.n}/${s.k}</small>`}</em>`;
+  const words = w => w.id ? many(w.id, w.k) : w.kinds ? w.kinds + ' different kinds' : w.ribbon ? 'a ribbon' : w.n + ' stems in all', asks = o => `${folkById[o.who].name} would like ${o.want.map(words).join(', ')}.`;
+  const chip = (w, s) => `<em class="${s.ok ? 'ok' : ''}">${sticker(w.id ? 'i-' + w.id : w.kinds ? 't-flowers' : w.ribbon ? 't-extras' : 't-table')}${s.ok ? TICK : w.ribbon ? '' : `${s.n}/${s.k}`}</em>`;
   function give() { const r = G.give(G.pin, items(), a.B.ribbonId); if (!r) return; a.fresh(); a.toast(`${folkById[r.who].name} loves it. You earned ${r.pay} coins.`); a.snd.vase(); go('letters'); done(r.levels); }
 
   /* ---------- letters ---------- */
@@ -90,7 +92,7 @@ export function createPlot(a) { // a: what main.js lends us
   $('desk').onclick = e => { if (e.target.id === 'desk' || e.target.id === 'stage' || e.target.closest('#deskBack')) { a.snd.tick(); putAway(); } if (e.target.closest('#swap')) { G.decline(held.id); a.snd.drop(); putAway(); save(); refresh(); a.toast('Maybe another time. More post is on its way.'); } };
   function badge() { const b = document.querySelector('#tabs [data-t=letters]'), n = on ? G.unread() : 0; if (b) { if (n) b.dataset.n = n; else delete b.dataset.n; } }
   // The post keeps coming while you do other things.
-  setInterval(() => { if (!on || document.hidden) return; const fresh = G.mail().filter(l => !known.has(l.id)); fresh.forEach(l => known.add(l.id)); if (fresh.length) { a.snd.tick(); a.toast(`${fresh[0].kind === 'thanks' ? 'A thank-you card' : 'A letter'} from ${folkById[fresh[0].who].name} has arrived.`); badge(); } if (reading() && !held) drawLetters(); }, 1500);
+  setInterval(() => { if (!on || document.hidden) return; const fresh = G.mail().filter(l => !known.has(l.id)); fresh.forEach(l => known.add(l.id)); if (fresh.length) { a.snd.tick(); if (!onTable(tab)) a.toast(`${fresh[0].kind === 'thanks' ? 'A thank-you card' : 'A letter'} from ${folkById[fresh[0].who].name} has arrived.`); badge(); } if (reading() && !held) drawLetters(); }, 1500);
   // Behind the letters stands the shop, out of focus: one small picture of it, so nothing has to be drawn while you read.
   function backdrop(cv, look) { const k = $('blur'), w = 54; k.width = w; k.height = Math.round(w * cv.height / cv.width); const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; const m = document.createElement('canvas'); m.width = w * 4; m.height = k.height * 4; m.getContext('2d').drawImage(cv, 0, 0, m.width, m.height); x.drawImage(m, 0, 0, w, k.height); stillFor = look; }
 
