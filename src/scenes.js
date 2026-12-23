@@ -61,7 +61,7 @@ export function buyer(st, k, who, t, o) {
   if (t < 0) { const u = smooth(0, 1, (t + COME) / (COME - 1.8)), x = lerp(far, X, u), face = from * lerp(2 * PI - 1.2, PI - .75, smooth(-1.8, -1.2, t)); walk(st, who, x, way(x), face, face, t, t < -1.8); return null; }
   const wait = 1.1, u = max(0, (t - wait) / (GO - wait)), going = u > 0, x = lerp(X, far, u * u * .4 + u * .6), turn = smooth(0, .6, t), face = from * lerp(PI - .75, 1.42, turn), Z = way(x); walk(st, who, x, Z, face, from * lerp(PI - .75, .12, turn), t, going, true);
   // hugged against the belly, a little above the ground, beside the face, which looks out at the visitor
-  const lift = smooth(0, .7, t), a = face + sway(t, going), d = .28 * TALL + o.girth * o.held; return { at: [lerp(P[0], x + sin(a) * d, lift), lerp(P[1], .05 + hop(t, going), lift) + sin(lift * PI) * .3, lerp(P[2], Z + cos(a) * d, lift)], size: lerp(o.size, o.held, lift), yaw: o.g.yaw + a * lift };
+  const lift = smooth(0, .7, t), a = face + sway(t, going), d = .25 * TALL + o.girth * o.held; return { at: [lerp(P[0], x + sin(a) * d, lift), lerp(P[1], .05 + hop(t, going), lift) + sin(lift * PI) * .3, lerp(P[2], Z + cos(a) * d, lift)], size: lerp(o.size, o.held, lift), yaw: o.g.yaw + a * lift };
 }
 // Somebody strolls past now and then, stops to admire the shelves and walks on.
 export function passer(st, now, busy) {
