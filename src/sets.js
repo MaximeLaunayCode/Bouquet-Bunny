@@ -1,4 +1,4 @@
-// The places of the growing game, built plank by plank: a greenhouse to grow in.
+// Carpentry and garden things for the places of the growing game, and the shop front. The greenhouse is in greenhouse.js.
 // The garden behind them is cut from the panes of the painted room, so every place shares one light.
 import { kit, spline, vec } from './garden.js';
 import { PAT } from './mesh.js';
@@ -76,45 +76,7 @@ export function trail(k, r, p, n, L, spread, size = .30) {
   for (let i = 0; i < n; i++) { let q = [...p], a = (i + r() * .6) / n * TAU, d = [sin(a) * spread, .34, cos(a) * spread]; const steps = Math.round(L * (.55 + r() * .6) / .19), c = LEAF[i % 4]; for (let j = 0; j < steps; j++) { const e = q.map((v, z) => v + d[z] * .19); k.rod(q, e, .013, '#7a8f45', .011, 4); d = [d[0] * .84 + (r() - .5) * .12, max(-1, d[1] - .27), d[2] * .84 + (r() - .5) * .10]; const h = j % 2 ? 1 : -1; k.leaf(e, [h * (.6 + r() * .4), -.55 - r() * .4, .55 + r() * .5], size * (.75 + r() * .5), size * .40, LEAF[(i + j) % 4], r() * .8, .2, .55, true); q = e; } }
 }
 
-/* ---------- the greenhouse ---------- */
-export const TIERS = [[1.34, 1.05], [3.52, 0], [5.70, -1.05]], PITCH = 1.78; // height and depth of each shelf, and the room between two pots
-export const potSpot = i => { const [y, z] = TIERS[Math.floor(i / 3)]; return [(i % 3 - 1) * PITCH, y, z]; };
-export function greenhouse(m, r) {
-  const k = shop(m, r), W = k.wood, BACK = -2.7, paint = { c: CREAM, pat: PAT.board, v: .05 }, X = 8.6, EAVE = 8.7;
-  // floor of old bricks, and a low wall
-  k.grid(2, 2, (u, v) => [[(u - .5) * 34, 0, -3 + v * 17], '#eeb48c', 1.0], PAT.bricks, .03);
-  for (let x = -X; x < X; x += .5) k.box([x + .25, .62, BACK], [.24, .62, .07], { ...paint, c: '#f3dcbc', ax: 1 });
-  k.box([0, 1.30, BACK + .12], [X, .07, .26], { ...paint, ax: 0 }); k.box([0, .09, BACK + .1], [X, .09, .08], { ...paint, ax: 0 });
-  // glazing bars
-  for (let i = -5; i <= 5; i++) { const x = i * 1.72; k.box([x, 5.1, BACK], [i % 5 ? .08 : .13, 3.75, .09], { ...paint, ax: 1 }); k.beam([x, EAVE, BACK], [x, EAVE + 3.4, BACK + 5.2], .07, .09, paint); }
-  for (const [y, h] of [[4.1, .07], [6.6, .07], [EAVE, .15]]) k.box([0, y, BACK], [X, h, .09], { ...paint, ax: 0 }); for (let j = 1; j < 3; j++) k.box([0, EAVE + 1.13 * j, BACK + 1.73 * j], [X, .04, .05], { ...paint, ax: 0 });
-  for (const s of [-1, 1]) { for (let z = 0; z < 20; z++) k.box([s * X, .62, BACK + .3 + z * .5], [.07, .62, .24], { ...paint, c: '#f3dcbc', ax: 1 }); k.box([s * X, 1.3, 2.2], [.2, .07, 5], { ...paint, ax: 2 }); for (let z = 0; z < 7; z++) k.box([s * X, 5, BACK + z * 1.6], [.08, 3.75, .06], { ...paint, ax: 1 }); for (const y of [4.1, 6.6, EAVE]) k.box([s * X, y, 2.2], [.08, .07, 5], { ...paint, ax: 2 }); }
-  // the shelves: three steps, slatted
-  const half = PITCH * 1.5 + .16; TIERS.forEach(([y, z]) => {
-    for (let j = 0; j < 4; j++) k.box([0, y - .06, z - .55 + j * .365], [half + .1, .055, .165], { ...W(HONEY, 0) }, { b: .03 });
-    k.box([0, y - .19, z + .70], [half + .13, .15, .045], W('#e3aa6c', 0), { b: .03 }); k.box([0, y - .20, z - .66], [half, .08, .04], W(AMBER, 0));
-    for (const s of [-1, 1]) { k.box([s * (half + .02), y - .20, z], [.045, .09, .68], W(AMBER, 2)); k.beam([s * half, y - .30, z + .52], [s * half, y - .95, z - .5], .05, .045, W(AMBER, 1)); }
-  });
-  for (const s of [-1, 1]) { const x = s * (half + .03); k.beam([x, 0, 1.62], [x, TIERS[2][0] + .02, -.42], .075, .07, W(HONEY, 1)); for (const [y, z] of TIERS) k.box([x, y / 2 - .06, z - .62], [.07, y / 2 - .06, .07], W('#d2955a', 1)); }
-  // before the shelves: sacks, watering can, spare pots
-  sack(k, m, [-2.02, 0, 2.28], 1.0, .20, { c: '#e3bd86', label: 0, open: true }); sack(k, m, [-.86, 0, 2.02], .86, -.10, { c: '#eaa9a4', label: 420 });
-  can(k, m, [2.16, 0, 2.35], .78, 3.95); for (let i = 0; i < 4; i++) pot(k, [1.12 + .01 * i, .16 * i, 1.72], .38, i % 2 ? '#e29468' : CLAY); pot(k, [1.12, 0, 2.45], .28, '#f0dcc0');
-  cat(k, m, [.24, 0, 2.5], .74, .1); bulbs(k, [-X, 8.1, -1.9], [X, 8.1, -1.9], 5, 6, .55);
-  for (let i = 0; i < 40; i++) { const a = r() * TAU, d = sqrt(r()) * .5, z = .02 + r() * .035; k.ball([-1.5 + sin(a) * d * 1.8, z * .5, 2.78 + cos(a) * d * .5], z, z * .7, z, SOIL, UP, 5, 4); }
-  // left, for wide screens: more sacks and a barrel of tools
-  sack(k, m, [-4.55, 0, .7], 1.25, .35, { c: '#dcc092', label: 840 }); sack(k, m, [-5.95, 0, .35], 1.3, .1, { c: '#e8c795', label: 0 }); sack(k, m, [-5.2, 0, 1.75], 1.05, -.12, { c: '#edb0aa', label: 420, open: true });
-  bucket(k, [-6.9, 0, 1.75], .62); for (const [dx, dz, h, t] of [[-.12, 0, 2.7, 0], [.16, -.1, 2.9, 1], [.02, .14, 2.4, 2]]) { const a = [-6.9 + dx, .3, 1.75 + dz], b = [a[0] + dx * 1.6, h, a[2] - .25]; k.rod(a, b, .045, '#d8a067', .04, 10, 4); if (t === 0) k.box([b[0], h + .1, b[2]], [.26, .05, .05], W(HONEY, 0)); if (t === 1) for (let i = -2; i < 3; i++) k.rod([b[0] + i * .09, h, b[2]], [b[0] + i * .10, h + .34, b[2] + .04], .018, '#8fa3a0', .012, 6); if (t === 2) k.ball([b[0], h + .16, b[2]], .15, .24, .03, '#9db0ac'); }
-  // right: the potting bench
-  const bx = 5.55; for (let j = 0; j < 4; j++) k.box([bx, 2.02, -.2 + j * .36], [1.75, .06, .17], W(HONEY, 0)); k.box([bx, 1.84, 1.02], [1.7, .12, .04], W('#e3aa6c', 0)); k.box([bx, .55, .3], [1.6, .05, .65], W(AMBER, 0));
-  for (const s of [-1, 1]) for (const z of [-.25, .92]) k.box([bx + s * 1.6, 1, z], [.08, 1, .08], W(HONEY, 1)); for (let i = 0; i < 6; i++) k.box([bx - 1.46 + i * .585, 2.9, -.46], [.28, .85, .035], W('#e6b57c', 1)); k.box([bx, 3.55, -.34], [1.75, .05, .16], W(HONEY, 0));
-  pot(k, [bx - 1.25, 2.08, .45], .46); pot(k, [bx - 1.25, 2.26, .45], .46, '#e29468'); pot(k, [bx + 1.2, .6, .4], .8, '#f0dcc0'); pot(k, [bx + .1, .6, .4], .7); pot(k, [bx - 1.05, .6, .3], .62, '#e6a87e'); trowel(k, m, [bx - .3, 2.12, .75]);
-  k.grid(20, 8, (u, v) => { const a = u * TAU, d = (1 - v) * .42; return [[bx + .55 + sin(a) * d * 1.2, 2.08 + .20 * v * (1.6 - v * .6) + .015 * sin(a * 7 + v * 20), .5 + cos(a) * d * .8], SOIL, .9 + .1 * sin(a * 9 + v * 30)]; });
-  for (const [x, c] of [[-1.3, '#f3b9b6'], [-.95, '#cfdcb4'], [-.6, '#fff3dc']]) k.box([bx + x, 3.82, -.32], [.14, .20, .025], { c, v: .05 }, { b: .012 }); pot(k, [bx + .2, 3.60, -.28], .36, '#e6a87e'); pot(k, [bx + .85, 3.60, -.28], .42, '#f0dcc0');
-  can(k, m, [3.75, 0, 1.9], 1.0, -2.7, '#eab0a8');
-  // vines under the roof and hanging baskets
-  for (let i = 0; i < 17; i++) { const x = -8 + i + r() * .5; trail(k, r, [x, EAVE + .15, BACK + .25 + r() * .3], 2, abs(x) > 3.4 ? 2.6 + r() * 1.6 : .8 + r() * .7, .7, .36); }
-  for (const [x, y, z] of [[-3.75, 6.7, .5], [3.75, 6.9, .4], [-6.7, 6.2, .4], [6.9, 6.4, .2]]) { k.turned([x, y - .5, z], [[.02, 0], [.3, .03], [.5, .22], [.58, .5], [.55, .54], [.5, .44]], '#d9a566', { pat: PAT.burlap }); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + .5; k.rod([x + sin(a) * .54, y, z + cos(a) * .54], [x, y + 2.2, z], .012, '#a77a4c', .012, 4); } trail(k, r, [x, y + .05, z], 13, 1.9, .9, .34); }
-}
+/* ---------- garden things ---------- */
 export function can(k, m, p, s, turn, c = '#9cc4b4') { m.at(p, UP, turn + PI, s, () => {
   k.turned([0, 0, 0], [[.02, 0], [.50, 0], [.53, .04], [.51, .30], [.47, .72], [.45, .80], [.40, .80], [.38, .5], [.02, .5]], (t, a) => c, { shine: .5, n: 44 }); for (const y of [.12, .66]) k.grid(44, 6, (u, v) => { const R = .505 - y * .055 + .018 * cos(v * TAU); return [[sin(u * TAU) * R, y + .022 * sin(v * TAU), cos(u * TAU) * R], '#fff0d6', 1]; }, PAT.paint, .5);
   k.rod([.42, .22, 0], [1.16, .98, 0], .085, c, .055, 16, 3, PAT.paint); k.grid(24, 10, (u, v) => { const a = u * TAU, R = v < .8 ? .055 + .13 * v : .16 * (1 - v) * 5; const d = norm([.7, .72, 0]), q = [-d[1], d[0], 0]; return [[1.10 + d[0] * min(v, .8) * .18 + q[0] * cos(a) * R, .92 + d[1] * min(v, .8) * .18 + q[1] * cos(a) * R, sin(a) * R], '#fff0d6', 1]; }, PAT.paint, .4);
@@ -174,7 +136,7 @@ export function shopfront(m, r) {
   // picket fence, both ways
   for (const s of [-1, 1]) for (let i = 0; i < 12; i++) { const x = s * (X + .35 + i * .42); k.box([x, .85, WALL - .3], [.12, .85, .04], { ...cream, ax: 1 }); k.box([x, 1.7, WALL - .3], [.085, .085, .038], { ...cream, ax: 1 }, { dir: [1, 1, 0] }); } for (const s of [-1, 1]) for (const y of [.5, 1.2]) k.box([s * (X + 2.7), y, WALL - .37], [2.7, .07, .03], { ...cream, ax: 0 });
 }
-export function mailbox(k, p, s) { k.m.at(p, UP, PI, s, () => {
+function mailbox(k, p, s) { k.m.at(p, UP, PI, s, () => {
   k.box([0, .55, 0], [.075, .55, .075], k.wood(HONEY, 1)); k.box([0, .06, 0], [.2, .06, .2], k.wood(AMBER, 0)); const C = '#e27a86', H = '#f7ddc4', arch = (a, R) => a < 1 ? [-R, -.28 + a * .28] : a > 2 ? [R, (3 - a) * .28 - .28] : [-R * cos((a - 1) * PI), R * sin((a - 1) * PI)];
   const y0 = 1.40; k.grid(40, 6, (u, v) => { const [x, y] = arch(u * 3, .30); return [[x, y0 + y, (v - .5) * .95], C, .92 + .08 * v]; }, PAT.paint, .5); k.box([0, y0 - .29, 0], [.31, .03, .49], { c: '#c9626f', shine: .4 });
   for (const [z, c, o] of [[.475, '#ee99a0', 1], [-.475, C, 1]]) k.grid(40, 5, (u, v) => { const [x, y] = arch(u * 3, .30); return [[x * v, y0 + (y + .14) * v - .14, z + .03 * (1 - v * v) * Math.sign(z)], c, 1]; }, PAT.paint, .5);
@@ -182,8 +144,8 @@ export function mailbox(k, p, s) { k.m.at(p, UP, PI, s, () => {
   k.box([.335, y0 + .22, .1], [.018, .22, .03], { c: '#e8b95a' }, { b: .01 }); k.box([.34, y0 + .40, .2], [.018, .075, .11], { c: '#e8b95a' }, { b: .015 });
   k.print(LETTER, (u, v) => [-.26 + u * .44, y0 + .22 + v * .30 + u * .06, .18 - v * .1]); k.print(LETTER, (u, v) => [-.10 + u * .40, y0 + .20 + v * .28 - u * .05, .05 - v * .1]);
 }); }
-export function board(k, p, s) { k.m.at(p, UP, PI + .28, s, () => { for (const h of [1, -1]) { k.m.at([0, 0, h * .30], [0, 1, -h * .22], h > 0 ? PI : 0, 1, () => { for (const x of [-.44, .44]) k.box([x, .68, 0], [.045, .68, .035], k.wood(HONEY, 1)); for (const y of [.16, 1.3]) k.box([0, y, 0], [.46, .05, .035], k.wood(HONEY, 0)); k.box([0, .73, 0], [.40, .54, .015], { c: '#4d5a50' }); if (h > 0) k.print(CHALK, flat(-.40, .40, .22, 1.24, .02)); }); } }); }
-export function wreath(k, r, p, R) { for (let i = 0; i < 64; i++) { const a = i / 64 * TAU, q = [p[0] + sin(a) * R, p[1] + cos(a) * R, p[2]]; k.leaf(q, [sin(a) * .5 + cos(a), cos(a) * .5 - sin(a), .3 + r() * .5], .24 + r() * .1, .09, LEAF[i % 4], r() * 3, .2, .6, true); } for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .3, q = [p[0] + sin(a) * R, p[1] + cos(a) * R, p[2] + .12], c = ['#f2a0a8', '#fff2dc', '#f7c65e'][i % 3]; for (let j = 0; j < 5; j++) { const b = j / 5 * TAU; k.ball([q[0] + sin(b) * .065, q[1] + cos(b) * .065, q[2]], .055, .055, .025, c, UP, 8, 5); } k.ball([q[0], q[1], q[2] + .03], .035, .035, .025, i % 3 === 2 ? '#a8663a' : '#ffcf5a', UP, 8, 5); } }
+function board(k, p, s) { k.m.at(p, UP, PI + .28, s, () => { for (const h of [1, -1]) { k.m.at([0, 0, h * .30], [0, 1, -h * .22], h > 0 ? PI : 0, 1, () => { for (const x of [-.44, .44]) k.box([x, .68, 0], [.045, .68, .035], k.wood(HONEY, 1)); for (const y of [.16, 1.3]) k.box([0, y, 0], [.46, .05, .035], k.wood(HONEY, 0)); k.box([0, .73, 0], [.40, .54, .015], { c: '#4d5a50' }); if (h > 0) k.print(CHALK, flat(-.40, .40, .22, 1.24, .02)); }); } }); }
+function wreath(k, r, p, R) { for (let i = 0; i < 64; i++) { const a = i / 64 * TAU, q = [p[0] + sin(a) * R, p[1] + cos(a) * R, p[2]]; k.leaf(q, [sin(a) * .5 + cos(a), cos(a) * .5 - sin(a), .3 + r() * .5], .24 + r() * .1, .09, LEAF[i % 4], r() * 3, .2, .6, true); } for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .3, q = [p[0] + sin(a) * R, p[1] + cos(a) * R, p[2] + .12], c = ['#f2a0a8', '#fff2dc', '#f7c65e'][i % 3]; for (let j = 0; j < 5; j++) { const b = j / 5 * TAU; k.ball([q[0] + sin(b) * .065, q[1] + cos(b) * .065, q[2]], .055, .055, .025, c, UP, 8, 5); } k.ball([q[0], q[1], q[2] + .03], .035, .035, .025, i % 3 === 2 ? '#a8663a' : '#ffcf5a', UP, 8, 5); } }
 
 /* ---------- the neighbours: small plush animals who write, visit and buy ---------- */
 // f fur, b belly and muzzle, s scarf, e kind of ear, n nose
@@ -204,7 +166,6 @@ export function critter(o) { return (m, r) => { const k = shop(m, r); m.at([0, 0
 }); }; }
 
 // growing things that only decorate: [species, colour, position, scale, stems, height]
-export const GREENHOUSE_PLANTS = [['monstera', 0, [-7.6, 0, -.9], 1.5, 5, 3.2], ['fern', 0, [-3.9, 0, -1.7], 1.2, 6, 2.1], ['delphinium', 0, [7.9, 0, -.6], 1.15, 5, 3.4], ['hydrangea', 0, [3.55, 0, -1.6], 1, 4, 2.0], ['lavender', 0, [6.75, 2.08, .5], .55, 5, 1.0], ['daisy', 0, [5.05, 2.08, .25], .5, 4, .85]];
 export const SHOP_PLANTS = [['hydrangea', 1, [-7.0, 0, .9], 1.0, 4, 2.1], ['lavender', 0, [-3.75, 0, .7], .95, 6, 1.7], ['rose', 1, [3.72, 0, .35], .9, 5, 2.0], ['daisy', 0, [6.85, 0, .5], .95, 6, 1.6], ['daisy', 0, [-6.1, 1.62, -.88], .62, 4, 1.0], ['tulip', 1, [-5.4, 1.62, -.88], .62, 4, 1.1], ['daisy', 0, [-4.7, 1.62, -.88], .62, 4, 1.0]];
 // The coins a buyer leaves on the shelf.
 export function coins(m, r) { const k = shop(m, r); [[-.16, 0, 3], [.17, .06, 2], [.0, .24, 1]].forEach(([x, z, n]) => { for (let i = 0; i < n; i++) k.turned([x + (r() - .5) * .04, .01 + i * .055, z + (r() - .5) * .04], [[.01, 0], [.15, 0], [.165, .012], [.165, .04], [.15, .052], [.125, .052], [.118, .044], [.01, .044]], i % 2 ? '#f6c04c' : '#ffd066', { shine: .7 }); }); }

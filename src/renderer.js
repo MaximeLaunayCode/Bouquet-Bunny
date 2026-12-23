@@ -113,7 +113,8 @@ export class Renderer {
     for (const b of sc.batches) { const m = this.models.get(b.id); if (!m || !b.n) continue; gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); if (m.cap < b.data.length) { gl.bufferData(gl.ARRAY_BUFFER, b.data.byteLength, gl.DYNAMIC_DRAW); m.cap = b.data.length; } gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.data, 0, b.n * STRIDE); }
     if (sc.groups) this.stow(sc.groups);
     const sun = norm(K.sun), ctr = sc.focus || [0, 2.3, 0], R = sc.shadowR || 4.6;
-    const LVP = mmul(ortho(R, R, 1, 22), lookAt([ctr[0] + sun[0] * 11, ctr[1] + sun[1] * 11, ctr[2] + sun[2] * 11], ctr));
+    const LVP = mmul(ortho(R, R, 1, 22), lookAt([ctr[0] + sun[0] * 11, ctr[1] + sun[1] * 11, ctr[2] + sun[2] * 11], ctr)), grain = this.sh.S / 2;
+    for (const i of [12, 13]) LVP[i] = Math.round(LVP[i] * grain) / grain; // whole texels, so shadows hold still while the view moves
     const U = { uVP: c.VP, uInvVP: c.IVP, uLVP: LVP, uEye: c.eye, uSun: sun, uSunC: K.sunC, uSky: K.sky, uGround: K.ground, uWall: K.wall, uOut1: K.out1, uOut2: K.out2, uRoom: K.room, uWood: K.table, uLight: K.light, uSat: K.sat, uSpan: sc.span || [13.7, 5.2, 0], uPlate: this.plate, uSetTex: this.setTex, uSet: sc.set || [0, 0, 1, 0], uDapple: sc.dapple || 0, uBeam: sc.beam || 0, uLampP: sc.lampP || [0, 0, 0, 0], uLampC: sc.lampC || [0, 0, 0], uPlace: [0, 0, 0, 1], uTime: sc.time, uYaw: sc.yaw || 0, uRimY: sc.rimY ?? -99, uRimR: sc.rimR ?? 1, uBaseR: sc.baseR ?? 1, 'uWallR[0]': sc.wall || BARE, uBow: sc.bow || [0, 0, 0, 0], uBlooms: sc.blooms?.n || 0, 'uBloom[0]': sc.blooms?.a, 'uBloomF[0]': sc.blooms?.f, uNight: K.night, uRain: K.rain, uShadow: this.sh.t, uDisc: sc.disc || 0, uRes: [this.w, this.h] };
     const solid = sc.batches.filter(b => !b.glass), glass = sc.batches.filter(b => b.glass);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
