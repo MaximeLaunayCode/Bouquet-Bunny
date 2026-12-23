@@ -65,7 +65,7 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:400}h3,#tName{font:600 30px
 #toast{position:fixed;z-index:6;left:50%;top:calc(78px + var(--safe-t));transform:translateX(-50%);padding:2px 8px;font-size:19px;opacity:0;transition:opacity .35s;pointer-events:none;text-align:center;width:max-content;max-width:min(340px,86vw)}#toast.on{opacity:1}
 
 #title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:calc(4vh + var(--safe-t)) 20px calc(5vh + var(--safe-b));pointer-events:none;transition:opacity .6s}
-#title h1 img{display:block;width:min(62vw,33vh,300px);height:auto;filter:drop-shadow(0 0 22px #fff9e7) drop-shadow(0 1px 3px #fff7dd)}
+#title h1 img{display:block;width:min(56vw,30vh,272px);height:auto;filter:drop-shadow(0 0 22px #fff9e7) drop-shadow(0 1px 3px #fff7dd)}
 #title p{font:600 min(25px,6.2vw)/1.1 Cav,cursive;margin:10px 0 auto;color:#5d3520;text-shadow:0 1px 2px #fff6cf,0 0 16px #ffe9bc}
 #title div{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
 .big{font-size:24px;line-height:1.1;padding:5px 18px;transition:transform .2s,scale .15s}
@@ -110,7 +110,7 @@ dialog,dialog::backdrop{opacity:0;transition:opacity .22s,display .22s allow-dis
 /* a computer, and a phone on its side */
 @media(min-width:860px) and (min-height:480px){
   #top{inset:22px 26px auto}#toast{top:26px}#wish{right:26px;top:92px}
-  #title{align-items:flex-start;justify-content:center;text-align:left;padding-left:8vw}#title h1 img{width:min(34vw,52vh,460px)}#title p{margin:22px 0 10px;font-size:29px}
+  #title{align-items:flex-start;justify-content:center;text-align:left;padding-left:8vw}#title h1 img{width:min(32vw,48vh,420px)}#title p{margin:22px 0 10px;font-size:29px}
   .sheet:not(.low){top:0;bottom:0;margin:auto;height:max-content}#shelfRow{justify-content:safe center}
 }
 @media(max-height:479px) and (orientation:landscape){#subs button{height:40px}#title{padding-block:16px}#title h1 img{width:40vh}#dock{inset:auto 26px 24px auto;bottom:calc(30px + var(--safe-b))}.tile{height:104px}.tile img{width:40px;height:40px}.tile b{font-size:24px}.card>span,.plots .card small{display:none}#shelfRow{min-height:78px}.card,.plots .card,.plots #shelfRow{height:78px}#places{grid-template-columns:repeat(4,1fr)}.sheet.low{max-width:620px}#toast{top:12px}}
