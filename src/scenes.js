@@ -1,5 +1,6 @@
 // The places of the garden game, ready to draw: their camera, their light and everything standing in them.
-import { paintSetTexture, greenhouse, GREENHOUSE_PLANTS, potSpot, shopfront, SHOP_PLANTS, standSpot, DISPLAY, critter, coins } from './sets.js';
+import { paintSetTexture, greenhouse, GREENHOUSE_PLANTS, potSpot, shopfront, SHOP_PLANTS, standSpot, DISPLAY, coins } from './sets.js';
+import { critter } from './neighbours.js';
 import { FOLK } from './folk.js';
 import { Bouquet } from './bouquet.js';
 import { RIBBONS } from './recipes.js';
@@ -13,8 +14,8 @@ export const CLAY = ['#744b35', '#dd8456', '#ea9a6a'].map(lin), SPROUT = ['#7fa0
 let ready = false;
 // Paint the walls' pictures and build the big models, once, on the first visit.
 export async function prepare(R, room, logo) { if (ready) return; await document.fonts?.load('600 40px Fraunces').catch(() => { }); if (ready) return; ready = true; R.setTex = R.picture(paintSetTexture(room, logo)); build(R, 'greenhouse', greenhouse, 7); }
-const build = (R, id, f, seed) => { if (R.models.has(id)) return; const m = new Mesh(1); f(m, rng(seed)); R.addModel(id, [m.pack()]); };
-export function prepareShop(R) { build(R, 'shopfront', shopfront, 5); build(R, 'coins', coins, 2); for (const f of FOLK) build(R, 'folk:' + f.id, critter(f), 3); }
+const build = (R, id, f, seed, q = 1) => { if (R.models.has(id)) return; const m = new Mesh(q); f(m, rng(seed)); R.addModel(id, [m.pack()]); };
+export function prepareShop(R) { build(R, 'shopfront', shopfront, 5); build(R, 'coins', coins, 2); for (const f of FOLK) build(R, 'folk:' + f.id, critter(f, .036), 3, .62); }
 export const isReady = () => ready;
 
 // A handful of stems growing from one spot. g: how grown, 0 to 1. out(id, stem) receives each stem.
@@ -49,16 +50,16 @@ export function showpiece(b, vase) {
   o = { size: min(DISPLAY, 2.02 / hi, .98 / wd), g: { yaw: .2, batches: B.batches(), rimY: B.rimY, ...B.skirt(), rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], blooms: { ...B.blooms() } } }; shown.set(b, o); return o;
 }
 export const COME = 7, GO = 8; // seconds a buyer takes to walk up, and to leave
-const walk = (st, id, x, z, face, t, going) => st.add('folk:' + id, upright([x, going ? abs(sin(t * 7)) * .09 : 0, z], WHITE, { twist: face + (going ? sin(t * 7) * .07 : sin(t * 1.3) * .05), scale: 1.12 }));
+const walk = (st, id, x, z, face, t, going) => st.add('folk:' + id, upright([x, going ? abs(sin(t * 7)) * .09 : 0, z], WHITE, { twist: -face + (going ? sin(t * 7) * .07 : sin(t * 1.3) * .05), scale: 1.12 }));
 // The buyer of place k, t seconds after the sale (negative: on the way). Returns where the bouquet is while it is carried off.
 export function buyer(st, k, who, t) {
-  if (t < -COME || t > GO) return null; const P = standSpot(k), from = P[0] > 0 || (P[0] === 0 && k > 2) ? 1 : -1, X = P[0] * .8, Z = 2.75, far = from * 9.5;
-  if (t < 0) { const u = smooth(0, 1, (t + COME) / (COME - 1.8)), going = t < -1.8; walk(st, who, lerp(far, X, u), Z, going ? -from * 1.2 : PI - from * .75, t, going); return null; }
-  const wait = 1.1, u = max(0, (t - wait) / (GO - wait)), going = u > 0, x = lerp(X, far, u * u * .4 + u * .6), face = going ? from * 1.1 : from * .25; walk(st, who, x, Z, face, t, going); const lift = smooth(0, .7, t), h = going ? abs(sin(t * 7)) * .09 : 0; return [[lerp(P[0], x + sin(face) * .42, lift), lerp(P[1], .36 + h, lift) + sin(lift * PI) * .3, lerp(P[2], Z + cos(face) * .42, lift)], lerp(1, .5, lift)];
+  if (t < -COME || t > GO) return null; const P = standSpot(k), from = P[0] > 0 || (P[0] === 0 && k > 2) ? 1 : -1, X = P[0] * .7, far = from * 9.5, way = x => 2.7 + 1.3 * smooth(1.33, 1.8, abs(x)); // they step around the sign and the letter box
+  if (t < 0) { const u = smooth(0, 1, (t + COME) / (COME - 1.8)), going = t < -1.8; walk(st, who, lerp(far, X, u), way(lerp(far, X, u)), going ? -from * 1.2 : PI - from * .75, t, going); return null; }
+  const wait = 1.1, u = max(0, (t - wait) / (GO - wait)), going = u > 0, x = lerp(X, far, u * u * .4 + u * .6), face = going ? from * 1.1 : from * .25, Z = way(x); walk(st, who, x, Z, face, t, going); const lift = smooth(0, .7, t), h = going ? abs(sin(t * 7)) * .09 : 0; return [[lerp(P[0], x + sin(face) * .42, lift), lerp(P[1], .36 + h, lift) + sin(lift * PI) * .3, lerp(P[2], Z + cos(face) * .42, lift)], lerp(1, .5, lift)];
 }
 // Somebody strolls past now and then, stops to admire the shelves and walks on.
 export function passer(st, now, busy) {
-  const L = 26, slot = Math.floor(now / 1000 / L), t = now / 1000 - slot * L, h = (slot * 7919) % 97, id = FOLK[h % 6].id, dir = h % 2 ? 1 : -1; if (busy.includes(id) || t > 19) return; const stop = (h % 5 - 2) * .9, a = 6.5, b = 12, Z = 3.75, going = t < a || t > b;
+  const L = 26, slot = Math.floor(now / 1000 / L), t = now / 1000 - slot * L, h = (slot * 7919) % 97, id = FOLK[h % 6].id, dir = h % 2 ? 1 : -1; if (busy.includes(id) || t > 19) return; const stop = (h % 5 - 2) * .9, a = 6.5, b = 12, Z = 4.8, going = t < a || t > b;
   const x = t < a ? lerp(-dir * 9.5, stop, t / a) : t < b ? stop : lerp(stop, dir * 9.5, (t - b) / 7); walk(st, id, x, Z, going ? dir * 1.15 : PI * dir * .82, t, going);
 }
 export { potSpot, standSpot };

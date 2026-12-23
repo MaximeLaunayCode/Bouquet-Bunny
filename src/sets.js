@@ -1,6 +1,6 @@
 // The places of the growing game, built plank by plank: a greenhouse to grow in.
 // The garden behind them is cut from the panes of the painted room, so every place shares one light.
-import { kit, spline, vec } from './garden.js';
+import { kit, spline } from './garden.js';
 import { PAT } from './mesh.js';
 import { TAU, clamp, lerp, norm, sub, len } from './math.js';
 
@@ -184,24 +184,6 @@ function mailbox(k, p, s) { k.m.at(p, UP, PI, s, () => {
 }); }
 function board(k, p, s) { k.m.at(p, UP, PI + .28, s, () => { for (const h of [1, -1]) { k.m.at([0, 0, h * .30], [0, 1, -h * .22], h > 0 ? PI : 0, 1, () => { for (const x of [-.44, .44]) k.box([x, .68, 0], [.045, .68, .035], k.wood(HONEY, 1)); for (const y of [.16, 1.3]) k.box([0, y, 0], [.46, .05, .035], k.wood(HONEY, 0)); k.box([0, .73, 0], [.40, .54, .015], { c: '#4d5a50' }); if (h > 0) k.print(CHALK, flat(-.40, .40, .22, 1.24, .02)); }); } }); }
 function wreath(k, r, p, R) { for (let i = 0; i < 64; i++) { const a = i / 64 * TAU, q = [p[0] + sin(a) * R, p[1] + cos(a) * R, p[2]]; k.leaf(q, [sin(a) * .5 + cos(a), cos(a) * .5 - sin(a), .3 + r() * .5], .24 + r() * .1, .09, LEAF[i % 4], r() * 3, .2, .6, true); } for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .3, q = [p[0] + sin(a) * R, p[1] + cos(a) * R, p[2] + .12], c = ['#f2a0a8', '#fff2dc', '#f7c65e'][i % 3]; for (let j = 0; j < 5; j++) { const b = j / 5 * TAU; k.ball([q[0] + sin(b) * .065, q[1] + cos(b) * .065, q[2]], .055, .055, .025, c, UP, 8, 5); } k.ball([q[0], q[1], q[2] + .03], .035, .035, .025, i % 3 === 2 ? '#a8663a' : '#ffcf5a', UP, 8, 5); } }
-
-/* ---------- the neighbours: small plush animals who write, visit and buy ---------- */
-// f fur, b belly and muzzle, s scarf, e kind of ear, n nose
-export function critter(o) { return (m, r) => { const k = shop(m, r); m.at([0, 0, 0], UP, PI, 1, () => {
-  const { f, b, s, e, n = '#6a4030' } = o, z = PAT.paint, dark = '#533629', blob = (p, h, c, w = 26, q = 18) => k.ball(p, ...h, c, UP, w, q, z);
-  for (const h of [-1, 1]) { blob([h * .15, .07, .09], [.125, .075, .17], f, 14, 10); }
-  k.grid(36, 24, (u, v) => { const a = u * TAU, y = v, R = .335 * sin(PI * (.10 + .86 * y)) ** .62 * (1.08 - .34 * y); const front = cos(a); return [[sin(a) * R, .06 + y * .66, cos(a) * R * .92], front > .55 && y > .10 && y < .80 ? b : f, .82 + .18 * v]; }, z);
-  for (const h of [-1, 1]) k.m.at([h * .27, .54, .05], norm([h * .55, -1, .55]), 0, 1, () => blob([0, .15, 0], [.082, .20, .082], f, 14, 12));
-  const Y = .98; blob([0, Y, 0], [.36, .325, .325], f, 34, 24); blob([0, Y - .10, .25], [.165, .115, .115], b, 20, 14); blob([0, Y - .045, .355], [.042, .030, .026], n, 12, 8);
-  for (const h of [-1, 1]) { blob([h * .145, Y + .035, .295], [.034, .044, .022], dark, 12, 9); blob([h * .137, Y + .053, .315], [.011, .012, .006], '#fff', 6, 5); blob([h * .235, Y - .065, .225], [.056, .034, .03], '#f3a08c', 10, 7); }
-  for (const h of [-1, 1]) {
-    if (e === 'long') k.m.at([h * .14, Y + .24, -.02], norm([h * .20, 1, -.06]), PI, 1, () => { blob([0, .25, 0], [.092, .33, .055], f, 18, 16); blob([0, .25, .034], [.052, .25, .034], '#f4b7ad', 14, 12); });
-    if (e === 'round') { blob([h * .26, Y + .26, 0], [.125, .125, .075], f, 18, 12); blob([h * .26, Y + .26, .05], [.075, .075, .04], b, 14, 10); }
-    if (e === 'point') { k.grid(20, 8, (u, v) => { const a = u * TAU, R = .125 * (1 - v) ** .8; return [[h * .20 + sin(a) * R + h * .04 * v, Y + .20 + v * .27, cos(a) * R * .5], v > .7 && o.tip ? o.tip : f]; }, z); k.grid(8, 5, (u, v) => { const R = .07 * (1 - v); return [[h * .20 + (u - .5) * 2 * R + h * .035 * v, Y + .235 + v * .17, .066 - v * .05], '#f4b7ad']; }, z); }
-  }
-  if (e === 'long') blob([0, .20, -.32], [.12, .12, .11], b, 14, 10); if (e === 'point') k.grid(14, 22, (u, v) => { const a = u * TAU, R = (o.bush || .075) * sin(PI * (.12 + .86 * v)) ** .6; return [[.10 + .32 * sin(v * 1.9) + cos(a) * R, .16 + .52 * v * v + sin(a) * R * .6, -.30 - .16 * sin(v * 2.4) + sin(a) * R], v > .75 ? o.tip || b : f]; }, z);
-  k.grid(36, 10, (u, v) => { const a = u * TAU, R = .245 + .055 * cos(v * TAU); return [[sin(a) * R, .705 + .065 * sin(v * TAU) + .012 * sin(a * 5), cos(a) * R * .95], sin(a * 9) > .8 ? '#fff4de' : s, .92 + .08 * sin(v * TAU)]; }, PAT.burlap); k.m.at([.13, .69, .25], norm([.12, -1, .25]), 0, 1, () => k.box([0, .16, 0], [.065, .16, .025], { c: s, pat: PAT.burlap }, { b: .02 }));
-}); }; }
 
 // growing things that only decorate: [species, colour, position, scale, stems, height]
 export const GREENHOUSE_PLANTS = [['monstera', 0, [-7.6, 0, -.9], 1.5, 5, 3.2], ['fern', 0, [-3.9, 0, -1.7], 1.2, 6, 2.1], ['delphinium', 0, [7.9, 0, -.6], 1.15, 5, 3.4], ['hydrangea', 0, [3.55, 0, -1.6], 1, 4, 2.0], ['lavender', 0, [6.75, 2.08, .5], .55, 5, 1.0], ['daisy', 0, [5.05, 2.08, .25], .5, 4, .85]];

@@ -1,35 +1,40 @@
-// The neighbours as smooth little toys, in the style of the game's first ones: same colours, same simple face, softer shapes.
+// The neighbours: smooth little toys who write, visit and buy.
 // Bodies are soft unions of rounded shapes, turned into one surface when the game starts. x right, y up, z front.
-import { TAU, rng, lin, norm, sub, cross, clamp } from '../src/math.js';
-import { PAT } from '../src/mesh.js';
-import { kit } from '../src/garden.js';
+import { TAU, lin, norm, sub, cross, clamp } from './math.js';
+import { PAT } from './mesh.js';
+import { kit } from './garden.js';
 
 const { sin, cos, abs, min, max, hypot, sqrt, PI } = Math, UP = [0, 1, 0];
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const ell = (x, y, z, c, r) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k = hypot(a, b, d); return k * (k - 1) / (hypot(a / r[0], b / r[1], d / r[2]) + 1e-9); };
+const ell = (x, y, z, c, r) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k = sqrt(a * a + b * b + d * d), e = a / r[0], g = b / r[1], h = d / r[2]; return k * (k - 1) / (sqrt(e * e + g * g + h * h) + 1e-9); };
 const cap = (x, y, z, a, b, ra, rb, f = 1) => { const d = [b[0] - a[0], b[1] - a[1], (b[2] - a[2]) * f], p = [x - a[0], y - a[1], (z - a[2]) * f], t = clamp((p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)); return hypot(p[0] - d[0] * t, p[1] - d[1] * t, p[2] - d[2] * t) - ra - (rb - ra) * t; };
 const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
 
 // Naive surface nets: one vertex per crossed cell, then settled onto the exact surface.
 function skin(f, lo, hi, h) {
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / h) + 1), [X, Y, Z] = n, at = (i, j, k) => (k * Y + j) * X + i, D = new Float32Array(X * Y * Z), id = new Int32Array(X * Y * Z).fill(-1), V = [], N = [], F = [];
-  for (let k = 0; k < Z; k++) for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) D[at(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  const B = 4, far = h * B * 1.5; // blocks far from the surface are filled without looking closer
+  for (let K = 0; K < Z; K += B) for (let J = 0; J < Y; J += B) for (let Q = 0; Q < X; Q += B) {
+    const m = f(lo[0] + (Q + 1.5) * h, lo[1] + (J + 1.5) * h, lo[2] + (K + 1.5) * h), skip = abs(m) > far;
+    for (let k = K; k < min(Z, K + B); k++) for (let j = J; j < min(Y, J + B); j++) for (let i = Q; i < min(X, Q + B); i++) D[at(i, j, k)] = skip ? m : f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  }
   const g = (p, e = .003) => [f(p[0] + e, p[1], p[2]) - f(p[0] - e, p[1], p[2]), f(p[0], p[1] + e, p[2]) - f(p[0], p[1] - e, p[2]), f(p[0], p[1], p[2] + e) - f(p[0], p[1], p[2] - e)].map(v => v / 2 / e);
   for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) for (let i = 0; i < X - 1; i++) {
+    const o = at(i, j, k), w = D[o] < 0; if (D[o + 1] < 0 === w && D[o + X] < 0 === w && D[o + X + 1] < 0 === w && D[o + X * Y] < 0 === w && D[o + X * Y + 1] < 0 === w && D[o + X * Y + X] < 0 === w && D[o + X * Y + X + 1] < 0 === w) continue;
     let s = 0, p = [0, 0, 0]; const c = q => [i + (q & 1), j + (q >> 1 & 1), k + (q >> 2)];
     for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) if (!(a & b)) { const u = c(a), v = c(a | b), d = D[at(...u)], e = D[at(...v)]; if (d < 0 !== e < 0) { const t = d / (d - e); s++; for (let q = 0; q < 3; q++) p[q] += u[q] + (v[q] - u[q]) * t; } }
-    if (!s) continue; p = p.map((v, q) => lo[q] + v / s * h); for (let r = 0; r < 2; r++) { const G = g(p), l = G[0] ** 2 + G[1] ** 2 + G[2] ** 2 + 1e-6, d = f(...p); p = p.map((v, q) => v - G[q] * d / l); } id[at(i, j, k)] = V.length; V.push(p); N.push(norm(g(p)));
+    p = p.map((v, q) => lo[q] + v / s * h); for (let r = 0; r < 2; r++) { const G = g(p), l = G[0] ** 2 + G[1] ** 2 + G[2] ** 2 + 1e-6, d = f(...p); p = p.map((v, q) => v - G[q] * d / l); } id[at(i, j, k)] = V.length; V.push(p); N.push(norm(g(p)));
   }
   for (let k = 1; k < Z - 1; k++) for (let j = 1; j < Y - 1; j++) for (let i = 1; i < X - 1; i++) { const d = D[at(i, j, k)] < 0;
     if (d !== D[at(i + 1, j, k)] < 0) F.push([at(i, j - 1, k - 1), at(i, j, k - 1), at(i, j, k), at(i, j - 1, k)]); if (d !== D[at(i, j + 1, k)] < 0) F.push([at(i - 1, j, k - 1), at(i, j, k - 1), at(i, j, k), at(i - 1, j, k)]); if (d !== D[at(i, j, k + 1)] < 0) F.push([at(i - 1, j - 1, k), at(i, j - 1, k), at(i, j, k), at(i - 1, j, k)]); }
   return { V, N, F: F.map(q => q.map(c => id[c])) };
 }
 
-// o: a neighbour from folk.js. cute: 0 keeps the first proportions, 1 gives a larger head and larger, lower eyes.
-export const toy = (o, cute = 0) => (m, r) => {
-  const k = kit(m, r), { f, b, s, e, n = '#6a4030' } = o, z = PAT.paint, dark = '#4a2c24', mix = (a, c) => a + (c - a) * cute, C = c => lin(c).map(v => v ** (1 / 2.2));
-  const hy = mix(.935, .895), hx = mix(.385, .43), hh = mix(.335, .355), hz = mix(.335, .36), long = e === 'long', round = e === 'round', point = e === 'point', top = hy + hh;
-  const head = (x, y, w) => join(ell(x, y, w, [0, hy, 0], [hx, hh, hz]), ell(x, y, w, [.17, hy - .10, .08], [mix(.19, .23), .175, .21]), .16);
+// o: a neighbour from folk.js (f fur, b belly and muzzle, s scarf, e kind of ear, n nose). cell: how fine the body is, smaller for close-ups.
+export const critter = (o, cell = .024) => (m, r) => {
+  const k = kit(m, r), { f, b, s, e, n = '#6a4030' } = o, z = PAT.paint, dark = '#4a2c24', C = c => lin(c).map(v => v ** (1 / 2.2));
+  const hy = .935, hx = .385, hh = .335, hz = .335, long = e === 'long', round = e === 'round', point = e === 'point', top = hy + hh;
+  const head = (x, y, w) => join(ell(x, y, w, [0, hy, 0], [hx, hh, hz]), ell(x, y, w, [.17, hy - .10, .08], [.19, .175, .21]), .16);
   const body = (x, y, w) => { let d = join(ell(x, y, w, [0, .27, 0], [.272, .245, .24]), ell(x, y, w, [0, .47, 0], [.20, .17, .17]), .16); d = join(d, ell(x, y, w, [.135, .062, .10], [.115, .068, .155]), .045); d = join(d, cap(x, y, w, [.185, .485, .02], [.300, .275, .10], .056, .082), .028); return long ? join(d, ell(x, y, w, [0, .21, -.255], [.11, .11, .10]), .03) : d; };
   // a long ear is one leaf shape, leaning outwards: its own axes are q (across) and l (along)
   const lean = .17, EC = [.185, top + .235], leaf = (x, y) => [(x - EC[0]) * cos(lean) - (y - EC[1]) * sin(lean), (x - EC[0]) * sin(lean) + (y - EC[1]) * cos(lean)];
@@ -38,18 +43,18 @@ export const toy = (o, cute = 0) => (m, r) => {
   const fur = C(f), pale = C(b), tip = o.tip && C(o.tip), blend = (a, c, t) => a.map((v, i) => v + (c[i] - v) * t);
   const blob = (p, h, c, d = UP, w = 26, q = 18, shine) => k.ball(p, ...h, c, d, w, q, z);
   m.at([0, 0, 0], UP, PI, 1, () => {
-    surf((x, y, w) => body(abs(x), y, w), [-.45, -.03, -.40], [.45, .70, .36], .024, p => blend(fur, pale, ss(1.08, .94, hypot(p[0] / .185, (p[1] - .30) / .215)) * ss(.02, .08, p[2])));
-    surf((x, y, w) => { const a = abs(x); return join(head(a, y, w), ear(a, y, w), .045); }, [-.52, .48, -.42], [.52, long ? top + .60 : top + .22, .44], .024, p => tip && point ? blend(fur, tip, ss(hy + hh * 1.12, hy + hh * 1.20, p[1])) : fur);
-    const front = (x, y, F = head) => { let a = 0, c = .6; for (let i = 0; i < 24; i++) { const q = (a + c) / 2; F(abs(x), y, q) < 0 ? a = q : c = q; } return a; }, facing = (x, y, F = head) => { const h = .01, p = [x, y, front(x, y, F)]; return norm(cross(sub([x + h, y, front(x + h, y, F)], p), sub([x, y + h, front(x, y + h, F)], p))); };
+    surf((x, y, w) => body(abs(x), y, w), [-.45, -.03, -.40], [.45, .70, .36], cell, p => blend(fur, pale, ss(1.08, .94, hypot(p[0] / .185, (p[1] - .30) / .215)) * ss(.02, .08, p[2])));
+    surf((x, y, w) => { const a = abs(x); return join(head(a, y, w), ear(a, y, w), .045); }, [-.52, .48, -.42], [.52, long ? top + .60 : top + .22, .44], cell, p => tip && point ? blend(fur, tip, ss(hy + hh * 1.12, hy + hh * 1.20, p[1])) : fur);
+    const front = (x, y, F = head) => { let a = 0, c = .6; for (let i = 0; i < 13; i++) { const q = (a + c) / 2; F(abs(x), y, q) < 0 ? a = q : c = q; } return a; }, facing = (x, y, F = head) => { const h = .01, p = [x, y, front(x, y, F)]; return norm(cross(sub([x + h, y, front(x + h, y, F)], p), sub([x, y + h, front(x, y + h, F)], p))); };
     // face: a soft muzzle, a button nose, a small smile, simple shiny eyes and rosy cheeks
-    const my = hy - mix(.105, .10), mz = front(0, my) - .035, mr = [mix(.150, .135), mix(.103, .092), .095]; blob([0, my, mz], mr, b, UP, 34, 24); const out = (x, y) => mz + mr[2] * sqrt(max(0, 1 - (x / mr[0]) ** 2 - ((y - my) / mr[1]) ** 2));
+    const my = hy - .105, mz = front(0, my) - .035, mr = [.150, .103, .095]; blob([0, my, mz], mr, b, UP, 34, 24); const out = (x, y) => mz + mr[2] * sqrt(max(0, 1 - (x / mr[0]) ** 2 - ((y - my) / mr[1]) ** 2));
     blob([0, my + .050, out(0, my + .05) + .008], [.037, .026, .022], n, UP, 16, 12);
     const line = pts => { for (let i = 1; i < pts.length; i++) { const [p, q] = [pts[i - 1], pts[i]].map(([x, y]) => [x, y, out(x, y) + .001]); k.rod(p, q, .0058, dark, .0058, 7, 1, z); k.ball(q, .0058, .0058, .0058, dark, UP, 7, 5, z); } };
     line([[0, my + .03], [0, my - .004]]); for (const h of [-1, 1]) line([...Array(7)].map((_, i) => { const t = i / 6; return [h * t * .046, my - .004 - .020 * sin(t * PI * .80)]; }));
     for (const h of [-1, 1]) {
-      const x = h * mix(.158, .185), y = hy + mix(.012, -.012), g = mix(1, 1.32), d = facing(x, y), w = front(x, y), ex = [.040 * g, .021, .052 * g]; blob([x, y, w], ex, dark, d, 22, 16);
+      const x = h * .158, y = hy + .012, g = 1, d = facing(x, y), w = front(x, y), ex = [.040 * g, .021, .052 * g]; blob([x, y, w], ex, dark, d, 22, 16);
       const right = norm(cross(UP, d)), u = cross(d, right), on = (a, c, l) => [0, 1, 2].map(i => [x, y, w][i] + right[i] * a * g + u[i] * c * g + d[i] * l); blob(on(-.011, .019, .0185), [.0125 * g, .004, .0135 * g], '#fff', d, 12, 8); blob(on(.013, -.018, .018), [.006 * g, .003, .006 * g], '#fff', d, 10, 6);
-      const cx = h * mix(.262, .295), cy = hy - mix(.092, .10); blob([cx, cy, front(cx, cy)], [.058, .010, .040], '#f5a79c', facing(cx, cy), 22, 12);
+      const cx = h * .262, cy = hy - .092; blob([cx, cy, front(cx, cy)], [.058, .010, .040], '#f5a79c', facing(cx, cy), 22, 12);
       if (long) k.grid(16, 30, (p, v) => { const a = p * 2 - 1, l = -.185 + .43 * v, q = a * .050 * sin(PI * v) ** .7, X = EC[0] + q * cos(lean) + l * sin(lean), y = EC[1] - q * sin(lean) + l * cos(lean); return [[h * X, y, front(X, y, ear) + .004 - .007 * a * a], '#f6b9b2', .98]; }, z);
       if (round) { const c = [h * hx * .70, hy + hh * .80]; blob([c[0], c[1] + .004, .050], [.078, .078, .030], b, UP, 22, 16); }
       if (point) k.grid(14, 12, (p, v) => { const a = p * 2 - 1, y = hy + hh * .90 + v * hh * .36, X = hx * .565 + hx * .10 * v + a * .062 * (1 - v) ** .8, w = front(X, y, ear); return [[h * X, y, w + .004 - .006 * a * a], '#f6b9b2', .98]; }, z);

@@ -44,7 +44,8 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 | `src/looks.js`, `recipes.js` | Times of day, ready-made bouquets, prompts, ribbons |
 | `src/grow.js` | The garden's rules and all its numbers: seeds, times, prices, shop, letters, levels. No drawing |
 | `src/plot.js` | The garden on screen: greenhouse, shop and letters, purse |
-| `src/sets.js`, `scenes.js` | The greenhouse, the shop front and the neighbours, and how they are framed, lit and moved |
+| `src/sets.js`, `scenes.js` | The greenhouse and the shop front, and how they and the neighbours are framed, lit and moved |
+| `src/neighbours.js` | The neighbours' bodies, faces and scarves |
 | `src/folk.js` | Who the neighbours are and what they write |
 | `src/cards.js`, `cardview.js` | Greeting cards: relief, gold foil, opening and handwriting |
 | `src/scrapbook.js`, `paper.js` | The menus' stickers: how trays use them, and how they are drawn |
