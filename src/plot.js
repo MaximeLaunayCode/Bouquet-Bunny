@@ -150,7 +150,7 @@ export function createPlot(a) { // a: what main.js lends us
     if (!drag) { const t = walks() ? walkTo : clamp(walkTo, -room(), room()); walk += (t - walk) * ease; if (abs(t - walk) < .002) walk = t; } view.x = walk; view.half = setCam(R, 'greenhouse', { w, h, wide: side, bench: bench + up, top: .075, closer }, lean, walk); drawBays(); }
   // Walking along the greenhouse. A phone shows one place at a time and stops at each. A wide screen shows them all.
   const { abs, round } = Math, walks = () => view.half < 5.2, room = () => Math.max(0, walks() ? bayX(2) : ALL - view.half);
-  function visit(b) { b = clamp(b, 0, 2); if (b !== bay) a.tray(false); bay = b; walkTo = bayX(bay); drawLabels(true); }
+  function visit(b) { b = clamp(b, 0, 2); if (b !== bay) { a.tray(false); quiet(); } bay = b; walkTo = bayX(bay); drawLabels(true); }
   function settle() { // let go: on to the next place, or back to this one
     if (!drag) return; const d = drag; drag = null; if (!walks()) { walkTo = walk; return; } const v = performance.now() - d.t < 90 ? d.v : 0, on = walk + v * 180 - bayX(d.bay); a.snd.tick(); visit(abs(on) > .22 * bayX(2) ? d.bay + Math.sign(on) : d.bay);
   }
