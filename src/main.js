@@ -246,7 +246,8 @@ function draw(dt, keepShadow) {
   R.render({ batches: bs, blooms: B.blooms(), look, time: B.t, yaw: cam.yaw, rimY: B.rimY, ...B.skirt(), rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], room: true, disc: B.vase.foot, span: cam.span, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [.66 * k * fl, .50 * k * fl, .30 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
 }
 const quality = new Quality(coarse ? 1 : 0); let tick = 0;
-function fit() { const [d, ao, fine] = LEVELS[quality.level], r = Math.min(devicePixelRatio || 1, d), w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r)); R.opts.ao = !!ao; R.opts.fine = !!fine; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } R.size(w, h); }
+// While the view glides past, fewer pixels do: nobody sees them, and the walk stays smooth. They are back as it slows down.
+function fit() { const [d, ao, fine] = LEVELS[quality.level], r = Math.min(devicePixelRatio || 1, d), w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r)); R.opts.ao = !!ao; R.opts.fine = !!fine; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const k = coarse && grow.plots() && !titled && grow.moving() ? Math.min(1, 1.4 / r) : 1; R.size(Math.round(w * k), Math.round(h * k), coarse); }
 let last = 0, odd = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (holdRender || document.hidden) { last = now; return; } const raw = now - last;
@@ -256,7 +257,7 @@ function frame(now) {
   if (lookT < 1) { lookT = Math.min(1, lookT + dt / 1.6); const e = lookT * lookT * (3 - 2 * lookT); look = blend(lookFrom, LOOKS[lookId], e); }
   if (titled && !calm) cam.yaw += dt * .12; else if (mode !== 'turn') { cam.yaw += cam.vy * dt; cam.vy *= Math.exp(-dt * 3); }
   if (hold) { if ((titled || !grow.plots() || grow.prepared()) && !--hold) lift(); } else if (arrive) arrive = Math.max(0, arrive - dt / 1.5);
-  if (grow.plots() && !titled) { if (lookT >= 1 && grow.still(lookId)) return; B.t += dt; fit(); return drawPots(dt, LEVELS[quality.level][3] && (tick ^= 1)); }
+  if (grow.plots() && !titled) { if (lookT >= 1 && grow.still(lookId)) return; B.t += dt; fit(); return drawPots(Math.min(.1, raw / 1000), LEVELS[quality.level][3] && (tick ^= 1)); }
   B.step(dt, held); fit(); aim(cv.width, cv.height, false, dt); draw(dt, LEVELS[quality.level][3] && (tick ^= 1));
 }
 
