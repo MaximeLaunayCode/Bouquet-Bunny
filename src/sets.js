@@ -9,7 +9,7 @@ export const SET_TEX = [1600, 2048], GARDEN_H = 950;
 
 /* ---------- printed things: the garden outside, labels and signs ---------- */
 const PANES = [[232, 2, 268, 186], [536, 2, 286, 186], [859, 2, 238, 186], [232, 224, 268, 276], [536, 224, 286, 276], [859, 224, 238, 276]];
-export function paintSetTexture(room) {
+export function paintSetTexture(room, logo) {
   const c = document.createElement('canvas'), x = c.getContext('2d'); [c.width, c.height] = SET_TEX; x.fillStyle = '#e9e2a0'; x.fillRect(0, 0, 1600, GARDEN_H);
   const t = document.createElement('canvas'), y = t.getContext('2d'), F = 60; // panes, enlarged until they meet and blended at the seams
   PANES.forEach(([a, b, w, h], i) => {
@@ -30,7 +30,7 @@ export function paintSetTexture(room) {
   x.drawImage(room, 1215, 0, 371, 600, 390, 1380, 383, 620); x.save(); x.translate(380, 0); x.scale(-1, 1); x.drawImage(room, 1215, 0, 371, 600, 0, 1380, 383, 620); x.restore();
   for (const [X, Y, R, c1] of [[380, 1560, 330, '#fff0b8d0'], [120, 1480, 200, '#ffe3a070'], [650, 1480, 200, '#ffe3a070']]) { g = x.createRadialGradient(X, Y, 0, X, Y, R); g.addColorStop(0, c1); g.addColorStop(1, '#ffe3a000'); x.fillStyle = g; x.fillRect(...I); } x.restore();
   // the sign (780,1380) 820x230
-  x.fillStyle = '#fff3dc'; x.fillRect(780, 1380, 820, 230); x.strokeStyle = '#d9808a'; x.lineWidth = 7; x.strokeRect(800, 1400, 780, 190); type('Bloomroom', 112, 1244, 1530, '#58362c'); flower(880, 1494, 44, '#e97383', '#ffdb72');
+  x.fillStyle = '#fff3dc'; x.fillRect(780, 1380, 820, 230); x.strokeStyle = '#d9808a'; x.lineWidth = 7; x.strokeRect(800, 1400, 780, 190); x.drawImage(logo[0], 824, 1412, 178, 178 * logo[0].height / logo[0].width); x.drawImage(logo[1], 1012, 1456, 544, 544 * logo[1].height / logo[1].width);
   // chalkboard (780,1630) 330x410
   x.fillStyle = '#4d5a50'; x.fillRect(780, 1630, 330, 410); type('Fresh', 74, 945, 1722, '#fff6e2'); type('today', 74, 945, 1790, '#fff6e2'); flower(945, 1890, 58, '#f6b6b6', '#ffdb72'); x.strokeStyle = '#b9d29a'; x.lineWidth = 7; x.beginPath(); x.moveTo(945, 1940); x.lineTo(945, 2015); x.stroke(); x.fillStyle = '#b9d29a'; x.beginPath(); x.ellipse(975, 1985, 30, 13, -.5, 0, TAU); x.fill();
   // envelope (1130,1630) 300x200

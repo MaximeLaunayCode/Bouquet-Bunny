@@ -61,6 +61,17 @@ vec3 dodge(vec3 p, float own, float pad){
   int n=int(uBlooms+.5); for(int i=0;i<n;i++){ vec4 b=uBloom[i], f=uBloomF[i]; float r=b.w+pad; vec3 d=p-b.xyz; float l2=dot(d,d);
     if(l2<r*r&&abs(f.w-own)>1e-4){ d-=f.xyz*(r-sqrt(l2)); p=b.xyz+d*(r/max(length(d),1e-3)); } }
   return p; }
+// The vase's outer radius every twelfth of a unit, and the bow: size, height, reach, tied or not.
+uniform float uWallR[32]; uniform vec4 uBow;
+vec3 around(vec3 p, vec3 c, vec3 h, vec3 f){ vec3 e=(p-c)/h; float l=length(e); if(l>=1.) return p; e+=f*(1.-l)*1.6; return c+h*e/max(length(e),1e-3); }
+// Lay leaves and stems over the outside of the vase and in front of the bow, not through them.
+vec3 drape(vec3 p){
+  if(uWallR[1]<=0.) return p; float y=clamp(p.y*12.,0.,30.); int i=int(y); float s=uBow.x;
+  float w=max(uWallR[i],uWallR[i+1]); if(uBow.w>.5) w=max(w,(uBow.z-.19*s+.09)*step(abs(p.y-uBow.y),.2*s));
+  float r=length(p.xz); if(r<w&&p.y<uRimY) p.xz*=mix(1.,w/max(r,1e-3),smoothstep(uRimY,uRimY-.06,p.y));
+  if(uBow.w>.5){ for(float h=-1.;h<2.;h+=2.) p=around(p,vec3(h*.34*s,uBow.y-.52*s,uBow.z+.2*s),vec3(.36,.82,.3)*s,vec3(h*.2,0.,1.));
+    p=around(p,vec3(0.,uBow.y+.08*s,uBow.z),vec3(.92,.46,.42)*s,vec3(0.,.3,1.)); }
+  return p; }
 void bend(out vec3 P, out vec3 N){
   float sc=i1.w, seed=i2.w; vec3 p=aP*sc, n=aN;
   float pat=float(aM.x);
@@ -74,6 +85,7 @@ void bend(out vec3 P, out vec3 N){
   float s=1.-t; vec3 a=i0.xyz,b=i1.xyz,c=i2.xyz,d=i3.xyz;
   vec3 q=a*s*s*s+3.*b*s*s*t+3.*c*s*t*t+d*t*t*t;
   if(tm>0.&&uBlooms>.5) q=mix(q,dodge(q,seed,.02),smoothstep(tm+.02,tm+.22,t));
+  if(tm>0.) q=mix(q,drape(q),smoothstep(tm+.02,tm+.15,t));
   vec3 T=normalize((b-a)*s*s+2.*(c-b)*s*t+(d-c)*t*t+vec3(0,1e-5,0));
   vec3 X=normalize(i4.xyz-T*dot(T,i4.xyz)), Z=cross(X,T);
   float k=cut<0.?0.:1.;
@@ -81,6 +93,7 @@ void bend(out vec3 P, out vec3 N){
     float r=length(q.xz); if(t<tm){ float m=mix(uBaseR,uRimR,clamp(q.y/uRimY,0.,1.))*.84; if(r>m) q.xz*=m/r; }
     if(pat!=3.&&pat!=20.) k*=mix(max(smoothstep(uRimY-.08,uRimY+.38,q.y),smoothstep(uRimR*.9,uRimR*1.35,r)),1.,smoothstep(.8,.93,t)); }
   P=q+(X*p.x+Z*p.z)*k+T*max(p.y,0.); if(tm>0.&&uBlooms>.5&&(airy||(aP.y<0.&&(pat==2.||pat==6.||pat==19.)))) P=mix(P,dodge(P,seed,.015),smoothstep(tm+.02,tm+.2,t)); N=normalize(X*n.x+T*n.y+Z*n.z);
+  if(tm>0.&&aP.y<0.) P=mix(P,drape(P),smoothstep(tm+.02,tm+.12,t));
   float cy=cos(uYaw),sy=sin(uYaw); P.xz=mat2(cy,-sy,sy,cy)*P.xz; N.xz=mat2(cy,-sy,sy,cy)*N.xz; P=P*uPlace.w+uPlace.xyz;
 }
 `;

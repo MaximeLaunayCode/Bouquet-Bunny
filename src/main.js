@@ -25,10 +25,9 @@ const label = (id, k, n) => { $(id).innerHTML = icon(IC[k]) + (n ? `<span>${n}</
 for (const l of [['bHome', 'house'], ['bUndo', 'undo'], ['bRedo', 'redo'], ['bLook', 'morning', 'Light'], ['bSound', 'on', 'Sound'], ['bPhoto', 'photo', 'Photo'], ['bShelf', 'shelf', 'Saved'], ['mark', 'leave', 'Title']]) label(...l);
 for (const [a, n] of [['col', 'Colour'], ['copy', 'One more'], ['del', 'Remove']]) document.querySelector(`#tBtns [data-a=${a}]`).innerHTML = (a === 'col' ? '<i class="pal"></i>' : icon(IC[a])) + `<span>${n}</span>`;
 document.querySelectorAll('.x').forEach(b => b.innerHTML = icon(IC.x));
-$('ldBloom').innerHTML = [...Array(8)].map((_, i) => `<ellipse cx="60" cy="40" rx="12" ry="22" fill="#e97383" transform="rotate(${i * 45} 60 66)"/>`).join('') + '<circle cx="60" cy="66" r="13" fill="#ffdb72"/>';
 
 const B = new Bouquet(), snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let R, roomPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, holdRender = true, tray = false, rest = 0;
+let R, roomPic, logoPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, holdRender = true, tray = false, rest = 0;
 const cam = { yaw: .2, pitch: .2, zoom: 1, vy: 0, tyaw: null, dist: 11, shift: [0, 0] }, thumbs = {}, petals = [];
 
 /* ---------- saving & undo ---------- */
@@ -166,7 +165,7 @@ addEventListener('keydown', e => {
 
 /* ---------- menu, shelf, ideas, photo ---------- */
 $('bHome').onclick = () => { snd.start(); snd.tick(); select(null); setTray(false); showWish(false); drawMenu(); $('menu').showModal(); };
-function drawMenu() { const l = grow.on ? grow.menu() : []; $('purse').hidden = $('places').hidden = !grow.on; $('bShelf').hidden = grow.on; $('bPhoto').hidden = !table(); $('places').innerHTML = l.map((p, i) => `<button class="tile t${i}" data-go="${p.id}"${p.on ? ' aria-current="true"' : ''}>${sticker('t-' + p.id)}<b>${p.name}</b><small>${p.sub}</small>${p.n ? `<i class="n">${p.n}</i>` : ''}</button>`).join(''); }
+function drawMenu() { const l = grow.on ? grow.menu() : []; $('purse').hidden = $('places').hidden = !grow.on; $('bShelf').hidden = grow.on; $('bPhoto').hidden = !table(); $('places').innerHTML = l.map(p => `<button class="tile" data-go="${p.id}"${p.on ? ' aria-current="true"' : ''}>${sticker('t-' + p.id)}<b>${p.name}</b><small>${p.sub}</small>${p.n ? `<i class="n">${p.n}</i>` : ''}</button>`).join(''); }
 $('places').onclick = e => { const t = e.target.closest('[data-go]')?.dataset.go; if (t) { $('menu').close(); snd.tick(); if (t !== grow.place()) grow.go(t); } };
 function showWish(v) { $('wish').hidden = !v; $('face').setAttribute('aria-expanded', !!v); }
 $('face').onclick = () => { const v = $('wish').hidden; snd.tick(); select(null); if (v) setTray(false); showWish(v); };
@@ -179,11 +178,11 @@ $('bShelf').onclick = () => { $('menu').close(); drawShelf(); $('prompt').textCo
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }));
 function drawShelf() {
   const l = store.get('shelf', []), box = $('saved'); box.textContent = ''; if (!l.length) { const p = document.createElement('p'); p.textContent = 'Bouquets you keep will stand here.'; box.append(p); }
-  l.forEach((s, i) => { const d = document.createElement('div'), b = document.createElement('button'), im = new Image(), x = document.createElement('button'); d.className = `keep taped b${i % 5}`; im.src = s.img; im.alt = 'Bouquet ' + (l.length - i); b.append(im); b.onclick = () => { restore(s.b, false); setLook(s.look, true); commit(); $('shelf').close(); }; x.className = 'x'; x.innerHTML = icon(IC.x); x.setAttribute('aria-label', 'Remove from shelf'); x.onclick = () => { if (x.dataset.sure) { const n = store.get('shelf', []); n.splice(i, 1); store.set('shelf', n); drawShelf(); } else { x.dataset.sure = 1; x.style.background = '#d95c73', x.style.color = '#fff'; x.setAttribute('aria-label', 'Press again to remove'); } }; d.append(b, x); box.append(d); });
+  l.forEach((s, i) => { const d = document.createElement('div'), b = document.createElement('button'), im = new Image(), x = document.createElement('button'); d.className = 'keep'; im.src = s.img; im.alt = 'Bouquet ' + (l.length - i); b.append(im); b.onclick = () => { restore(s.b, false); setLook(s.look, true); commit(); $('shelf').close(); }; x.className = 'x'; x.innerHTML = icon(IC.x); x.setAttribute('aria-label', 'Remove from shelf'); x.onclick = () => { if (x.dataset.sure) { const n = store.get('shelf', []); n.splice(i, 1); store.set('shelf', n); drawShelf(); } else { x.dataset.sure = 1; x.style.background = '#cf566c', x.style.color = '#fff'; x.setAttribute('aria-label', 'Press again to remove'); } }; d.append(b, x); box.append(d); });
 }
 $('sSave').onclick = () => { select(null); if (!B.items.length) return toast('Put a stem in first.'), $('shelf').close(); const img = capture(320, 400, .82), l = store.get('shelf', []); l.unshift({ b: B.save(), look: lookId, img }); if (l.length > 24) { $('shelf').close(); return toast('The shelf is full. Remove a bouquet to make room.'); } if (!store.set('shelf', l)) { $('shelf').close(); return toast('This browser would not save it.'); } drawShelf(); snd.vase(); };
 $('sNew').onclick = () => { $('shelf').close(); stopRecipe(); select(null); B.items.forEach(i => shed(i, 2)); B.clear(); snd.drop(); commit(); toast('A fresh start. Undo brings it back.'); };
-RECIPES.forEach((r, i) => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); b.className = `idea slip taped b${i % 5}`; n.textContent = r.name; s.textContent = r.note; b.append(n, s); b.onclick = () => { $('shelf').close(); playRecipe(RECIPES[i]); }; $('ideas').append(b); });
+RECIPES.forEach((r, i) => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); b.className = 'idea'; n.textContent = r.name; s.textContent = r.note; b.append(n, s); b.onclick = () => { $('shelf').close(); playRecipe(RECIPES[i]); }; $('ideas').append(b); });
 
 let rec = null; const stopRecipe = () => { clearTimeout(rec); rec = null; };
 const expand = r => r.stems || r.items.flatMap(s => { const [id, c, n] = s.split(':'); return Array.from({ length: +n }, () => [id, +c]); });
@@ -206,10 +205,11 @@ $('pSave').onclick = async () => {
 
 /* ---------- camera & frame ---------- */
 function aim(w, h, photo) {
-  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, bh = photo || titled ? 0 : inset(), bw = titled && !photo && wide() ? .34 : 0;
-  const top = photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = B.rimY + 1.6, wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
+  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, tl = titled && !photo && asp < .8, bh = tl ? .23 : photo || titled ? 0 : inset(), // the logo stands above the flowers on a phone
+     bw = titled && !photo && wide() ? .34 : 0;
+  const top = tl ? .33 : photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = B.rimY + 1.6, wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
   if (!held) cam.wd = lerp(cam.wd ?? wd, wd, photo ? 1 : .04);
-  if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, (near < 1 ? 1.8 : 2.05) * cam.wd / asp), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled ? 1.12 : 1) + near; cam.dist = photo ? D : lerp(cam.dist, D, .12);
+  if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, (near < 1 ? 1.8 : 2.05) * cam.wd / asp), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled && !tl ? 1.12 : 1) + near; cam.dist = photo ? D : lerp(cam.dist, D, .12);
   const cy = (cam.hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : cam.dist, t = [0, cy, 0];
   // Hang the painted room so it fills the resting view. Tilting and moving closer then reveal its depth.
   const rp = titled ? .13 : .2, rd = photo ? D : (D - near) / cam.zoom * Math.max(1, cam.zoom) + near; R.camera([0, cy + Math.sin(rp) * rd, Math.cos(rp) * rd], t, fov, asp, [-bw, -(bh - top)]);
@@ -223,7 +223,7 @@ function drawPots(dt, keepShadow) {
 function draw(dt, keepShadow) {
   const L = B.items.find(i => i.s.lamp && !i.out), k = .22 + .78 * look.night, fl = 1 + .08 * Math.sin(B.t * 11) + .05 * Math.sin(B.t * 17.3), lp = L ? rotY([L.p[0], .64, L.p[2]], cam.yaw) : [0, 0, 0];
   const bs = B.batches(); if (petals.length) bs.push(petalBatch(dt));
-  R.render({ batches: bs, blooms: B.blooms(), look, time: B.t, yaw: cam.yaw, rimY: B.rimY, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], room: true, disc: B.vase.foot, span: cam.span, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [.66 * k * fl, .50 * k * fl, .30 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
+  R.render({ batches: bs, blooms: B.blooms(), look, time: B.t, yaw: cam.yaw, rimY: B.rimY, ...B.skirt(), rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], room: true, disc: B.vase.foot, span: cam.span, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [.66 * k * fl, .50 * k * fl, .30 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
 }
 const quality = new Quality(coarse ? 1 : 0); let tick = 0;
 function fit() { const [d, ao, fine] = LEVELS[quality.level], r = Math.min(devicePixelRatio || 1, d), w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r)); R.opts.ao = !!ao; R.opts.fine = !!fine; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } R.size(w, h); }
@@ -240,7 +240,7 @@ function frame(now) {
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
-const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic); }, clearPetals: () => { petals.length = 0; },
+const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
 addEventListener('resize', () => { if (grow.on) grow.resized(); drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
@@ -261,7 +261,7 @@ async function boot() {
   try { R = new Renderer(cv); } catch (e) { console.error(e); $('ldText').textContent = 'This game needs WebGL 2. Please try a recent version of Safari, Chrome, Firefox or Edge.'; return; }
   const S = 264, all = [...ITEMS, ...VASES]; if (coarse) { R.opts.shn = 3; R.build(); }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); holdRender = true; }); cv.addEventListener('webglcontextrestored', () => location.reload());
-  try { unpack(all); roomPic = picture('assets/room.webp'); R.setPlate(await roomPic); } catch (e) { console.error(e); $('ldText').textContent = 'The room did not load. Please check your connection and reload.'; return; }
+  try { unpack(all); roomPic = picture('assets/room.webp'); logoPic = Promise.all(['mark', 'name'].map(n => picture(`assets/logo-${n}.webp`))); logoPic.catch(() => { }); R.setPlate(await roomPic); } catch (e) { console.error(e); $('ldText').textContent = 'The room did not load. Please check your connection and reload.'; return; }
   cv.width = cv.height = S; R.size(S, S); buildProps(R); const one = (o, l) => { const b = new Float32Array(STRIDE); put(b, 0, o); return [{ id: l, data: b, n: 1 }]; };
   let done = 0, t = performance.now(); for (const s of all) {
     if (s.rim) { buildVase(R, s); const H = s.rim[1], b = one(upright([0, 0, 0], s.pal[0].lin, { twist: s.id === 'pitcher' ? .5 : 0 }), 'v:' + s.id); b[0].glass = s.glass; thumb(s.id, b, [-.1, H + .1, 1.05], .18, s.glass); }
@@ -276,6 +276,6 @@ async function boot() {
   $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); B.clear(); snd.drop(); showTab('flowers'); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
   $('garden').onclick = enter(() => grow.start());
   $('keep').onclick = enter(() => { const saved = store.get('now', null); restore(saved.b, false); setLook(saved.look, true); });
-  window.game = { capture, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, drawPots, hold: v => holdRender = v, quality };
+  window.game = { capture, useVase, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, drawPots, hold: v => holdRender = v, quality };
 }
 boot();

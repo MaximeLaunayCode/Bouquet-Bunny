@@ -27,6 +27,7 @@ export function buildVase(R, v) {
   // The body's radius at each height, from 24 directions, so that a handle or a spout does not count.
   const dirs = {}; for (let i = 0; i < m.P.length; i += 3) { const k = Math.max(0, Math.round(m.P[i + 1] * 24)), a = Math.floor((Math.atan2(m.P[i], m.P[i + 2]) / 6.2832 + 1) * 24) % 24, r = Math.hypot(m.P[i], m.P[i + 2]); for (const j of [k - 1, k, k + 1]) if (j >= 0) { const d = dirs[j] ||= Array(24).fill(0); d[a] = Math.max(d[a], r); } }
   for (const j in dirs) out[j] = dirs[j].sort((a, b) => a - b)[16];
+  v.wall = new Float32Array(32); for (let i = 0; i < 32; i++) v.wall[i] = i / 12 > v.rim[1] ? 0 : (out[i * 2] || 0) + .035; // what leaves outside the vase must stay clear of
   R.addModel('v:' + v.id, [m.pack(), make(v.id, v.build, .6, 0)]);
   R.addModel('r:' + v.id, [make('r', (b, r) => bow(b, r, v.neck[0], v.neck[1], y => out[Math.round(y * 24)] || 0), 1, .5)]);
 }

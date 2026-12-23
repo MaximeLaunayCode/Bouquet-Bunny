@@ -161,8 +161,9 @@ export const planter = inUnits(1, k => {
 });
 
 // A satin bow for any vase. outer(y) is the vase's radius at a height, so nothing sinks into the glaze.
+export const bowSize = R => POT * clamp((R + .02) / (.66 * POT), .72, 1.25);
 export function bow(m, r, R, y0, outer) {
-  const s = POT * clamp((R + .02) / (.66 * POT), .72, 1.25), k = kit(m, r), Z = R / s - .66, put = (x, y, z, wrap) => { let q = [x * s, y0 + (y - 2.12) * s, z * s]; const lim = outer(q[1]) + .02, l = Math.hypot(q[0], q[2]); if (l < lim) { if (wrap) q = [q[0] * lim / l, q[1], q[2] * lim / l]; else q[2] = sqrt(max(0, lim * lim - q[0] * q[0])); } return q; }, S = .39;
+  const s = bowSize(R), k = kit(m, r), Z = R / s - .66, put = (x, y, z, wrap) => { let q = [x * s, y0 + (y - 2.12) * s, z * s]; const lim = outer(q[1]) + .02, l = Math.hypot(q[0], q[2]); if (l < lim) { if (wrap) q = [q[0] * lim / l, q[1], q[2] * lim / l]; else q[2] = sqrt(max(0, lim * lim - q[0] * q[0])); } return q; }, S = .39;
   k.grid(112, 12, (u, v) => { const a = vec(u * TAU, R / s + .025 + .012 * sin(PI * v), 2.02 + v * .204 + .023 * sin(u * TAU * 2)); return [put(...a, 1), BASE, .86 + .13 * v + .04 * sin(v * 8)]; }, PAT.paint, S);
   for (const h of [-1, 1]) {
     k.grid(18, 44, (u, t) => { const x = u * 2 - 1, w = (.055 + .16 * sin(PI * t)) * x; return [put(h * (.055 + .685 * sin(PI * t) + w * .23), 2.127 + .21 * sin(t * TAU) + .13 * sin(PI * t) + w * .43, .807 + Z + .14 * sin(t * TAU + .3) + w + .027 * sin(u * PI * 3)), BASE, .89 + .1 * sin(t * TAU) + .055 * cos(u * 6 * PI)]; }, PAT.paint, S);

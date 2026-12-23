@@ -2,6 +2,7 @@
 import { clamp, lerp, smooth, add, sub, mul, mad, dot, cross, norm, len, rotY } from './math.js';
 import { byId, vaseById, put, upright } from './library.js';
 import { STRIDE } from './renderer.js';
+import { bowSize } from './garden.js';
 
 const GRAV = [0, 1, 0];
 export const DISC = 1.96, DISC_Y = 0; // how far from the vase small things may stand, and the height of the table
@@ -40,6 +41,8 @@ export class Bouquet {
       if (len(sub(st[a].p, st[b].p)) > 2.6) continue; const soft = SOFT[st[a].s.role] * SOFT[st[b].s.role];
       for (const [p, r] of B[a]) for (const [q, u] of B[b]) { const d = sub(p, q), l = len(d) || .01, o = (r + u) * soft - l; if (o > 0) { const k = 150 * o / l, wa = st[a] === held ? .35 : 1, wb = st[b] === held ? .35 : 1; F[a] = mad(F[a], d, k * wa); F[b] = mad(F[b], d, -k * wb); } }
     }
+    // heads rest on the bow instead of sinking into it
+    if (this.ribbon) { const [s, y, z] = this.knot(); for (let a = 0; a < n; a++) for (const [p, r] of B[a]) for (const x of [-.45, 0, .45]) { const d = sub(p, [x * s, y + .06 * s, z]), l = len(d) || .01, o = r * .8 + .34 * s - l; if (o > 0) F[a] = add(F[a], mul(norm([d[0] / l, d[1] / l + .35, d[2] / l + .5]), 90 * o)); } }
     // stems step around other blooms instead of piercing them
     const C = st.map(i => { const c = this.curve(i); return [.4, .62, .82].map(u => { const t = c.tm + (1 - c.tm) * u, s = 1 - t; return [0, 1, 2].map(k => c.root[k] * s ** 3 + 3 * c.c1[k] * s * s * t + 3 * c.c2[k] * s * t * t + c.tip[k] * t ** 3); }); });
     for (let a = 0; a < n; a++) { if (SOFT[st[a].s.role] < .95) continue; const [c, r] = B[a][0]; for (let b = 0; b < n; b++) if (a !== b && !st[b].s.flap) for (const q of C[b]) { const d = sub(q, c), l = len(d) || .01, o = r * .85 - l; if (o > 0) { const k = 90 * o / l; F[b] = mad(F[b], d, k); F[a] = mad(F[a], d, -k * .7); } } }
@@ -72,6 +75,9 @@ export class Bouquet {
     const fl = it.s.flap ? (Math.sin(this.t * 1.3 + it.seed) > .55 ? .55 + .5 * Math.sin(this.t * 15) : .42 + .25 * Math.sin(this.t * 1.9 + it.seed)) : 0;
     put(b, k, { ...c, pal, twist: it.twist, scale: pop, seed: it.seed, glow: it.glow, nod: this.nod(it), wing: fl, cut: c.tm + (SOFT[it.s.role] < .95 ? 2 : 0) });
   }
+  // The vase's outside and the bow tied around it, for leaves to drape over. bow: size, height, how far its knot stands out, tied or not.
+  knot() { const [R, y] = this.vase.neck, s = bowSize(R); return [s, y + DISC_Y, R + s * .19, this.ribbon ? 1 : 0]; }
+  skirt() { return { wall: this.vase.wall, bow: this.knot() }; }
   // The solid heads that everything else has to bend around (largest first, 32 at most).
   blooms() {
     const l = this.items.filter(i => !i.s.table && !i.s.flap && SOFT[i.s.role] > .95).sort((a, b) => b.s.r * b.scale - a.s.r * a.scale).slice(0, 32); this.bl ||= { a: new Float32Array(128), f: new Float32Array(128) };

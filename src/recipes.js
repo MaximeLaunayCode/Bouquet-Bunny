@@ -1,7 +1,7 @@
 import { opening } from './garden.js';
 // Ready-made arrangements that build themselves stem by stem. Items are "species:colour:count".
 export const RECIPES = [
-  { name: 'The Bloomroom bouquet', note: 'Peonies, daisies and a pink bow', look: 'morning', vase: 'flute', vc: 0, ribbon: 'rose', stems: opening },
+  { name: 'The Bunny bouquet', note: 'Peonies, daisies and a pink bow', look: 'morning', vase: 'flute', vc: 0, ribbon: 'rose', stems: opening },
   { name: 'Garden party', note: 'Roses and peonies straight from the border', look: 'morning', vase: 'celadon', vc: 0, ribbon: 'sage', items: ['eucalyptus:0:5', 'peony:0:3', 'rose:0:5', 'ranunculus:0:4', 'gypsophila:0:3', 'lavender:0:3', 'butterfly:1:1', 'bunny:0:1'] },
   { name: 'Late summer', note: 'Sunflowers with the last of the heat', look: 'golden', vase: 'clay', vc: 0, items: ['fern:0:3', 'sunflower:0:4', 'dahlia:1:3', 'berries:0:4', 'poppy:0:3', 'pampas:0:3', 'butterfly:0:1', 'teacup:0:1'] },
   { name: 'Blue hour', note: 'Hydrangea, delphinium and tiny lights', look: 'night', vase: 'porcelain', vc: 0, items: ['eucalyptus:0:4', 'hydrangea:0:4', 'anemone:0:4', 'delphinium:0:4', 'ranunculus:2:3', 'glowtwig:0:3', 'candle:0:1'] },

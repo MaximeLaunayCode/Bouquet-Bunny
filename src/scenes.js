@@ -12,7 +12,7 @@ const { sin, cos, tan, PI, max, min, abs } = Math, WHITE = [0, 0, 0].map(() => [
 export const CLAY = ['#744b35', '#dd8456', '#ea9a6a'].map(lin), SPROUT = ['#7fa04a', '#8fb255', '#b4cf74'].map(lin);
 let ready = false;
 // Paint the walls' pictures and build the big models, once, on the first visit.
-export async function prepare(R, room) { if (ready) return; await document.fonts?.load('600 40px Fraunces').catch(() => { }); if (ready) return; ready = true; R.setTex = R.picture(paintSetTexture(room)); build(R, 'greenhouse', greenhouse, 7); }
+export async function prepare(R, room, logo) { if (ready) return; await document.fonts?.load('600 40px Fraunces').catch(() => { }); if (ready) return; ready = true; R.setTex = R.picture(paintSetTexture(room, logo)); build(R, 'greenhouse', greenhouse, 7); }
 const build = (R, id, f, seed) => { if (R.models.has(id)) return; const m = new Mesh(1); f(m, rng(seed)); R.addModel(id, [m.pack()]); };
 export function prepareShop(R) { build(R, 'shopfront', shopfront, 5); build(R, 'coins', coins, 2); for (const f of FOLK) build(R, 'folk:' + f.id, critter(f), 3); }
 export const isReady = () => ready;
@@ -46,7 +46,7 @@ export const setLight = (place, look, calm) => ({ look: { ...look, light: look.l
 const shown = new WeakMap();
 export function showpiece(b, vase) {
   let o = shown.get(b); if (o) return o; vase(b.vase); const B = new Bouquet(); B.load(b, true); const rb = RIBBONS.find(r => r[0] === b.rb && r[2]); B.ribbon = rb ? lin(rb[2]) : null; B.settle(40); B.pop = 1; let hi = B.rimY, wd = .9; for (const i of B.items) { hi = max(hi, i.p[1] + i.s.r); wd = max(wd, Math.hypot(i.p[0], i.p[2]) + i.s.r * .8); }
-  o = { size: min(DISPLAY, 2.02 / hi, .98 / wd), g: { yaw: .2, batches: B.batches(), rimY: B.rimY, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], blooms: { ...B.blooms() } } }; shown.set(b, o); return o;
+  o = { size: min(DISPLAY, 2.02 / hi, .98 / wd), g: { yaw: .2, batches: B.batches(), rimY: B.rimY, ...B.skirt(), rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], blooms: { ...B.blooms() } } }; shown.set(b, o); return o;
 }
 export const COME = 7, GO = 8; // seconds a buyer takes to walk up, and to leave
 const walk = (st, id, x, z, face, t, going) => st.add('folk:' + id, upright([x, going ? abs(sin(t * 7)) * .09 : 0, z], WHITE, { twist: face + (going ? sin(t * 7) * .07 : sin(t * 1.3) * .05), scale: 1.12 }));

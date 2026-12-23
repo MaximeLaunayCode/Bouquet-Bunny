@@ -2,17 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Bloomroom</title>
+<title>Bouquet Bunny</title>
 <meta name="claude:search" content="A relaxing 3D flower arranging game. Pick flowers, greenery and decorations, place each stem by hand in one of seventeen vases, change the time of day and save or photograph the bouquet. A sunny garden window, soft daylight, ambient music, no score and no timer. Works on phone and computer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#f3d3a0">
 <meta name="description" content="A relaxing 3D flower arranging game. Pick stems, choose a vase, take your time.">
 <link rel="preload" href="assets/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/hand-caveat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="assets/icon-180.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Bouquet Bunny">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="loading">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 54 54"><path fill="#648657" d="M25 51Q24 35 6 36Q10 51 25 51M30 50Q47 49 51 32Q31 32 30 50"/><path d="M27 27V50" stroke="#648657" stroke-width="4" stroke-linecap="round"/><path fill="#e97383" stroke="#bc5365" d="M18 14C14-3 39-3 35 14C51 6 56 30 39 29C50 44 26 49 27 34C20 50 0 34 15 26C-3 23 8 4 18 14Z"/><circle cx="27" cy="22" r="7" fill="#ffdb72"/></symbol></svg>
 <canvas id="view" tabindex="0" aria-label="Your bouquet. Drag to turn it, tap a stem to change it."></canvas>
 
 <header id="top">
@@ -45,13 +47,13 @@
 <section id="ask" class="paper low" aria-label="Question" hidden><p id="askText"></p><div class="row"><button id="askYes" class="pill"></button><button id="askNo" class="pill quiet">Not now</button></div></section>
 
 <section id="title">
-  <h1><svg viewBox="0 0 54 54" aria-hidden="true"><use href="#logo"/></svg>Bloomroom</h1>
+  <h1><img src="assets/logo.webp" alt="Bouquet Bunny" width="616" height="490" draggable="false"></h1>
   <p>Pick a stem, find it a place, take your time.</p>
   <div><button id="garden" class="big">Grow a garden</button><button id="go" class="big quiet">Just arrange</button><button id="keep" class="big quiet">Continue mine</button></div>
 </section>
 
 <section id="load" aria-live="polite">
-  <svg viewBox="0 0 120 200" aria-hidden="true"><path id="ldStem" pathLength="1" d="M60 196C58 150 70 120 60 72"/><path id="ldLeaf" d="M62 140c22-4 34-18 36-34-20 0-34 12-36 34z"/><g id="ldBloom"></g></svg>
+  <svg viewBox="0 0 120 200" aria-hidden="true"><path id="ldStem" pathLength="1" d="M60 196C58 150 70 120 60 72"/><path id="ldLeaf" d="M62 140c22-4 34-18 36-34-20 0-34 12-36 34z"/><image id="ldBloom" href="assets/logo-mark.webp" x="5" y="6" width="110" height="103"/></svg>
   <p id="ldText">Growing flowers</p>
 </section>
 
