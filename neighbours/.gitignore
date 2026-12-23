@@ -1,4 +1,4 @@
-nora.npz
+*.npz
 preview-*.jpg
 __pycache__/
 *.blend
