@@ -138,13 +138,13 @@ cv.addEventListener('pointermove', e => {
 function moveHeld(e) { const off = overBench(e); body.classList.toggle('binned', off); if (!off) B.drag(held, ray(start?.fresh || held.s.table ? lifted(e) : e), base); }
 function release(e, cancel) { if (held) { if (!cancel && overBench(e)) { shed(held, 7); B.remove(held); snd.drop(); } else { snd.place(B.items.indexOf(held)); if (!start?.fresh) { const it = held; held = null; select(it); } } held = null; settle(); commit(); } body.classList.remove('dragging', 'binned'); cv.classList.remove('held'); }
 const up = e => {
-  if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
+  if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (q.on) grow.settle(); if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
   if (!pts.delete(e.pointerId)) return; body.classList.remove('turning'); const open = tray; if (mode === 'item') release(e, e.type === 'pointercancel'); else if (mode === 'pinch' && pinch.it) { snd.tick(); commit(); }
   else if (e.type === 'pointerup' && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) { if (start.hit === 'vase') { showTab('vase'); snd.tick(); } else { select(start.hit); if (start.hit) snd.pick(); if (open) setTray(false); } } else if (open) setTray(false);
   mode = pts.size ? 'idle' : null; if (performance.now() - lastTouch > 60) cam.vy = 0;
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-let wt; cv.addEventListener('wheel', e => { e.preventDefault(); if (titled || grow.plots()) return; lastTouch = performance.now(); if (held && !held.s.table) { const [lo, hi] = limits(held.s); base = held.L = clamp(held.L - e.deltaY * .0015, lo, hi); } else if (sel) { if (e.shiftKey) sel.twist += (e.deltaX || e.deltaY) * .004; else sel.scale = clamp(sel.scale * Math.exp(-e.deltaY * .0008), .65, 1.45); clearTimeout(wt); wt = setTimeout(commit, 400); } else cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0011), .5, 1.5); }, { passive: false });
+let wt; cv.addEventListener('wheel', e => { e.preventDefault(); if (titled) return; if (grow.plots()) { lastTouch = performance.now(); return grow.roll(e.deltaX || (e.shiftKey ? e.deltaY : 0)); } lastTouch = performance.now(); if (held && !held.s.table) { const [lo, hi] = limits(held.s); base = held.L = clamp(held.L - e.deltaY * .0015, lo, hi); } else if (sel) { if (e.shiftKey) sel.twist += (e.deltaX || e.deltaY) * .004; else sel.scale = clamp(sel.scale * Math.exp(-e.deltaY * .0008), .65, 1.45); clearTimeout(wt); wt = setTimeout(commit, 400); } else cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0011), .5, 1.5); }, { passive: false });
 
 // Pull a card off the bench and carry it straight into the vase.
 $('shelfRow').addEventListener('pointerdown', e => { snd.start(); bench.moved = false; const c = e.target.closest('.card'); bench.c = c && c.dataset.id && tab !== 'vase' && !grow.plots() && !c.dataset.need && e.button === 0 ? { id: c.dataset.id, col: c.dataset.col ? +c.dataset.col : lastCol[c.dataset.id] || 0, x: e.clientX, y: e.clientY, p: e.pointerId } : null; });
@@ -159,7 +159,7 @@ addEventListener('pointerup', benchUp); addEventListener('pointercancel', benchU
 addEventListener('gesturestart', e => e.preventDefault());
 
 addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]') || titled || grow.plots()) return; const k = e.key.toLowerCase(); lastTouch = performance.now();
+  if (document.querySelector('dialog[open]') || titled) return; const k = e.key.toLowerCase(); lastTouch = performance.now(); if (grow.plots()) { if (/^arrow(left|right)$/.test(k) && !e.target.closest?.('#shelfRow')) { e.preventDefault(); grow.step(k === 'arrowleft' ? -1 : 1); } return; }
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? travel(future, past) : travel(past, future); return; } if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return travel(future, past); }
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.closest?.('#subs,#shelfRow') && k.startsWith('arrow')) return;
   if (sel) { const m = { delete: 'del', backspace: 'del', '+': 'big', '=': 'big', '-': 'small', r: 'turn', d: 'copy', arrowup: 'up', arrowdown: 'down' }[k]; if (m) { e.preventDefault(); return act(m); } if (k === 'escape') return select(null); }

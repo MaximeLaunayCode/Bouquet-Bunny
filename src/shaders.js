@@ -235,9 +235,9 @@ void main(){
   o=vec4(pow(clamp(c,0.,1.3),vec3(2.2)),1.); gl_FragDepth=dep;
 }`;
 
-const MOTE_VS = HEAD + FRAME + `out float vA; uniform float uPx;
+const MOTE_VS = HEAD + FRAME + `out float vA; uniform float uPx; uniform vec4 uSet;
 float h(float n){ return fract(sin(n*91.7)*43758.5); }
-void main(){ float i=float(gl_VertexID); vec3 p=vec3(h(i)*9.-4.5,h(i+.3)*6.,h(i+.7)*6.-2.5); p.x+=sin(uTime*.11+i)*.7; p.y=mod(p.y+uTime*.045*(.5+h(i+.1)),6.); p.z+=cos(uTime*.09+i*1.7)*.6;
+void main(){ float i=float(gl_VertexID); vec3 p=vec3(h(i)*9.-4.5,h(i+.3)*6.,h(i+.7)*6.-2.5); p.x+=sin(uTime*.11+i)*.7; if(uSet.w>.5) p.x=uEye.x+mod(p.x-uEye.x+4.5,9.)-4.5; p.y=mod(p.y+uTime*.045*(.5+h(i+.1)),6.); p.z+=cos(uTime*.09+i*1.7)*.6;
   gl_Position=uVP*vec4(p,1.); float d=gl_Position.w; float bl=abs(d-9.); gl_PointSize=uPx*(.012+.010*bl)*h(i+.5)*2.; vA=(.10+.3*h(i+.9))/(1.+bl*1.2)*(.6+.4*sin(uTime*.6+i*3.))*smoothstep(0.,.6,p.y)*smoothstep(6.,5.,p.y); }`;
 const MOTE_FS = HEAD + FRAME + `in float vA; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; o=vec4(vec3(1.,.95,.78)*vA*smoothstep(1.,.3,d),0.); }`;
 

@@ -5,11 +5,19 @@ const MIN = 60000;
 // species, level that unlocks it, minutes to bloom
 const LIST = [['daisy', 1, .5], ['eucalyptus', 1, 1], ['tulip', 1, 1.5], ['lavender', 2, 3], ['gypsophila', 2, 4], ['ranunculus', 3, 6], ['fern', 3, 5], ['cosmos', 4, 9], ['aster', 4, 12], ['rose', 5, 20], ['olive', 5, 12], ['sunflower', 6, 30], ['forgetmenot', 6, 18], ['poppy', 7, 28], ['gerbera', 7, 36], ['ruscus', 7, 20], ['peony', 8, 60], ['berries', 8, 45], ['anemone', 9, 75], ['willow', 9, 40], ['lily', 10, 90], ['delphinium', 10, 100], ['dahlia', 11, 120], ['wheat', 11, 60], ['hydrangea', 12, 180], ['bunnytail', 12, 90], ['pampas', 13, 150], ['zantedeschia', 13, 240], ['cotton', 14, 200], ['protea', 14, 300], ['monstera', 15, 240], ['lotus', 15, 300], ['blossom', 16, 420], ['orchid', 17, 480]];
 import { FOLK, folkById } from './folk.js';
-export const SEEDS = LIST.map(([id, level, min]) => { const value = Math.round(2 + 1.3 * Math.sqrt(min)); return { id, level, time: min * MIN, value, cost: id === 'daisy' ? 0 : value, yield: 3 }; });
+export const SEEDS = LIST.map(([id, level, min]) => { const value = Math.round(2 + 1.3 * Math.sqrt(min)); return { id, level, time: min * MIN, value, cost: id === 'daisy' ? 0 : value }; });
 export const seedOf = Object.fromEntries(SEEDS.map(s => [s.id, s]));
 
 // Everything a shop could one day sell is a number in this block. All of it is earned by playing.
-export const POTS = 9, FREE_POTS = 3, POT_PRICE = [40, 110, 260, 500, 900, 1500], WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1;
+// Three kinds of places to grow, numbered one after the other. free: yours from the start, price: what each further one costs, time: how long a plant takes there.
+// level: the soil bins and the potting corner are closed until then. The first bin or basket opens its corner.
+export const KINDS = {
+  pot: { from: 0, n: 9, open: 'open', free: 3, price: [40, 110, 260, 500, 900, 1500], time: 1, yield: () => 3 },
+  bed: { from: 9, n: 4, open: 'beds', free: 0, level: 5, price: [150, 220, 500, 1000], time: 2, yield: i => i < 11 ? 9 : 12 },
+  basket: { from: 13, n: 3, open: 'hung', free: 0, level: 9, price: [300, 400, 800], time: .6, yield: () => 3 },
+};
+export const PLOTS = 16, kindOf = i => i < 9 ? 'pot' : i < 13 ? 'bed' : 'basket', yieldOf = i => KINDS[kindOf(i)].yield(i), timeOf = (s, i) => s.time * KINDS[kindOf(i)].time, costOf = (s, i) => Math.round(s.cost * yieldOf(i) / 3);
+export const WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1;
 // The shop: display places, what the next ones cost, and how long a bouquet waits for its buyer.
 export const SPOTS = 6, FREE_SPOTS = 2, SPOT_PRICE = [60, 150, 320, 600], LEAST = 3, FIRST_SALE = 25000, WHO = ['nora', 'lou', 'mina', 'theo', 'ines', 'papaya'];
 export const COLOUR_EVERY = 3;                                   // harvests of a kind that reveal its next colour
@@ -27,32 +35,36 @@ export const OPEN = level => level < 6 ? 3 : 4, POST = [60000, 240000], HEARTS =
 export class Garden {
   constructor(data, rnd = Math.random) {
     this.rnd = rnd; const d = data || {};
-    Object.assign(this, { coins: 10, xp: 0, level: 1, open: FREE_POTS, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0 }, d); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null);
-    this.pots = Array.from({ length: POTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; });
+    Object.assign(this, { coins: 10, xp: 0, level: 1, open: KINDS.pot.free, beds: KINDS.bed.free, hung: KINDS.basket.free, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0 }, d); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null);
+    this.pots = Array.from({ length: PLOTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; });
     for (const id in GONE) { if (this.own.includes(id)) { this.own = this.own.filter(o => o !== id); this.coins += GONE[id]; } for (const l of this.letters) if (l.gift === id) l.gift = null; }
     delete this.orders; this.letters = this.letters.filter(l => folkById[l.who] && (l.want || []).every(w => !w.id || seedOf[w.id])); if (!this.letter(this.pin)) this.pin = 0; const now = Date.now();
     if (!this.letters.length && !this.given) { this.send({ kind: 'ask', who: 'nora', text: folkById.nora.asks[0], want: [{ id: 'daisy', k: 3 }], base: 6, pay: 14, at: now }); this.restock(now, [25000, 80000]); } this.restock(now);
   }
   save() { const { rnd, ...d } = this; return d; }
 
-  /* pots */
+  /* pots, beds and baskets */
+  usable(i) { const k = KINDS[kindOf(i)]; return i >= 0 && i < PLOTS && i - k.from < this[k.open]; }
+  forSale(i) { const k = KINDS[kindOf(i)]; return i - k.from === this[k.open]; } // the next one of its kind
+  closed(i) { const k = KINDS[kindOf(i)]; return this[k.open] ? 0 : k.level; } // the level that opens this corner, 0 once it is open
+  plotPrice(i) { const k = KINDS[kindOf(i)]; return k.price[i - k.from - k.free]; }
+  buyPlot(i) { if (!this.forSale(i) || this.closed(i) > this.level || this.coins < this.plotPrice(i)) return false; this.coins -= this.plotPrice(i); this[KINDS[kindOf(i)].open]++; return true; }
+  emptyOf(kind) { const { from, n } = KINDS[kind]; for (let i = from; i < from + n; i++) if (this.usable(i) && !this.pots[i]) return i; return -1; }
   growth(i, now = Date.now()) { const p = this.pots[i]; return p ? Math.min(1, Math.max(0, 1 - (p.end - now) / p.time)) : 0; }
   left(i, now = Date.now()) { const p = this.pots[i]; return p ? Math.max(0, p.end - now) : 0; }
   ready(i, now) { return !!this.pots[i] && this.left(i, now) <= 0; }
   readyCount(now) { return this.pots.filter((p, i) => this.ready(i, now)).length; }
-  plant(id, col = 0, i = this.pots.findIndex((p, k) => !p && k < this.open), now = Date.now()) {
-    const s = seedOf[id]; if (!s || s.level > this.level) return { no: 'locked' }; if (i < 0 || i >= this.open || this.pots[i]) return { no: 'full' }; if (this.coins < s.cost) return { no: 'coins' };
-    this.coins -= s.cost; this.pots[i] = { id, col: col < this.colours(id) ? col : 0, time: s.time, end: now + s.time, wet: false }; return { i };
+  plant(id, col = 0, i = this.emptyOf('pot'), now = Date.now()) {
+    const s = seedOf[id]; if (!s || s.level > this.level) return { no: 'locked' }; if (!this.usable(i) || this.pots[i]) return { no: 'full' }; const cost = costOf(s, i), time = timeOf(s, i); if (this.coins < cost) return { no: 'coins' };
+    this.coins -= cost; this.pots[i] = { id, col: col < this.colours(id) ? col : 0, time, end: now + time, wet: false }; return { i };
   }
   water(i, now = Date.now()) { const p = this.pots[i]; if (!p || p.wet || this.ready(i, now)) return false; p.wet = true; p.end -= (p.end - now) * WATER; return true; }
   shine(i, now = Date.now()) { const p = this.pots[i]; if (!p || !this.beams || this.ready(i, now)) return false; this.beams--; p.end = now; return true; }
   harvest(i, now = Date.now()) {
-    if (!this.ready(i, now)) return null; const p = this.pots[i], s = seedOf[p.id], k = p.id + ':' + p.col, before = this.colours(p.id); this.pots[i] = null; this.have[k] = (this.have[k] || 0) + s.yield; this.picked[p.id] = (this.picked[p.id] || 0) + 1;
-    return { id: p.id, col: p.col, n: s.yield, colour: this.colours(p.id) > before, levels: this.learn(Math.ceil(s.value * s.yield / 3)) };
+    if (!this.ready(i, now)) return null; const p = this.pots[i], s = seedOf[p.id], n = yieldOf(i), k = p.id + ':' + p.col, before = this.colours(p.id); this.pots[i] = null; this.have[k] = (this.have[k] || 0) + n; this.picked[p.id] = (this.picked[p.id] || 0) + 1;
+    return { id: p.id, col: p.col, n, colour: this.colours(p.id) > before, levels: this.learn(Math.ceil(s.value * n / 3)) };
   }
   colours(id) { return 1 + Math.floor((this.picked[id] || 0) / COLOUR_EVERY); }
-  potPrice() { return this.open < POTS ? POT_PRICE[this.open - FREE_POTS] : null; }
-  buyPot() { const c = this.potPrice(); if (c == null || this.coins < c) return false; this.coins -= c; this.open++; return true; }
 
   owns(id) { return !goodsPrice(id) || this.own.includes(id); }
   buy(id) { const c = goodsPrice(id); if (this.owns(id) || goodsLevel(id) > this.level || this.coins < c) return false; this.coins -= c; this.own.push(id); return true; }
