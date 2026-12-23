@@ -2,9 +2,10 @@
 // The glass house is one model, each place another, so what is out of view need not be drawn. Bins and baskets are models of their own: they arrive one by one.
 import { shop, sack, pot, trail, can, cat, bulbs, trowel, bucket, HONEY, AMBER, CREAM, CLAY, SOIL } from './sets.js';
 import { PAT } from './mesh.js';
+import { spline } from './garden.js';
 import { TAU } from './math.js';
 
-const { sin, cos, PI, sqrt } = Math, UP = [0, 1, 0], PALE = '#ecd2ac', paint = { c: CREAM, pat: PAT.board, v: .05 };
+const { sin, cos, PI, sqrt, abs, min } = Math, UP = [0, 1, 0], PALE = '#ecd2ac', paint = { c: CREAM, pat: PAT.board, v: .05 };
 export const BAY = 6.6, BAYS = ['Soil bins', 'Shelves', 'Potting corner'], bayX = b => (b - 1) * BAY; // the three places, and how far apart they are
 
 /* ---------- where things grow ---------- */
@@ -27,25 +28,24 @@ export function greenhouse(m, r) {
   for (let i = 0; i <= 14; i++) { const x = -X + i * X / 7; k.box([x, (E + 1.35) / 2, BACK], [i % 4 ? .08 : .13, (E - 1.35) / 2, .09], { ...paint, ax: 1 }); k.beam([x, E, BACK], [x, E + 3.4, BACK + 5.2], .07, .09, paint); }
   for (const [y, h] of [[4.1, .07], [6.6, .07], [E, .15]]) k.box([0, y, BACK], [X, h, .09], { ...paint, ax: 0 }); for (let j = 1; j < 3; j++) k.box([0, E + 1.13 * j, BACK + 1.73 * j], [X, .04, .05], { ...paint, ax: 0 });
   for (const x of [-X, X]) { for (let z = 0; z < L; z += .5) k.box([x, .62, BACK + .3 + z], [.07, .62, .24], board); k.box([x, 1.3, BACK + L / 2], [.2, .07, L / 2], { ...paint, ax: 2 }); for (let z = 0; z < L; z += 1.6) k.box([x, 5, BACK + z], [.08, 3.75, .06], { ...paint, ax: 1 }); for (const y of [4.1, 6.6, E]) k.box([x, y, BACK + L / 2], [.08, .07, L / 2], { ...paint, ax: 2 }); }
-  // vines under the roof, lamps, and two baskets of leaves between the places
+  // vines under the roof, and lamps
   for (let x = -X + .5; x < X; x += 1.05) trail(k, r, [x + r() * .5, E + .15, BACK + .25 + r() * .3], 2, .8 + r() * 1.1, .7, .36);
-  bulbs(k, [-X, 8.2, -1.9], [X, 8.2, -1.9], 7, 6, .5); for (const s of [-1, 1]) { hanger(k, [s * 3.4, 6.8, .4], '#d9a566'); trail(k, r, [s * 3.4, 6.82, .4], 11, 1.1, .9, .30); }
+  bulbs(k, [-X, 8.2, -1.9], [X, 8.2, -1.9], 7, 6, .5);
 }
 
 /* ---------- the three places ---------- */
+// The shelves grow step by step: each has its own planks, back legs and stretch of the slanting front legs. pale: not yet yours.
+export const shelf = (n, pale) => (m, r) => {
+  const k = shop(m, r), W = (c, ax) => k.wood(pale ? PALE : c, ax), half = PITCH * 1.5 + .16, [y, z] = TIERS[n], slant = h => [h, 1.62 - h * .357];
+  for (let j = 0; j < 4; j++) k.box([0, y - .06, z - .55 + j * .365], [half + .1, .055, .165], W(HONEY, 0), { b: .03 });
+  k.box([0, y - .19, z + .70], [half + .13, .15, .045], W('#e3aa6c', 0), { b: .03 }); k.box([0, y - .20, z - .66], [half, .08, .04], W(AMBER, 0));
+  for (const s of [-1, 1]) { const x = s * (half + .03); k.box([s * (half + .02), y - .20, z], [.045, .09, .68], W(AMBER, 2)); k.beam([s * half, y - .30, z + .52], [s * half, y - .95, z - .5], .05, .045, W(AMBER, 1)); k.beam([x, ...slant(n ? TIERS[n - 1][0] : 0)], [x, ...slant(y + .02)], .075, .07, W(HONEY, 1)); k.box([x, y / 2 - .06, z - .62], [.07, y / 2 - .06, .07], W('#d2955a', 1)); }
+};
+// What lies before the shelves: a little at first, more once there is a second shelf.
+export function firstThings(m, r) { const k = shop(m, r); sack(k, m, [-2.02, 0, 2.28], 1.0, .20, { c: '#e3bd86', label: 0, open: true }); crumbs(k, r, -1.5, 2.78); can(k, m, [2.16, 0, 2.35], .78, 3.95); cat(k, m, [.24, 0, 2.5], .74, .1); }
+export function moreThings(m, r) { const k = shop(m, r); sack(k, m, [-.86, 0, 2.02], .86, -.10, { c: '#eaa9a4', label: 420 }); for (let i = 0; i < 4; i++) pot(k, [1.12 + .01 * i, .16 * i, 1.72], .38, i % 2 ? '#e29468' : CLAY); pot(k, [1.12, 0, 2.45], .28, '#f0dcc0'); }
 export function binCorner(m, r) {
   const k = shop(m, r); sack(k, m, [-2.42, 0, 3.0], .84, .22, { c: '#e3bd86', label: 0, open: true }); sack(k, m, [.05, 0, 2.95], .66, -.08, { c: '#dcc092', label: 840 }); crumbs(k, r, -1.5, 3.5); can(k, m, [2.35, 0, 3.0], .66, 3.95, '#eab0a8');
-}
-export function shelves(m, r) {
-  const k = shop(m, r), W = k.wood, half = PITCH * 1.5 + .16; // three steps, slatted
-  TIERS.forEach(([y, z]) => {
-    for (let j = 0; j < 4; j++) k.box([0, y - .06, z - .55 + j * .365], [half + .1, .055, .165], W(HONEY, 0), { b: .03 });
-    k.box([0, y - .19, z + .70], [half + .13, .15, .045], W('#e3aa6c', 0), { b: .03 }); k.box([0, y - .20, z - .66], [half, .08, .04], W(AMBER, 0));
-    for (const s of [-1, 1]) { k.box([s * (half + .02), y - .20, z], [.045, .09, .68], W(AMBER, 2)); k.beam([s * half, y - .30, z + .52], [s * half, y - .95, z - .5], .05, .045, W(AMBER, 1)); }
-  });
-  for (const s of [-1, 1]) { const x = s * (half + .03); k.beam([x, 0, 1.62], [x, TIERS[2][0] + .02, -.42], .075, .07, W(HONEY, 1)); for (const [y, z] of TIERS) k.box([x, y / 2 - .06, z - .62], [.07, y / 2 - .06, .07], W('#d2955a', 1)); }
-  sack(k, m, [-2.02, 0, 2.28], 1.0, .20, { c: '#e3bd86', label: 0, open: true }); sack(k, m, [-.86, 0, 2.02], .86, -.10, { c: '#eaa9a4', label: 420 }); crumbs(k, r, -1.5, 2.78);
-  can(k, m, [2.16, 0, 2.35], .78, 3.95); for (let i = 0; i < 4; i++) pot(k, [1.12 + .01 * i, .16 * i, 1.72], .38, i % 2 ? '#e29468' : CLAY); pot(k, [1.12, 0, 2.45], .28, '#f0dcc0'); cat(k, m, [.24, 0, 2.5], .74, .1);
 }
 export function pottingCorner(m, r) {
   const k = shop(m, r), W = k.wood;
@@ -59,6 +59,31 @@ export function pottingCorner(m, r) {
   pot(k, [-1.8, .5, .8], .9); pot(k, [-.55, .5, .8], .8, '#f0dcc0'); pot(k, [-.55, .72, .8], .8, '#e6a87e'); sack(k, m, [1.5, .5, .85], .95, .1, { c: '#eaa9a4', label: 420 }); bucket(k, [2.1, 0, 2.6], .5); sack(k, m, [-1.9, 0, 2.75], .85, .15, { c: '#dcc092', label: 840, open: true });
 }
 const crumbs = (k, r, x, z) => { for (let i = 0; i < 30; i++) { const a = r() * TAU, d = sqrt(r()) * .5, q = .02 + r() * .035; k.ball([x + sin(a) * d * 1.8, q * .5, z + cos(a) * d * .5], q, q * .7, q, SOIL, UP, 5, 4); } };
+
+/* ---------- closed places ---------- */
+// A wooden sign with a gold padlock. Its lower half stays free for the label.
+function sign(k, m, z) {
+  const W = k.wood; for (const s of [-1, 1]) { k.box([s * .82, 1.05, z - .10], [.08, 1.05, .07], W(AMBER, 1)); k.box([s * .82, .06, z - .05], [.12, .06, .34], W('#d2955a', 2)); }
+  k.box([0, 1.62, z], [1.16, .72, .07], W(HONEY, 0), { b: .06 }); k.box([0, 1.62, z + .06], [1.02, .58, .03], { c: '#fff3dc', pat: PAT.board, v: .03 }, { b: .02 });
+  const Y = 1.86, Z = z + .17, G = '#edbb55'; k.grid(20, 24, (u, v) => { const a = v * PI, b = u * TAU, R = .125 + .032 * cos(b), up = v <= 0 || v >= 1 ? -.06 : 0; return [[cos(a) * R, Y + .10 + sin(a) * R * 1.15 + up, Z + sin(b) * .032], '#d8dcd4', 1]; }, PAT.paint, .6);
+  k.box([0, Y, Z], [.20, .155, .075], { c: G, shine: .5, v: .02 }, { b: .06 }); k.ball([0, Y + .025, Z + .075], .035, .035, .012, '#8a5a2c', UP, 12, 8); k.box([0, Y - .035, Z + .078], [.014, .045, .008], { c: '#8a5a2c' }, { b: .006 });
+}
+// Where the bins will stand: planks waiting to be built, and sacks still tied.
+export function binsClosed(m, r) {
+  const k = shop(m, r), W = k.wood; sign(k, m, SIGN_Z[0]);
+  [[0, .10, -1.0, 2.1, .02], [.1, .10, -.45, 2.0, -.03], [-.05, .30, -.95, 2.0, -.02], [.05, .30, -.48, 1.9, .03], [0, .50, -.72, 1.95, .01]].forEach(([x, y, z, w, t], i) => k.box([x, y, z], [w, .09, .24], W([HONEY, '#e3aa6c', '#d59a5c'][i % 3], 0), { roll: t }));
+  for (const x of [-1.2, 1.2]) for (const [a, b] of [[[x, .0, -.17], [x, .42, -.20]], [[x, .42, -.20], [x, .62, -.46]], [[x, .62, -.46], [x, .62, -.98]]]) k.rod(a, b, .03, '#c9a069', .03, 8, 4);
+  sack(k, m, [2.35, 0, .2], .95, -.25, { c: '#e3bd86', label: 0 }); sack(k, m, [-2.45, 0, .35], .85, .3, { c: '#dcc092', label: 840 });
+}
+// The potting bench sleeps under a dust sheet, with a few pots left on it.
+export function cornerClosed(m, r) {
+  const k = shop(m, r), X = 2.86, C = '#f5e8cf', edge = spline([[1.86, .06], [1.70, 1.2], [1.60, 2.30], [1.42, 2.46], [.90, 2.50], [.10, 2.50], [-.18, 2.44], [-.32, 2.2], [-.34, .1]]), fold = (x, y) => .085 * sin(x * 5.2 + sin(x * 2.1) * 1.4) * (1 - min(1, y / 2.6)) + .018 * sin(x * 9 + y * 2); sign(k, m, SIGN_Z[1]);
+  k.grid(90, 60, (u, v) => { const x = (u - .5) * 2 * X, [z, y] = edge(v), sag = (.05 * sin(x * 1.9 + 1) - .16 * Math.exp(-((x + 1.3) ** 2) * 5) - .10 * Math.exp(-((x - 1.5) ** 2) * 4)) * (y > 2.2 ? 1 : 0); return [[x, y - sag, z + fold(x, y) * (v < .5 ? 1 : 0)], C, .86 + .14 * min(1, y / 2.2) - .05 * abs(sin(x * 2.6))]; }, PAT.burlap, .02);
+  for (const s of [-1, 1]) k.grid(30, 24, (u, v) => { const z = -.32 + u * 1.96, top = 2.44, y = v * top; return [[s * (X + .05 * sin(z * 7) * (1 - v)), y + .03, z + (1 - v) * .18 * u], C, .80 + .14 * v]; }, PAT.burlap, .02);
+}
+const SIGN_Z = [1.5, 2.55];
+// The sign of each closed place, by what it will hold: where its label hangs.
+export const GATES = { bed: { bay: 0, tag: [bayX(0), 1.30, SIGN_Z[0] + .12] }, basket: { bay: 2, tag: [bayX(2), 1.30, SIGN_Z[1] + .12] } };
 
 /* ---------- bins and baskets ---------- */
 // A soil bin, drawn where it stands: planks between posts, a rim, a bed of dark soil and a name plate for each half. pale: not yet yours.
@@ -79,10 +104,13 @@ const hanger = (k, [x, y, z], c) => { k.turned([x, y - .5, z], [[.02, 0], [.3, .
 // A hanging basket. Its origin is where a pot's foot would stand.
 export const basket = pale => (m, r) => { const k = shop(m, r); hanger(k, [0, ROOT, 0], pale ? PALE : '#d9a566'); k.grid(40, 8, (u, v) => { const a = u * TAU, d = (1 - v) * .52; return [[sin(a) * d, ROOT - .04 + .08 * v + .014 * sin(a * 7 + v * 20), cos(a) * d], pale ? '#c9a483' : SOIL, .84 + .16 * sin(a * 11 + v * 30)]; }); if (!pale) trail(k, r, [0, ROOT + .02, 0], 11, 1.1, .9, .30); };
 
-// growing things that only decorate, place by place: [species, colour, position, scale, stems, height]
-export const PLANTS = [
-  [['delphinium', 0, [-4.0, 0, -.6], 1.2, 5, 3.4]],
-  [['monstera', 0, [-3.35, 0, -1.4], 1.15, 5, 2.6], ['fern', 0, [3.3, 0, -1.5], 1.15, 6, 2.1]],
-  [['sunflower', 0, [4.0, 0, -.8], 1.2, 4, 2.9], ['orchid', 0, [1.15, 2.39, .55], .62, 4, .75], ['hydrangea', 0, [2.15, 2.39, .55], .62, 4, .75]],
-];
+export const LEAVES = [-1, 1].map(s => [s * 3.4, 6.8 - ROOT, .4]); // two baskets of leaves, one beside each corner that is open
+
+// growing things that only decorate, group by group: [species, colour, position, scale, stems, height]
+export const PLANTS = {
+  bins: [['delphinium', 0, [-4.0, 0, -.6], 1.2, 5, 3.4]],
+  second: [['fern', 0, [3.3, 0, -1.5], 1.15, 6, 2.1]],
+  third: [['monstera', 0, [-3.35, 0, -1.4], 1.15, 5, 2.6]],
+  corner: [['sunflower', 0, [4.0, 0, -.8], 1.2, 4, 2.9], ['orchid', 0, [1.15, 2.39, .55], .62, 4, .75], ['hydrangea', 0, [2.15, 2.39, .55], .62, 4, .75]],
+};
 export const SEEDLINGS = [-2.1, -1.72, -1.35, -.98, -.6].map((x, i) => [x, 2.80, .66 + i % 2 * .2]); // in the small box on the bench

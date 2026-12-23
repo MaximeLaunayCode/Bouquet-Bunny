@@ -10,10 +10,11 @@ export const seedOf = Object.fromEntries(SEEDS.map(s => [s.id, s]));
 
 // Everything a shop could one day sell is a number in this block. All of it is earned by playing.
 // Three kinds of places to grow, numbered one after the other. free: yours from the start, price: what each further one costs, time: how long a plant takes there.
+// level: the soil bins and the potting corner are closed until then. The first bin or basket opens its corner.
 export const KINDS = {
   pot: { from: 0, n: 9, open: 'open', free: 3, price: [40, 110, 260, 500, 900, 1500], time: 1, yield: () => 3 },
-  bed: { from: 9, n: 4, open: 'beds', free: 1, price: [180, 450, 1000], time: 2, yield: i => i < 11 ? 9 : 12 },
-  basket: { from: 13, n: 3, open: 'hung', free: 0, price: [120, 350, 800], time: .6, yield: () => 3 },
+  bed: { from: 9, n: 4, open: 'beds', free: 0, level: 5, price: [150, 220, 500, 1000], time: 2, yield: i => i < 11 ? 9 : 12 },
+  basket: { from: 13, n: 3, open: 'hung', free: 0, level: 9, price: [300, 400, 800], time: .6, yield: () => 3 },
 };
 export const PLOTS = 16, kindOf = i => i < 9 ? 'pot' : i < 13 ? 'bed' : 'basket', yieldOf = i => KINDS[kindOf(i)].yield(i), timeOf = (s, i) => s.time * KINDS[kindOf(i)].time, costOf = (s, i) => Math.round(s.cost * yieldOf(i) / 3);
 export const WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1;
@@ -45,8 +46,9 @@ export class Garden {
   /* pots, beds and baskets */
   usable(i) { const k = KINDS[kindOf(i)]; return i >= 0 && i < PLOTS && i - k.from < this[k.open]; }
   forSale(i) { const k = KINDS[kindOf(i)]; return i - k.from === this[k.open]; } // the next one of its kind
+  closed(i) { const k = KINDS[kindOf(i)]; return this[k.open] ? 0 : k.level; } // the level that opens this corner, 0 once it is open
   plotPrice(i) { const k = KINDS[kindOf(i)]; return k.price[i - k.from - k.free]; }
-  buyPlot(i) { if (!this.forSale(i) || this.coins < this.plotPrice(i)) return false; this.coins -= this.plotPrice(i); this[KINDS[kindOf(i)].open]++; return true; }
+  buyPlot(i) { if (!this.forSale(i) || this.closed(i) > this.level || this.coins < this.plotPrice(i)) return false; this.coins -= this.plotPrice(i); this[KINDS[kindOf(i)].open]++; return true; }
   emptyOf(kind) { const { from, n } = KINDS[kind]; for (let i = from; i < from + n; i++) if (this.usable(i) && !this.pots[i]) return i; return -1; }
   growth(i, now = Date.now()) { const p = this.pots[i]; return p ? Math.min(1, Math.max(0, 1 - (p.end - now) / p.time)) : 0; }
   left(i, now = Date.now()) { const p = this.pots[i]; return p ? Math.max(0, p.end - now) : 0; }
