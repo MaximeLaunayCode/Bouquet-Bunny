@@ -24,7 +24,7 @@ export function kit(m, r) {
     m.grid(nu, nv, (u, v) => point(u, v)[0], (u, v) => { const [, c, b = 1] = point(u, v); k.push(b); return c.w || raw(c); });
     k.forEach((b, i) => { m.U[(start + i) * 2] = b / 1.5; });
   }
-  const ball = (p, rx, ry, rz, c, dir = UP, w = 9, h = 6, pat) => { const f = local(p, dir); grid(w, h, (u, v) => { const a = u * TAU, b = (v - .5) * PI; return [f(rx * cos(b) * sin(a), ry * sin(b), rz * cos(b) * cos(a)), c, .73 + .27 * v]; }, pat); };
+  const ball = (p, rx, ry, rz, c, dir = UP, w = 9, h = 6, pat, shine) => { const f = local(p, dir); grid(w, h, (u, v) => { const a = u * TAU, b = (v - .5) * PI; return [f(rx * cos(b) * sin(a), ry * sin(b), rz * cos(b) * cos(a)), c, .73 + .27 * v]; }, pat, shine); };
   const rod = (a, b, r0, c, tip = r0, sides = 7, rows = 1, pat = PAT.paintLeaf) => { const d = sub(b, a), L = len(d), f = local(a, d); grid(sides, rows, (u, v) => { const k = lerp(r0, tip, v); return [f(sin(TAU * u) * k, L * v, cos(TAU * u) * k), c, .88 + v * .12]; }, pat); };
   const twig = (a, b, r0, c, tip = r0, sides = 7) => rod(a, b, r0, c, tip, sides, 5);
   function stem(r0, tip, c) { const L = 9.5; grid(9, 34, (u, v) => { const k = lerp(r0, tip, clamp(1 - (1 - v) * 3)); return [[sin(u * TAU) * k, -L * (1 - v), cos(u * TAU) * k], c, .83 + .17 * clamp(1 - (1 - v) * 3)]; }, PAT.paintStem); }
@@ -109,10 +109,10 @@ const lavender = inUnits(PLANT, k => {
   }
 });
 const spray = type => inUnits(PLANT, k => {
-  const berry = type === 'berries', pearl = type === 'pearl', blue = type === 'blue', c = GREEN[2]; k.stem(.032, .012, c);
+  const berry = type === 'berries', blue = type === 'blue', c = GREEN[2]; k.stem(.032, .012, c);
   for (let j = 0; j < 6; j++) {
     const aa = j * 2.399, b = at(.51 + j * .072), e0 = mad(b, vec(aa, .4, .26), 1); k.twig(at(.3 + j * .08), e0, .015, c, .009);
-    for (let i = 0; i < (blue ? 3 : 5); i++) { const e = mad(e0, vec(aa + 2.4 * i, .27 * k.rand(), .21 + k.rand() * .33), 1); k.twig(e0, e, .009, pearl ? '#d8a258' : c, .006, 5); if (berry || pearl) k.ball(e, .099, .105, .099, mixW(BASE, EDGE, k.rand())); else k.flower(type, e, vec(aa + i * 1.02, .92, .6), (blue ? .18 : .105) * (.67 + k.rand() * .4), i); }
+    for (let i = 0; i < (blue ? 3 : 5); i++) { const e = mad(e0, vec(aa + 2.4 * i, .27 * k.rand(), .21 + k.rand() * .33), 1); k.twig(e0, e, .009, c, .006, 5); if (berry) k.ball(e, .099, .105, .099, mixW(BASE, EDGE, k.rand())); else k.flower(type, e, vec(aa + i * 1.02, .92, .6), (blue ? .18 : .105) * (.67 + k.rand() * .4), i); }
     if (berry || blue) k.leaf(b, vec(aa + .68, 1, .7), .53, .145, c, aa);
   }
 });
@@ -124,11 +124,6 @@ const sprig = type => inUnits(PLANT, k => {
     if (wheat) { k.ball(b, .067, .2, .069, mixW(BASE, EDGE, k.rand()), dir); k.rod(b, mad(b, dir, .44), .007, '#e5ac4a'); } else k.leaf(b, dir, L * g, w * g, mixW(BASE, HEART, .3 * k.rand()), .35 + sin(i) * .67, type === 'willow' ? -.43 : .24, round, type === 'fern');
   }
 });
-const pick = type => inUnits(PLANT, k => {
-  k.twig([0, -9.5, 0], [0, 0, 0], .024, '#d99c36');
-  for (const h of [-1, 1]) k.grid(60, 7, (u, v) => { const t = TAU * u, q = (.36 + .14 * cos(t * 5)) * v; const p = type === 'heart' ? [.42 * v * pow(sin(t), 3), .45 + v * (13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)) * .027, h * .16 * (1 - v * v)] : [q * sin(t), .42 + q * cos(t), h * .135 * (1 - v)]; return [p, BASE]; }, PAT.paint, .39);
-});
-
 /* ---------- vases ---------- */
 export const spline = pts => t => { const n = pts.length - 1, x = clamp(t) * n, i = min(n - 1, x | 0), f = x - i, g = k => pts[clamp(k, 0, n)], a = i ? g(i - 1) : sub2(g(0), g(1)), d = i + 2 > n ? sub2(g(n), g(n - 1)) : g(i + 2), b = g(i), c = g(i + 1); return [0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f * f)); };
 const sub2 = (a, b) => [2 * a[0] - b[0], 2 * a[1] - b[1]], YS = [.06, .22, .52, .86, 1.21, 1.56, 1.86, 2.13, 2.4];
@@ -203,11 +198,6 @@ export const GREENS = [
   leafy('willow', 'Willow', .3, [[-.5, .4], [-1, .4]], [['Fresh', '#99ad4e', '#dcE68c', '#84983e'], ['Grey', '#94aa90', '#d8e2c4', '#7e967c']]),
   { id: 'berries', name: 'Berries', build: spray('berries'), r: .32, bead: [[-.6, .36]], role: 'filler', pal: P(['Red', '#a5243e', '#fb7053', '#a5243e'], ['Blue', '#38427e', '#7e92d8', '#38427e'], ['Gold', '#d88a1c', '#ffd468', '#d88a1c']) },
   { id: 'wheat', name: 'Wheat', build: sprig('wheat'), r: .16, bead: [[-.5, .2]], role: 'line', pal: P(['Gold', '#e5ac4a', '#ffdb85', '#e5ac4a'], ['Pale', '#dccb98', '#fff6d8', '#dccb98']) },
-];
-export const CHARMS = [
-  { id: 'heart', name: 'Heart pick', build: pick('heart'), r: .3, up: .6, stand: 1, role: 'accent', pal: P(['Pink', '#f57283', '#f57283', '#f57283'], ['Red', '#d2344c', '#d2344c', '#d2344c'], ['Cream', '#ffe8c4', '#ffe8c4', '#ffe8c4']) },
-  { id: 'star', name: 'Star pick', build: pick('star'), r: .3, up: .6, stand: 1, role: 'accent', pal: P(['Gold', '#ffcc52', '#ffcc52', '#ffcc52'], ['Blue', '#8fb8ec', '#8fb8ec', '#8fb8ec'], ['Pink', '#ff9fb4', '#ff9fb4', '#ff9fb4']) },
-  { id: 'pearl', name: 'Pearl spray', build: spray('pearl'), r: .32, bead: [[-.6, .36]], role: 'filler', pal: P(['Pearl', '#fff1d2', '#fffaf0', '#fff1d2'], ['Rose', '#ffc8cc', '#ffe8e6', '#ffc8cc']) },
 ];
 // Bloomroom's opening bouquet: species, then x, y, z of every head in its own units.
 const OPENING = [['fern', -2.94, 4.62, -.54], ['daisy', -.1, 5.05, -1.45], ['peony', 1.14, 4.24, -1.33], ['tulip', -1.27, 4.18, -1.24], ['eucalyptus', .12, 6.42, -.8], ['olive', 2.84, 4.42, -.09], ['ruscus', -1.9, 5.56, -.44], ['cosmos', -.41, 4.68, 1.31], ['daisy', 1.18, 5.78, .44, .8], ['gypsophila', -.09, 5.47, .31], ['lavender', -2.12, 5.97, -.45], ['eucalyptus', -2.85, 5.32, -.6], ['ruscus', 2.84, 5.15, -.32], ['eucalyptus', 1.72, 6.25, -.83], ['olive', -1.42, 6.03, -1.05], ['lavender', -1.28, 6.59, -.81], ['lavender', 2.36, 5.99, -.42], ['tulip', .83, 5.57, -.35], ['peony', -.46, 5.57, .41, 1.08], ['daisy', -1.74, 5.26, .37, 1.09], ['cosmos', 1.63, 5.12, .31], ['gypsophila', -.04, 5.91, -1.16], ['ruscus', -2.76, 3.77, .12], ['eucalyptus', 2.68, 3.75, .24], ['olive', -.77, 3.35, 1.76], ['ruscus', 1.25, 3.44, 1.38], ['tulip', -2.21, 4.2, .57], ['peony', 1.34, 4.03, 1.32, 1.06], ['ranunculus', .73, 4.88, 1.06, 1.07], ['peony', -1.11, 4.08, 1.23], ['gypsophila', -2.18, 4.38, .83], ['forgetmenot', -2.07, 3.68, 1.59], ['forgetmenot', 2.03, 4.72, 1.46], ['daisy', .16, 4.01, 1.73, 1.08], ['daisy', -1.46, 5.03, 1.48, .88], ['gypsophila', .95, 3.52, 1.96], ['daisy', 2.35, 4.09, .77, .83]];

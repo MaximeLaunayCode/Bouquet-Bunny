@@ -139,9 +139,7 @@ void main(){
   else if(pat==4){ float n=vn3(vO*70.); h=n*.0045; al*=.72+.5*n; sheen=.8; }
   else if(pat==6){ float l=sin(vU.x*64.); float fade=1.-smoothstep(.006,.02,px); h=l*.0012*fade; al*=1.+.07*l*fade; al*=.9+.2*vn(vO.xy*5.+vI.y); float mid=exp(-sq(s*14.)); al*=1.-.12*mid; }
   else if(pat==7){ em=al*(3.2+1.2*sin(uTime*2.+vI.y*9.+vO.y*13.)); }
-  else if(pat==8){ // butterfly wing: scales, veins, dark margin with pale dots
-    float r=length(vec2(s,v-.05)); float edge=smoothstep(.70,.86,max(abs(s)*.95,v)); float ve=smoothstep(.07,.02,abs(fract(atan(s,v+.12)*3.2+.5)-.5)); 
-    vec3 dk=vec3(.012,.009,.014); al=mix(vB,vA,smoothstep(.15,.85,v)); al=mix(al,dk,max(edge,ve*.85)); vec2 g=vec2(s*5.,v*6.); float dt=smoothstep(.2,.1,length(fract(g)-.5))*smoothstep(.8,.9,max(abs(s),v)); al=mix(al,vec3(.9),dt); al*=.85+.3*hash(floor(vU*220.)); sheen=.5; }
+  else if(pat==8){ al*=.95+.10*vn3(vO*70.); sheen=.4; } // a butterfly's felt wings, which flap in bend()
   else if(pat==9){ float n=fbm(vec2(vU.x*9.,vO.y*7.)), n2=vn(vec2(vU.x*4.,vO.y*36.)); al*=.55+.8*n; al=mix(al,al*1.5,.3*smoothstep(.6,.8,n2)); h=n*.02+n2*.004; }
   else if(pat==10){ float n=fbm(vO.xy*9.+vO.z*8.); al*=.95+.1*n; h=n*.004+vn(vO.xy*90.+vO.z*70.)*.0006; }
   else if(pat==11){ float n=fbm(vec2(vU.x*9.,v*5.)); al*=mix(vec3(.72),vec3(1.12),n); al=mix(al,al*al*.9,smoothstep(.12,.0,v)*.6);

@@ -21,7 +21,8 @@ export const WATER = .3, BEAMS = 2, BEAMS_PER_LEVEL = 1;
 export const SPOTS = 6, FREE_SPOTS = 2, SPOT_PRICE = [60, 150, 320, 600], LEAST = 3, FIRST_SALE = 25000, WHO = ['nora', 'lou', 'mina', 'theo', 'ines', 'papaya'];
 export const COLOUR_EVERY = 3;                                   // harvests of a kind that reveal its next colour
 const VASE_ORDER = ['flute', 'celadon', 'clay', 'blush', 'sky', 'cylinder', 'moon', 'porcelain', 'lilac', 'pitcher', 'fluted', 'stoneware', 'hobnail', 'demijohn', 'delft', 'basket', 'terracotta'];
-const EXTRA_ORDER = ['butterfly', 'heart', 'bunny', 'star', 'candle', 'pearl', 'teacup', 'glowtwig', 'toadstool', 'feather', 'pebbles'];
+const EXTRA_ORDER = ['butterfly', 'heart', 'star', 'candle', 'pearl', 'teacup', 'glowtwig', 'toadstool', 'feather', 'pebbles'];
+const GONE = { bunny: 60 };                                      // extras no longer in the game, and the coins given back for them
 const vaseLevel = id => Math.max(1, VASE_ORDER.indexOf(id) - 1), extraLevel = id => 2 + EXTRA_ORDER.indexOf(id);
 // Vases and decorations open with a level and are then bought once, with coins. The first three vases are a gift.
 export const goodsLevel = id => VASE_ORDER.includes(id) ? vaseLevel(id) : extraLevel(id), goodsPrice = id => VASE_ORDER.indexOf(id) >= 3 ? Math.round(5 * goodsLevel(id) ** 1.3) * 5 : VASE_ORDER.includes(id) ? 0 : 15 * goodsLevel(id);
@@ -35,6 +36,7 @@ export class Garden {
     this.rnd = rnd; const d = data || {};
     Object.assign(this, { coins: 10, xp: 0, level: 1, open: KINDS.pot.free, beds: KINDS.bed.free, hung: KINDS.basket.free, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0 }, d); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null);
     this.pots = Array.from({ length: PLOTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; });
+    for (const id in GONE) { if (this.own.includes(id)) { this.own = this.own.filter(o => o !== id); this.coins += GONE[id]; } for (const l of this.letters) if (l.gift === id) l.gift = null; }
     delete this.orders; this.letters = this.letters.filter(l => folkById[l.who] && (l.want || []).every(w => !w.id || seedOf[w.id])); if (!this.letter(this.pin)) this.pin = 0; const now = Date.now();
     if (!this.letters.length && !this.given) { this.send({ kind: 'ask', who: 'nora', text: folkById.nora.asks[0], want: [{ id: 'daisy', k: 3 }], base: 6, pay: 14, at: now }); this.restock(now, [25000, 80000]); } this.restock(now);
   }

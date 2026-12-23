@@ -172,9 +172,9 @@ export function createPlot(a) { // a: what main.js lends us
     }); if (!slow) clockT = performance.now();
   }
   function shopBatches(now) {
-    addShop(stage); groups = []; const busy = []; const show = (b, at, z) => { const o = showpiece(b, a.needVase); groups.push({ ...o.g, place: [...at, o.size * z] }); };
-    G.shop.forEach((s, k) => { if (!s) return; busy.push(s.who); const t = (now - s.end) / 1000, P = standSpot(k), off = buyer(stage, k, s.who, t); if (t < 0) show(s.b, P, 1); else { if (off) show(s.b, ...off); stage.add('coins', upright([P[0], P[1], P[2] + .1], [0, 0, 0].map(() => [1, 1, 1]), { scale: 1.5 })); if (!sales[k]) { sales[k] = true; a.snd.vase(); a.burst([P[0], P[1] + 1.1, P[2] + .3], ['#f08a98', '#f8c0c4', '#ffd76a'].map(lin), 12); a.toast(`${folkById[s.who].name} takes it home for ${s.price} coins.`); badge(); } } });
-    leaving = leaving.filter(l => { const off = buyer(stage, l.k, l.who, (now - l.end) / 1000); if (off) { busy.push(l.who); show(l.b, ...off); } return !!off; }); passer(stage, now, busy); return stage.batches();
+    addShop(stage); groups = []; const busy = []; const piece = b => showpiece(b, a.needVase), show = (b, at, size = piece(b).size, yaw = piece(b).g.yaw) => groups.push({ ...piece(b).g, yaw, place: [...at, size] });
+    G.shop.forEach((s, k) => { if (!s) return; busy.push(s.who); const t = (now - s.end) / 1000, P = standSpot(k), off = buyer(stage, k, s.who, t, piece(s.b)); if (t < 0) show(s.b, P); else { if (off) show(s.b, off.at, off.size, off.yaw); stage.add('coins', upright([P[0], P[1], P[2] + .1], [0, 0, 0].map(() => [1, 1, 1]), { scale: 1.5 })); if (!sales[k]) { sales[k] = true; a.snd.vase(); a.burst([P[0], P[1] + 1.1, P[2] + .3], ['#f08a98', '#f8c0c4', '#ffd76a'].map(lin), 12); a.toast(`${folkById[s.who].name} takes it home for ${s.price} coins.`); badge(); } } });
+    leaving = leaving.filter(l => { const off = buyer(stage, l.k, l.who, (now - l.end) / 1000, piece(l.b)); if (off) { busy.push(l.who); show(l.b, off.at, off.size, off.yaw); } return !!off; }); passer(stage, now, busy); return stage.batches();
   }
   let groups = null;
   function batches(time, dt) {
