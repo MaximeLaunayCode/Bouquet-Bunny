@@ -10,6 +10,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 button:focus-visible,#view:focus-visible{outline:3px solid var(--rose);outline-offset:2px}#view:focus-visible{outline-offset:-3px}
 svg{display:block}
 #view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#view.held{cursor:grabbing}#view.over{cursor:pointer}
+#veil{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .8s cubic-bezier(.45,.05,.35,1),visibility 0s .8s}#veil.on{opacity:1;visibility:visible;transition:none}
+.moving #dock,.moving #plotLabels,.moving #coins,.moving #face{opacity:0;transition:none}
 h1,h2{font-family:Fraunces,Georgia,serif;font-weight:400}h3,#tName{font:600 30px/1.05 Cav,cursive}
 
 /* The menus are plain cream shapes, and there are few of them.
@@ -27,11 +29,11 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:400}h3,#tName{font:600 30px
 
 /* At rest: the house, a face, and one big button near the thumb. */
 #top{position:fixed;inset:calc(12px + var(--safe-t)) 14px auto;display:flex;align-items:center;gap:6px;pointer-events:none;z-index:2;height:54px}#top>*,#hist>*{pointer-events:auto}
-#top,#dock,#plotLabels{transition:opacity .25s}.titled #top,.titled #dock,.titled .low,.titled #wish,.loading #top,.loading #dock,.holding #top,.holding #dock{visibility:hidden}
+#top,#dock,#plotLabels,#coins{transition:opacity .4s}.titled #top,.titled #dock,.titled .low,.titled #wish,.loading #top,.loading #dock,.holding #top,.holding #dock{visibility:hidden}
 #bHome[data-n]:after,.tile .n{content:attr(data-n);position:absolute;top:-3px;right:-4px;min-width:23px;height:23px;border-radius:12px;background:#d2596f;color:#fff;font:400 16px/22px Hand;text-align:center;box-shadow:0 0 0 2px #fffaf0,0 2px 4px #4a261a55}
 #hist{display:flex;gap:6px;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}.hist.arranging #hist{opacity:1;visibility:visible;transition:opacity .2s}
 #coins{margin-left:auto;border-width:8px 12px;height:46px;display:flex;align-items:center;gap:6px;font-size:21px;line-height:1}#coins .coin{width:25px;height:25px}
-#face{margin-left:auto;width:56px;height:56px;padding:0;transition:scale .15s}#face i{display:block;width:56px;height:56px;padding:5px;border-radius:50%;background:conic-gradient(#7fae72 var(--p),#fffaf0 0);box-shadow:0 1px 2px #4a261a40,0 4px 10px #4a261a40}#face img{display:block;width:46px;height:46px;border-radius:50%;background:#fbe3d8;border:2px solid #fffaf0;object-fit:cover}
+#face{margin-left:auto;width:56px;height:56px;padding:0;transition:scale .15s,opacity .4s}#face i{display:block;width:56px;height:56px;padding:5px;border-radius:50%;background:conic-gradient(#7fae72 var(--p),#fffaf0 0);box-shadow:0 1px 2px #4a261a40,0 4px 10px #4a261a40}#face img{display:block;width:46px;height:46px;border-radius:50%;background:#fbe3d8;border:2px solid #fffaf0;object-fit:cover}
 #wish{position:fixed;z-index:2;right:16px;top:calc(82px + var(--safe-t));width:264px;border-width:18px 20px;animation:up .2s}#wish h3{font-size:29px;margin-bottom:4px}#wish p{display:flex;align-items:center;gap:9px;height:42px;font-size:19px}#wish img{width:36px;height:36px;object-fit:contain}#wish b{margin-left:auto;font-weight:400;color:var(--rose);white-space:nowrap}#wish .ok b{color:#4f8242}#wish b .coin{width:24px;height:24px}
 #dock{position:fixed;z-index:1;inset:auto 0 calc(30px + var(--safe-b));display:flex;flex-direction:row-reverse;justify-content:center;align-items:center;gap:14px;pointer-events:none}#dock>*{pointer-events:auto}
 #main{position:relative;flex:none;width:78px;height:78px;padding:0;display:grid;place-items:center;border:4px solid var(--panel);border-radius:50%;background:var(--pink);box-shadow:var(--lift);transition:scale .15s}#main img{width:50px;height:50px}#main span{position:absolute;top:73px;font:600 23px/1 Cav,cursive;white-space:nowrap;color:#4a2a20;text-shadow:0 0 5px #ffefcf,0 0 5px #ffefcf,0 0 9px #ffefcf,0 0 14px #ffefcf}
@@ -74,6 +76,7 @@ body:not(.loading) #load{opacity:0;visibility:hidden}
 #ldLeaf{fill:#648657;transform-origin:62px 140px;transform:scale(0);transition:transform .6s}#ldBloom{transform-origin:60px 66px;transform:scale(0);transition:transform .5s}
 
 dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-height:none;width:100%;height:100%;margin:0;overflow:hidden}dialog::backdrop{background:#5a2f1f42}
+dialog,dialog::backdrop{opacity:0;transition:opacity .22s,display .22s allow-discrete,overlay .22s allow-discrete}dialog[open],dialog[open]::backdrop{opacity:1}dialog:not([open]){pointer-events:none}@starting-style{dialog[open],dialog[open]::backdrop{opacity:0}}
 .sheet{position:absolute;inset:auto 0 0;margin:0 auto;width:min(620px,calc(100vw - 20px));max-height:92%;display:flex;flex-direction:column;border-width:24px 14px 14px;animation:up .3s cubic-bezier(.2,.9,.3,1)}.sheet:not(.low){bottom:calc(12px + var(--safe-b))}
 .sheet.low{bottom:calc(14px + var(--safe-b));max-width:460px}
 .pageful{overflow:hidden auto;padding:0 6px 8px;scrollbar-width:none}
@@ -149,7 +152,7 @@ dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-heigh
 .envelope.new:after{content:'';position:absolute;left:10px;top:10px;width:11px;height:11px;border-radius:50%;background:var(--rose);box-shadow:0 0 0 2px #fff}
 
 /* the letters: a table of post, and one card in your hands */
-#letters{position:fixed;inset:0;overflow:hidden;background:#ecd2b4}#blur{position:absolute;inset:-4%;width:108%;height:108%;filter:blur(7px)}.titled #letters{display:none}
+#letters{position:fixed;inset:0;overflow:hidden;background:#ecd2b4;animation:appear .8s both}@keyframes appear{from{opacity:0}}#blur{position:absolute;inset:-4%;width:108%;height:108%;filter:blur(7px)}.titled #letters{display:none}
 #mailBox{position:absolute;inset:calc(70px + var(--safe-t)) 0 calc(128px + var(--safe-b));overflow:hidden auto;display:grid;align-content:safe center;gap:16px;padding:14px 0;scrollbar-width:none}#mailBox p{text-align:center;font:400 22px/1.2 Hand,cursive;color:#5a392d}#mailBox p:empty{display:none}
 #mail{display:grid;grid-template-columns:repeat(auto-fit,162px);gap:20px 14px;justify-content:center;align-items:center}#mail>div{display:grid;justify-items:center;animation:deal .45s cubic-bezier(.2,1.1,.4,1) both}@keyframes deal{from{opacity:0;transform:translateY(-34px)}}#mail em{font:600 20px/1 Cav,cursive;color:#5a392d;background:var(--panel);border-radius:17px;box-shadow:var(--lift);padding:7px 15px 8px;margin:-10px 0 0;position:relative}
 .kept{display:block;width:162px;min-height:120px;padding:0;transition:transform .2s}.kept canvas{display:block;width:100%}.kept:active,.envelope:active{transform:scale(.97)}

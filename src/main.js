@@ -8,7 +8,7 @@ import { Sound } from './audio.js';
 import { Quality, LEVELS } from './quality.js';
 import { createPlot, TABLE } from './plot.js';
 import { sticker, photo, unpack } from './scrapbook.js';
-import { clamp, lerp, lin, norm, rotY, TAU } from './math.js';
+import { clamp, lerp, lin, norm, rotY, smooth, TAU } from './math.js';
 
 const $ = id => document.getElementById(id), body = document.body, cv = $('view');
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bouquet-bunny.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bouquet-bunny.' + k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -28,7 +28,7 @@ document.querySelectorAll('.x').forEach(b => b.innerHTML = icon(IC.x));
 
 const B = new Bouquet(), snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let R, roomPic, logoPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, holdRender = true, tray = false, rest = 0;
-const cam = { yaw: .2, pitch: .2, zoom: 1, vy: 0, tyaw: null, dist: 11, shift: [0, 0] }, thumbs = {}, petals = [];
+const cam = { yaw: .2, pitch: .2, zoom: 1, vy: 0, tyaw: null, dist: 11, shift: [0, 0], ease: {}, goal: {} }, thumbs = {}, petals = [];
 
 /* ---------- saving & undo ---------- */
 let past = [], future = [], cur = null;
@@ -54,9 +54,13 @@ const wide = () => matchMedia('(min-width:860px) and (min-height:480px)').matche
 const swatch = (c, on, name, attr) => `<button class="sw" ${attr} aria-pressed="${on}" aria-label="${name}" title="${name}"><i style="background:${c}"></i></button>`;
 const bow = c => c ? `<svg class="bow" viewBox="0 0 64 64" style="--c:${c}"><path d="M30 30 20 56l8-3 4 6 4-6 8 3-10-26z"/><path d="M32 28C20 10 6 14 8 26s14 12 24 2zM32 28c12-18 26-14 24-2s-14 12-24 2z"/><circle cx="32" cy="28" r="6"/></svg>` : '<svg class="bow none" viewBox="0 0 64 64"><circle cx="32" cy="32" r="19"/><path d="M19 45 45 19"/></svg>';
 function setTray(v) { if (v) { select(null); showWish(false); } const was = tray; tray = !!v; body.classList.toggle('tray', tray); $('bench').inert = !tray; if (was && !tray) grow?.trayClosed(); settle(); }
-// How much of the bottom of the screen is taken, so that the camera can keep the bouquet clear of it.
-function settle() { if (held) return; const b = tray ? $('bench') : sel ? $('tools') : null, foot = parseFloat(getComputedStyle($('dock')).bottom) || 0; rest = b ? b.offsetHeight + parseFloat(getComputedStyle(b).bottom) + 6 : foot + 74; $('bin').style.height = tray ? $('bench').offsetHeight + 'px' : ''; }
-const inset = () => { cam.bh = lerp(cam.bh ?? rest, rest, .14); return cam.bh / cv.clientHeight; };
+function settle() { if (!held) $('bin').style.height = tray ? $('bench').offsetHeight + 'px' : ''; }
+// The camera always leaves room for the open tray at the bottom, so that opening and closing menus never moves it.
+let roomFor = ''; function measure() {
+  const k = innerWidth + 'x' + innerHeight; if (k === roomFor) return; roomFor = k; const s = $('subs'), o = $('vaseOpts'), was = [s.hidden, o.hidden]; s.hidden = false; o.hidden = true;
+  rest = $('bench').offsetHeight + parseFloat(getComputedStyle($('bench')).bottom) + 2; [s.hidden, o.hidden] = was;
+}
+const inset = () => Math.min(.34, rest / cv.clientHeight), footing = () => Math.min(.3, (74 + (parseFloat(getComputedStyle($('dock')).bottom) || 0)) / cv.clientHeight); // under the shelves and the shop there is only floor, which trays may cover
 function showTab(t, open = true) { const row = $('shelfRow'); if (grow.on) grow.go(t); else { tab = t; drawBench(); } row.scrollTo(0, 0); setTray(open); }
 $('subs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { snd.tick(); showTab(t); } };
 $('bClose').onclick = () => { snd.tick(); setTray(false); };
@@ -67,7 +71,7 @@ function drawBench() {
   if (tab === 'ribbon') row.innerHTML = RIBBONS.map(r => `<button class="card" data-rb="${r[0]}" aria-pressed="${(B.ribbonId || 'none') === r[0]}"><div class="photo">${bow(r[2])}</div><span>${r[2] ? r[1] : 'None'}</span></button>`).join('');
   if (grow?.on) grow.bench(row);
   const o = $('vaseOpts'); o.hidden = tab !== 'vase' || B.vase.pal.length < 2; o.innerHTML = o.hidden ? '' : B.vase.pal.map((p, i) => swatch(p.c[1], i === B.vaseCol, p.name, `data-vc="${i}"`)).join('');
-  row.scrollLeft = keep; dock(); settle();
+  row.scrollLeft = keep; dock(); settle(); measure();
 }
 function dock() { const m = $('main'), [pic, n] = grow?.on ? grow.main() : ['t-flowers', 'Add']; m.innerHTML = `${sticker(pic)}<span>${n}</span>`; }
 $('main').onclick = () => { snd.start(); snd.tick(); if (grow.on && !grow.onTable()) return grow.mainTap(); setTray(true); };
@@ -204,20 +208,36 @@ $('pSave').onclick = async () => {
 };
 
 /* ---------- camera & frame ---------- */
-function aim(w, h, photo) {
+// Eases from standing still to standing still, whatever the frame rate.
+function glide(k, to, dt, time) { const s = cam.ease[k] ??= [to, 0], w = 2 / time, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x ** 3), d = s[0] - to, t = (s[1] + w * d) * dt; s[1] = (s[1] - w * t) * e; s[0] = to + (d + t) * e; return s[0]; }
+// The framed size follows the bouquet only when it outgrows the view or becomes much smaller, not with every stem or vase.
+function framed(k, size, slack, dt) { const g = cam.goal; if (g[k] == null || cam.snap) { g[k] = size; cam.ease[k] = null; } else if (size > g[k]) g[k] = size + slack * .2; else if (size < g[k] - slack) g[k] = size + slack * .2; return glide(k, g[k], dt, .9); }
+function aim(w, h, photo, dt = .017) {
   const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, tl = titled && !photo && asp < .8, bh = tl ? .23 : photo || titled ? 0 : inset(), // the logo stands above the flowers on a phone
      bw = titled && !photo && wide() ? .34 : 0;
-  const top = tl ? .33 : photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = B.rimY + 1.6, wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
-  if (!held) cam.wd = lerp(cam.wd ?? wd, wd, photo ? 1 : .04);
-  if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, (near < 1 ? 1.8 : 2.05) * cam.wd / asp), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled && !tl ? 1.12 : 1) + near; cam.dist = photo ? D : lerp(cam.dist, D, .12);
-  const cy = (cam.hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : cam.dist, t = [0, cy, 0];
+  const top = tl ? .33 : photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = Math.max(B.rimY + 1.6, 4), wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
+  if (!photo) { if (!held || cam.goal.hi == null) { cam.wd = framed('wd', wd, .8, dt); cam.hi = framed('hi', hi, 1.1, dt); } wd = cam.wd; hi = cam.hi; }
+  const tall = hi + .55, need = Math.max(tall / fh, (near < 1 ? 1.8 : 2.05) * wd / asp), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled && !tl ? 1.12 : 1) + near; if (!photo) cam.dist = cam.snap ? D : lerp(cam.dist, D, 1 - Math.exp(-dt * 7.5));
+  const cy = (hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : near + (cam.dist - near) * closer(), t = [0, cy, 0];
   // Hang the painted room so it fills the resting view. Tilting and moving closer then reveal its depth.
   const rp = titled ? .13 : .2, rd = photo ? D : (D - near) / cam.zoom * Math.max(1, cam.zoom) + near; R.camera([0, cy + Math.sin(rp) * rd, Math.cos(rp) * rd], t, fov, asp, [-bw, -(bh - top)]);
   const wall = (x, y) => { const q = R.ray(x, y), k = (-5.2 - q.o[2]) / q.d[2]; return [q.o[0] + q.d[0] * k, q.o[1] + q.d[1] * k]; }, xl = wall(-1, 0)[0], xr = wall(1, 0)[0], A = asp < 1 ? 1.95 : 2.6, H = Math.max(wall(0, 1)[1], (xr - xl) / A), half = H * A / 2; cam.span = [half * 2, H, clamp(0, xr - half, xl + half)];
   R.camera([0, cy + Math.sin(p) * d, Math.cos(p) * d], t, fov, asp, [-bw, -(bh - top)]);
 }
+// From one place to the next: the old view stays as a still picture, and melts away once the new place has been drawn behind it.
+let hold = 0, holdT, arrive = 0; // frames still to wait, and how much of the arrival is left
+const closer = () => calm ? 1 : 1 - .07 * smooth(0, 1, arrive);
+function dissolve() {
+  if (holdRender || body.classList.contains('loading')) return; const v = $('veil');
+  if (!(hold || +getComputedStyle(v).opacity > .5)) {
+    if (grow.reading()) { v.width = cv.width; v.height = cv.height; const x = v.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage($('blur'), 0, 0, v.width, v.height); }
+    else { fit(); if (grow.plots() && !titled) { if (!grow.prepared()) return; drawPots(0); } else { aim(cv.width, cv.height, false, 0); draw(0); } v.width = cv.width; v.height = cv.height; v.getContext('2d').drawImage(cv, 0, 0); }
+  }
+  hold = 4; arrive = 1; cam.snap = true; v.classList.add('on'); body.classList.add('moving'); clearTimeout(holdT); holdT = setTimeout(lift, 5000);
+}
+function lift() { hold = 0; clearTimeout(holdT); cam.snap = false; $('veil').classList.remove('on'); body.classList.remove('moving'); }
 function drawPots(dt, keepShadow) {
-  if (!grow.prepared()) return; const bh = inset(), bs = grow.batches(B.t, dt); grow.aim(cv.width, cv.height, R, wide(), bh); if (petals.length) bs.push(petalBatch(dt));
+  if (!grow.prepared()) return; const bh = footing(), bs = grow.batches(B.t, dt); grow.aim(cv.width, cv.height, R, wide(), bh, closer()); if (petals.length) bs.push(petalBatch(dt));
   R.render({ batches: bs, time: B.t, ...grow.light(look, calm), keepShadow }); grow.after(cv, lookId); grow.drawLabels();
 }
 function draw(dt, keepShadow) {
@@ -235,16 +255,17 @@ function frame(now) {
   if (now - lastTouch < 12000) quality.frame(raw);
   if (lookT < 1) { lookT = Math.min(1, lookT + dt / 1.6); const e = lookT * lookT * (3 - 2 * lookT); look = blend(lookFrom, LOOKS[lookId], e); }
   if (titled && !calm) cam.yaw += dt * .12; else if (mode !== 'turn') { cam.yaw += cam.vy * dt; cam.vy *= Math.exp(-dt * 3); }
+  if (hold) { if ((titled || !grow.plots() || grow.prepared()) && !--hold) lift(); } else if (arrive) arrive = Math.max(0, arrive - dt / 1.5);
   if (grow.plots() && !titled) { if (lookT >= 1 && grow.still(lookId)) return; B.t += dt; fit(); return drawPots(dt, LEVELS[quality.level][3] && (tick ^= 1)); }
-  B.step(dt, held); fit(); aim(cv.width, cv.height); draw(dt, LEVELS[quality.level][3] && (tick ^= 1));
+  B.step(dt, held); fit(); aim(cv.width, cv.height, false, dt); draw(dt, LEVELS[quality.level][3] && (tick ^= 1));
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
-const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
+const grow = createPlot({ B, snd, dissolve, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
 addEventListener('resize', () => { if (grow.on) grow.resized(); drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
-  if (titled) return; $('menu').close(); select(null); setTray(false); showWish(false); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); } tab = 'flowers'; drawBench(); titled = true; petals.length = 0; body.classList.remove('hist'); fillNow(RECIPES[0]); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
+  if (titled) return; dissolve(); $('menu').close(); select(null); setTray(false); showWish(false); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); } tab = 'flowers'; drawBench(); titled = true; petals.length = 0; body.classList.remove('hist'); fillNow(RECIPES[0]); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
 }
 $('mark').onclick = home; $('lvOk').onclick = () => $('levelUp').close();
 function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; }
@@ -272,7 +293,7 @@ async function boot() {
   snd.on = store.get('sound', true); showSound(snd.on);
   const show = RECIPES[0]; fillNow(show); body.classList.add('titled'); look = { ...LOOKS[show.look] }; lookId = show.look; page(lookId); drawBench(); setTray(false); marks(); titleButtons();
   fit(); aim(cv.width, cv.height); cam.dist = 13; holdRender = false; requestAnimationFrame(frame); requestAnimationFrame(() => body.classList.remove('loading'));
-  const enter = f => () => { snd.start(); titled = false; setTray(false); cam.bh = rest; body.classList.remove('titled'); cam.pitch = .2; lastTouch = performance.now(); f(); cur = null; past = []; commit(); marks(); };
+  const enter = f => () => { snd.start(); dissolve(); titled = false; setTray(false); body.classList.remove('titled'); cam.pitch = .2; lastTouch = performance.now(); f(); cur = null; past = []; commit(); marks(); };
   $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); B.clear(); snd.drop(); showTab('flowers'); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
   $('garden').onclick = enter(() => grow.start());
   $('keep').onclick = enter(() => { const saved = store.get('now', null); restore(saved.b, false); setLook(saved.look, true); });
