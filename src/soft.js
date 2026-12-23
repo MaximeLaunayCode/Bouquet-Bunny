@@ -1,8 +1,8 @@
 // Soft shapes: smooth unions of rounded forms, turned into one surface. Neighbours and the little extras are made of them.
-import { norm, clamp, cross, sub } from './math.js';
+import { norm, clamp } from './math.js';
 import { PAT } from './mesh.js';
 
-const { abs, min, max, hypot, sqrt, sin, PI } = Math, UP = [0, 1, 0];
+const { abs, min, max, hypot, sqrt } = Math;
 export const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const ell = (x, y, z, c, r) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k = sqrt(a * a + b * b + d * d), e = a / r[0], g = b / r[1], h = d / r[2]; return k * (k - 1) / (sqrt(e * e + g * g + h * h) + 1e-9); };
 export const cap = (x, y, z, a, b, ra, rb, f = 1) => { const d = [b[0] - a[0], b[1] - a[1], (b[2] - a[2]) * f], p = [x - a[0], y - a[1], (z - a[2]) * f], t = clamp((p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)); return hypot(p[0] - d[0] * t, p[1] - d[1] * t, p[2] - d[2] * t) - ra - (rb - ra) * t; };
@@ -32,17 +32,5 @@ export function soft(m, F, lo, hi, h, col, { shine = 0, tint = 1 } = {}) {
   m.set({ pat: PAT.paint, tr: 0, ro: shine, tint }); const q = skin(F, lo, hi, h / m.q), y0 = lo[1], H = hi[1] - lo[1];
   const at = q.V.map((p, i) => { const v = m.vert(p, q.N[i], col(p), 0, 0); m.U[v * 2] = (.86 + .14 * ss(0, .8, (p[1] - y0) / H)) / 1.5; return v; }); for (const [a, c, d, g] of q.F) m.I.push(at[a], at[c], at[d], at[a], at[d], at[g]);
 }
-// Where a shape's front lies at x, y, and which way it faces there.
-export const relief = (F, deep = .7) => {
-  const front = (x, y) => { let a = 0, c = deep; for (let i = 0; i < 13; i++) { const q = (a + c) / 2; F(x, y, q) < 0 ? a = q : c = q; } return a; };
-  return { front, facing: (x, y) => { const h = .01, p = [x, y, front(x, y)]; return norm(cross(sub([x + h, y, front(x + h, y)], p), sub([x, y + h, front(x, y + h)], p))); } };
-};
-// Two shiny eyes, rosy cheeks and a small smile on the front of a shape, in the neighbours' manner.
-export function face(k, F, { x, y, s = 1, cx = x * 1.7, cy = y - .075 * s, my, mw = .036 * s, blush = '#f5a79c', deep }) {
-  const { front, facing } = relief(F, deep), dark = '#4a2c24', z = PAT.paint;
-  for (const h of [-1, 1]) {
-    const X = h * x, d = facing(X, y), w = front(X, y), right = norm(cross(UP, d)), u = cross(d, right), on = (a, c, l) => [0, 1, 2].map(i => [X, y, w][i] + (right[i] * a + u[i] * c + d[i] * l) * s);
-    k.ball([X, y, w], .034 * s, .018 * s, .043 * s, dark, d, 18, 12, z, .5); k.ball(on(-.010, .016, .0155), .0105 * s, .004 * s, .0115 * s, '#ffffff', d, 10, 6, z); if (blush) k.ball([h * cx, cy, front(h * cx, cy)], .046 * s, .008 * s, .031 * s, blush, facing(h * cx, cy), 18, 8, z);
-  }
-  if (my) { const at = i => { const t = i / 5 - 1, X = t * mw, Y = my - .016 * s * sin(PI * (1 - abs(t)) / 2) + .006 * s; return [X, Y, front(X, Y) + .002]; }; for (let i = 0; i < 10; i++) { k.rod(at(i), at(i + 1), .0056 * s, dark, .0056 * s, 6, 1, z); k.ball(at(i), .0056 * s, .0056 * s, .0056 * s, dark, UP, 6, 4, z); } }
-}
+// How far forward a shape's surface lies at x, y.
+export const frontOf = F => (x, y) => { let a = 0, c = .7; for (let i = 0; i < 13; i++) { const q = (a + c) / 2; F(x, y, q) < 0 ? a = q : c = q; } return a; };

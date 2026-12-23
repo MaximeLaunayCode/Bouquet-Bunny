@@ -46,8 +46,8 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 | `src/plot.js` | The garden on screen: greenhouse, shop and letters, purse |
 | `src/sets.js`, `scenes.js` | The greenhouse and the shop front, and how they and the neighbours are framed, lit and moved |
 | `src/neighbours.js` | The neighbours' bodies, faces and scarves |
-| `src/extras.js` | The bunny, candle, picks and other extras |
-| `src/soft.js` | Smooth rounded shapes and simple faces, shared by the neighbours and the extras |
+| `src/extras.js` | The candle, tea, picks and other extras |
+| `src/soft.js` | Smooth rounded shapes, shared by the neighbours and the extras |
 | `src/folk.js` | Who the neighbours are and what they write |
 | `src/cards.js`, `cardview.js` | Greeting cards: relief, gold foil, opening and handwriting |
 | `src/scrapbook.js`, `paper.js` | The menus' stickers: how trays use them, and how they are drawn |
