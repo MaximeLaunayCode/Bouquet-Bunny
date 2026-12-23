@@ -2,10 +2,10 @@ import { opening } from './garden.js';
 // Ready-made arrangements that build themselves stem by stem. Items are "species:colour:count".
 export const RECIPES = [
   { name: 'The Bunny bouquet', note: 'Peonies, daisies and a pink bow', look: 'morning', vase: 'flute', vc: 0, ribbon: 'rose', stems: opening },
-  { name: 'Garden party', note: 'Roses and peonies straight from the border', look: 'morning', vase: 'celadon', vc: 0, ribbon: 'sage', items: ['eucalyptus:0:5', 'peony:0:3', 'rose:0:5', 'ranunculus:0:4', 'gypsophila:0:3', 'lavender:0:3', 'butterfly:1:1', 'bunny:0:1'] },
+  { name: 'Garden party', note: 'Roses and peonies straight from the border', look: 'morning', vase: 'celadon', vc: 0, ribbon: 'sage', items: ['eucalyptus:0:5', 'peony:0:3', 'rose:0:5', 'ranunculus:0:4', 'gypsophila:0:3', 'lavender:0:3', 'butterfly:1:1'] },
   { name: 'Late summer', note: 'Sunflowers with the last of the heat', look: 'golden', vase: 'clay', vc: 0, items: ['fern:0:3', 'sunflower:0:4', 'dahlia:1:3', 'berries:0:4', 'poppy:0:3', 'pampas:0:3', 'butterfly:0:1', 'teacup:0:1'] },
   { name: 'Blue hour', note: 'Hydrangea, delphinium and tiny lights', look: 'night', vase: 'porcelain', vc: 0, items: ['eucalyptus:0:4', 'hydrangea:0:4', 'anemone:0:4', 'delphinium:0:4', 'ranunculus:2:3', 'glowtwig:0:3', 'candle:0:1'] },
-  { name: 'Rainy Sunday', note: 'White petals, green leaves, hot tea', look: 'rain', vase: 'cylinder', vc: 0, ribbon: 'sage', items: ['ruscus:0:5', 'hydrangea:2:2', 'tulip:4:6', 'anemone:0:4', 'gypsophila:0:3', 'daisy:0:3', 'teacup:2:1', 'bunny:1:1'] },
+  { name: 'Rainy Sunday', note: 'White petals, green leaves, hot tea', look: 'rain', vase: 'cylinder', vc: 0, ribbon: 'sage', items: ['ruscus:0:5', 'hydrangea:2:2', 'tulip:4:6', 'anemone:0:4', 'gypsophila:0:3', 'daisy:0:3', 'teacup:2:1'] },
   { name: 'First blossom', note: 'A few branches and plenty of air', look: 'morning', vase: 'demijohn', vc: 2, items: ['blossom:0:5', 'ranunculus:1:3', 'tulip:2:4', 'butterfly:3:1', 'pebbles:0:1'] },
   { name: 'Desert postcard', note: 'Proteas, pampas and dried pods', look: 'golden', vase: 'clay', vc: 0, items: ['olive:0:4', 'protea:0:3', 'dahlia:0:3', 'pampas:1:4', 'lotus:0:2', 'bunnytail:0:4', 'cotton:0:2', 'pebbles:1:1'] },
   { name: 'Grandma’s kitchen', note: 'Whatever was open by the back door', look: 'morning', vase: 'pitcher', vc: 0, ribbon: 'cherry', items: ['fern:0:3', 'daisy:0:4', 'tulip:0:5', 'poppy:1:4', 'delphinium:1:3', 'gypsophila:0:2', 'teacup:1:1'] },

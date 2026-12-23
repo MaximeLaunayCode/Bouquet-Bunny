@@ -38,13 +38,16 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 |---|---|
 | `src/mesh.js` | Petal, leaf, tube and lathe builders, plus a voxel ambient occlusion bake |
 | `src/garden.js` | Bloomroom's plants, vases, bows and opening bouquet |
-| `src/flowers.js`, `foliage.js`, `vases.js` | More flowers, greenery, small things and glassware |
+| `src/flowers.js`, `foliage.js`, `vases.js` | More flowers, greenery and glassware |
 | `src/bouquet.js` | Stem curves, soft collisions, sway, placement and auto-arranging |
 | `src/shaders.js`, `renderer.js` | Lighting, translucent petals, glass, shadows, AO, bloom |
 | `src/looks.js`, `recipes.js` | Times of day, ready-made bouquets, prompts, ribbons |
 | `src/grow.js` | The garden's rules and all its numbers: seeds, times, prices, shop, letters, levels. No drawing |
 | `src/plot.js` | The garden on screen: greenhouse, shop and letters, purse |
-| `src/sets.js`, `scenes.js` | The greenhouse, the shop front and the neighbours, and how they are framed, lit and moved |
+| `src/sets.js`, `scenes.js` | The greenhouse and the shop front, and how they and the neighbours are framed, lit and moved |
+| `src/neighbours.js` | The neighbours' bodies, faces and scarves |
+| `src/extras.js` | The candle, tea, picks and other extras |
+| `src/soft.js` | Smooth rounded shapes, shared by the neighbours and the extras |
 | `src/folk.js` | Who the neighbours are and what they write |
 | `src/cards.js`, `cardview.js` | Greeting cards: relief, gold foil, opening and handwriting |
 | `src/scrapbook.js`, `paper.js` | The menus' stickers: how trays use them, and how they are drawn |
