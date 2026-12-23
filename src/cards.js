@@ -41,6 +41,10 @@ function pattern(kind, each) { // calls each(draw) with a path to fill, in card 
   if (kind === 'rays') for (let i = 0; i < 30; i++) each(x => { const a = i * TAU / 30, b = a + .045; x.beginPath(); x.moveTo(320 + cos(a) * 150, 236 + sin(a) * 150); x.lineTo(320 + cos(a) * 760, 236 + sin(a) * 760); x.lineTo(320 + cos(b) * 760, 236 + sin(b) * 760); x.lineTo(320 + cos(b) * 150, 236 + sin(b) * 150); x.closePath(); });
   if (kind === 'scales') for (let j = 0; j < 13; j++) for (let i = 0; i < 10; i++) each((x, s) => { const X = i * 72 + (j % 2) * 36, Y = j * 50; x.beginPath(); x.arc(X, Y, 35, .06, PI - .06); x.arc(X, Y, 30, PI - .06, .06, true); x.closePath(); });
 }
+// Presses one cut-out picture into the four layers. rim: a cream paper edge around it. clip: a window it has to stay inside.
+function pressed([c, h, f, g], pic, key, x0, y0, s, turn, rim = 1, clip) {
+  const F = form(key, pic(key)); for (const [x, m] of [[c, F.col], [h, F.high], [f, F.foil], [g, F.glit]]) { x.save(); clip?.(x); x.translate(x0, y0); x.rotate(turn); if (rim && x === c) { const w = tinted(F.col, key); for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; x.drawImage(w, -s / 2 + cos(a) * 5.500, -s / 2 + sin(a) * 5.500, s, s); } } if (x === f && !rim) x.globalAlpha = .0; if (x === h && clip) x.globalAlpha = .62; x.drawImage(m, -s / 2, -s / 2, s, s); x.restore(); }
+}
 // pic(key) gives the picture of 'species:colour' or of a neighbour.
 export function paintCover(who, pic, thanks) {
   const V = COVERS[who], [col, c] = sheet(), [high, h] = sheet(), [foil, f] = sheet(), [glit, g] = sheet(), all = [c, h, f, g]; for (const x of [h, f, g]) { x.fillStyle = '#000'; x.fillRect(0, 0, SW, SH); } for (const x of all) { x.translate(PAD, PAD); x.lineJoin = x.lineCap = 'round'; }
@@ -52,7 +56,7 @@ export function paintCover(who, pic, thanks) {
   // the round frame
   const [X, Y, D] = V.face, R = D / 2 + 6; for (const [x, a] of [[c, '#fff6e6'], [h, gray(.27)], [f, '#000']]) { x.fillStyle = a; x.beginPath(); for (let i = 0; i <= 180; i++) { const t = i / 180 * TAU, q = R + 16 + 7 * cos(t * 20); x.lineTo(X + cos(t) * q, Y + sin(t) * q); } x.fill(); }
   c.fillStyle = folkById[who].bg; c.beginPath(); c.arc(X, Y, R - 4, 0, TAU); c.fill(); h.fillStyle = gray(.14); h.beginPath(); h.arc(X, Y, R - 4, 0, TAU); h.fill(); f.lineWidth = 7; f.strokeStyle = '#fff'; f.beginPath(); f.arc(X, Y, R + 2, 0, TAU); f.stroke(); h.lineWidth = 7; h.strokeStyle = gray(.36); h.beginPath(); h.arc(X, Y, R + 2, 0, TAU); h.stroke();
-  const stamp = (key, x0, y0, s, turn, rim = 1, clip) => { const F = form(key, pic(key)); for (const [x, m] of [[c, F.col], [h, F.high], [f, F.foil], [g, F.glit]]) { x.save(); if (clip) { x.beginPath(); x.rect(X - R + 4, Y - R - 60, R * 2 - 8, R + 60); x.arc(X, Y, R - 4, 0, PI); x.clip(); } x.translate(x0, y0); x.rotate(turn); if (rim && x === c) { const w = tinted(F.col, key); for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; x.drawImage(w, -s / 2 + cos(a) * 5.500, -s / 2 + sin(a) * 5.500, s, s); } } if (x === f && !rim) x.globalAlpha = .0; if (x === h && clip) x.globalAlpha = .62; x.drawImage(m, -s / 2, -s / 2, s, s); x.restore(); } };
+  const frame = x => { x.beginPath(); x.rect(X - R + 4, Y - R - 60, R * 2 - 8, R + 60); x.arc(X, Y, R - 4, 0, PI); x.clip(); }, stamp = (key, x0, y0, s, turn, rim, clip) => pressed(all, pic, key, x0, y0, s, turn, rim, clip && frame);
   stamp(who, X, Y + 6, D * 1.040, 0, 0, true); const leafy = V.items.filter(i => /fern|olive|eucalyptus|lavender|monstera/.test(i[0])), key = i => i[0] + ':' + i[1], L = leafy[0];
   for (const i of leafy) stamp(key(i), i[2], i[3], i[4] * 1.250, i[5], 1); for (const [x, y, t, k] of [[196, 520, -.9, 210], [262, 560, -.35, 190], [384, 560, .4, 190], [458, 520, .9, 210], [30, 440, -1.2, 200], [612, 440, 1.2, 200]]) stamp(key(L), x, y, k, t, 1);
   for (const i of V.items) if (!leafy.includes(i)) stamp(key(i), i[2], i[3] + (i[4] < 180 && i[3] > 440 ? 14 : 0), i[4] * 1.200, i[5], 1);
@@ -61,7 +65,7 @@ export function paintCover(who, pic, thanks) {
 }
 const tints = new Map(); export function tinted(src, key) { if (tints.has(key)) return tints.get(key); const [q, y] = sheet(src.width, src.height); y.drawImage(src, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#fff6e6'; y.fillRect(0, 0, q.width, q.height); tints.set(key, q); return q; }
 function banner(text, c, h, f, X) { const Y = 402; for (const [x, a] of [[c, '#fff6e6'], [h, 'rgb(150,150,150)'], [f, '#000']]) { x.fillStyle = a; x.beginPath(); x.moveTo(X - 172, Y - 30); x.quadraticCurveTo(X, Y - 54, X + 172, Y - 30); x.lineTo(X + 158, Y + 4); x.lineTo(X + 172, Y + 40); x.quadraticCurveTo(X, Y + 16, X - 172, Y + 40); x.lineTo(X - 158, Y + 4); x.fill(); } for (const [x, a] of [[c, '#c08a3a'], [f, '#fff'], [h, 'rgb(190,190,190)']]) { x.fillStyle = a; x.font = '600 50px Fraunces,Georgia,serif'; x.textAlign = 'center'; x.fillText(text, X, Y + 6); } }
-function merge(high, foil, glit) { const [q, y] = sheet(), d = y.createImageData(SW, SH), A = [high, foil, glit].map(k => k.getContext('2d').getImageData(0, 0, SW, SH).data); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = A[0][i]; d.data[i + 1] = A[1][i]; d.data[i + 2] = A[2][i]; d.data[i + 3] = 255; } return d; }
+function merge(high, foil, glit) { const W = high.width, H = high.height, d = high.getContext('2d').createImageData(W, H), A = [high, foil, glit].map(k => k.getContext('2d').getImageData(0, 0, W, H).data); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = A[0][i]; d.data[i + 1] = A[1][i]; d.data[i + 2] = A[2][i]; d.data[i + 3] = 255; } return d; }
 // The back of the cover: plain board that shows where the petals reach past it, with a few foil outlines.
 export function paintInside(who, front, pic) {
   const V = COVERS[who], [col, c] = sheet(), [high, h] = sheet(), [foil, f] = sheet(), [glit] = sheet(); for (const x of [h, f, glit.getContext('2d')]) { x.fillStyle = '#000'; x.fillRect(0, 0, SW, SH); }
@@ -69,6 +73,33 @@ export function paintInside(who, front, pic) {
   c.fillStyle = '#fbeedb'; c.beginPath(); c.roundRect(0, 0, CW, CH, 12); c.fill(); h.fillStyle = 'rgb(60,60,60)'; h.beginPath(); h.roundRect(0, 0, CW, CH, 12); h.fill(); const own = V.items.filter(i => !/fern|olive|eucalyptus|lavender|monstera|peony|ranunculus|gypsophila|berries|orchid|forget|tulip/.test(i[0])).sort((a, b) => b[4] - a[4]), P = [[200, 300, 290, -.2], [440, 390, 210, .3], [410, 170, 170, .1]];
   P.forEach(([x0, y0, s, t], i) => { const it = own[i], F = form(it[0] + ':' + it[1], pic(it[0] + ':' + it[1])); for (const [x, m, a] of [[c, F.col, .42], [h, F.high, .26], [f, F.foil, 1], [f, F.glit, .55]]) { x.save(); x.globalAlpha = a; if (m === F.glit) x.globalCompositeOperation = 'lighter'; x.translate(x0, y0); x.rotate(t); x.drawImage(m, -s / 2, -s / 2, s, s); x.restore(); } });
   for (const [X, Y, s] of [[90, 120, 14], [560, 250, 12], [90, 500, 12], [330, 540, 15], [570, 540, 11], [250, 90, 10]]) for (const [x, a] of [[f, '#fff'], [h, 'rgb(90,90,90)']]) { x.fillStyle = a; (X % 3 ? star(x, X, Y, s) : heart(x, X, Y, s)); x.fill(); } 
+  return { col, map: merge(high, foil, glit) };
+}
+
+/* ---------- the envelopes ---------- */
+export const EH = 430; // as wide as a card, less tall
+// The same board, foil pattern and pressed petals as the card inside.
+export function paintEnvelope(who, pic) {
+  const V = COVERS[who], H = EH + PAD * 2, [col, c] = sheet(SW, H), [high, h] = sheet(SW, H), [foil, f] = sheet(SW, H), [glit, g] = sheet(SW, H), all = [c, h, f, g]; for (const x of [h, f, g]) { x.fillStyle = '#000'; x.fillRect(0, 0, SW, H); } for (const x of all) { x.translate(PAD, PAD); x.lineJoin = x.lineCap = 'round'; }
+  const gray = v => `rgb(${round(v * 255)},${round(v * 255)},${round(v * 255)})`, body = x => { x.beginPath(); x.roundRect(0, 0, CW, EH, 16); }, cloud = n => { for (let i = 0; i < n; i++) { c.globalAlpha = .10; c.fillStyle = i % 2 ? V.two : '#fff4e0'; c.beginPath(); c.ellipse((i * 137.5) % CW, (i * 91.3) % EH, 60 + i % 40, 22 + i % 17, i, 0, TAU); c.fill(); } c.globalAlpha = 1; };
+  // the back of the envelope with its foil pattern, and the two folds that meet in the middle
+  body(c); c.fillStyle = V.bg; c.fill(); body(h); h.fillStyle = gray(.16); h.fill(); for (const x of all) { x.save(); body(x); x.clip(); } cloud(120); pattern(V.pat, d => { d(f); f.fillStyle = '#d8d8d8'; f.fill(); d(h); h.fillStyle = gray(.23); h.fill(); });
+  const flap = (x, k = 0) => { x.beginPath(); x.moveTo(-20, -20); x.lineTo(CW + 20, -20); x.lineTo(CW + 20 - k, 10); x.lineTo(CW / 2 + 46, 238 - k); x.quadraticCurveTo(CW / 2, 274 - k, CW / 2 - 46, 238 - k); x.lineTo(-20 + k, 10); x.closePath(); };
+  // the flap: a cream paper edge, a lighter ground and a foil line
+  for (const [x, a] of [[c, '#fff6e6'], [h, gray(.36)], [f, '#000']]) { x.fillStyle = x.strokeStyle = a; x.lineWidth = 14; flap(x); x.fill(); x.stroke(); }
+  c.save(); flap(c, 6); c.clip(); c.fillStyle = V.bg; c.fillRect(0, 0, CW, EH); c.fillStyle = '#fff6e6'; c.globalAlpha = .34; c.fillRect(0, 0, CW, EH); cloud(120); c.restore(); for (const [x, a] of [[f, '#fff'], [h, gray(.44)]]) { x.lineWidth = 6; x.strokeStyle = a; flap(x, 26); x.stroke(); }
+  for (const [x, a] of [[c, '#fff6e6'], [f, '#000'], [h, gray(.20)]]) { x.lineWidth = 18; x.strokeStyle = a; body(x); x.stroke(); } for (const x of all) x.restore();
+  // the stamp with the neighbour's face
+  const W = 142, T = 160, turned = d => { for (const x of all) { x.save(); x.translate(540, 318); x.rotate(.09); d(x); x.restore(); } }, edge = x => { x.beginPath(); x.rect(-W / 2, -T / 2, W, T); }, inner = x => { x.beginPath(); x.roundRect(-W / 2 + 15, -T / 2 + 15, W - 30, T - 30, 5); };
+  turned(x => { edge(x); x.fillStyle = x === c ? '#fffaf0' : x === h ? gray(.40) : '#000'; x.fill(); for (const [n, L, D, hor] of [[9, W, T, 1], [10, T, W, 0]]) for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { const p = -L / 2 + i * L / n, q = e * D / 2; x.beginPath(); x.arc(hor ? p : q, hor ? q : p, 5.200, 0, TAU); x.fillStyle = x === c ? V.bg : x === h ? gray(.16) : '#000'; x.fill(); } inner(x); x.fillStyle = x === c ? folkById[who].bg : x === h ? gray(.30) : '#000'; x.fill(); if (x === f || x === h) { x.lineWidth = 4; x.strokeStyle = x === f ? '#fff' : gray(.46); x.stroke(); } });
+  { const at = x => { x.translate(540, 318); x.rotate(.09); inner(x); x.clip(); x.rotate(-.09); x.translate(-540, -318); }; pressed(all.slice(0, 3).concat(g), pic, who, 540, 326, 142, .09, 0, at); }
+  // petals over the corner, past the edge like on the card
+  const leafy = V.items.filter(i => /fern|olive|eucalyptus|lavender|monstera/.test(i[0])), key = i => i[0] + ':' + i[1], L = key(leafy[0]), [big, ...rest] = V.items.filter(i => !leafy.includes(i) && !/gypsophila|forget|berries/.test(i[0])), small = rest.filter(i => i[4] < 200 && i[0] !== big[0]).sort((a, b) => b[4] - a[4]);
+  for (const [x, y, t, s] of [[36, 268, -.7, 210], [128, 300, .1, 200], [214, 340, .75, 200], [250, 408, 1.350, 170]]) pressed(all, pic, L, x, y, s, t);
+  pressed(all, pic, key(small.at(-1)), 24, 296, 120, -.4); pressed(all, pic, key(small[0]), 208, 398, 172, .3); pressed(all, pic, key(big), 88, 372, 248, -.1); pressed(all, pic, 'daisy:0', 606, 408, 108, .4);
+  // the seal: gold foil with a pressed heart
+  const X = CW / 2, Y = 238; for (const [x, a] of [[c, '#e6bd66'], [h, gray(.60)], [f, '#fff']]) { x.fillStyle = a; x.beginPath(); for (let i = 0; i <= 160; i++) { const t = i / 160 * TAU, q = 50 + 4 * cos(t * 16); x.lineTo(X + cos(t) * q, Y + sin(t) * q); } x.fill(); }
+  h.lineWidth = 5; h.strokeStyle = gray(.44); h.beginPath(); h.arc(X, Y, 37, 0, TAU); h.stroke(); for (const [x, a] of [[c, '#c2465e'], [h, gray(.76)], [f, '#000'], [g, '#777']]) { x.fillStyle = a; heart(x, X, Y + 3, 23); x.fill(); }
   return { col, map: merge(high, foil, glit) };
 }
 

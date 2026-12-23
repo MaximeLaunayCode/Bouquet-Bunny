@@ -7,7 +7,7 @@ import { put, upright, byId } from './library.js';
 import { LOOKS } from './looks.js';
 import { FOLK } from './folk.js';
 import { STRIDE } from './renderer.js';
-import { SW, SH, coverFlowers, paintCover, paintInside } from './cards.js';
+import { SW, SH, coverFlowers, paintCover, paintInside, paintEnvelope, Press } from './cards.js';
 import { paper } from './paper.js';
 
 export async function bake(R, thumbs) {
@@ -20,6 +20,8 @@ export async function bake(R, thumbs) {
   }
   const pic = k => pics[k], small = (p, n) => { const k = document.createElement('canvas'); k.width = k.height = n; k.getContext('2d').drawImage(p, 0, 0, n, n); return k.toDataURL('image/webp', .9); };
   const keep = (name, plate) => { out['cards/' + name + '.webp'] = plate.col.toDataURL('image/webp', .9); const k = document.createElement('canvas'); k.width = SW; k.height = SH; k.getContext('2d').putImageData(plate.map, 0, 0); out['cards/' + name + '-map.webp'] = k.toDataURL('image/webp', .93); };
+  const press = new Press(), lit = document.createElement('canvas'); // envelopes only lie on the table, so their light is printed in
+  for (const { id } of FOLK) { const e = paintEnvelope(id, pic); lit.width = e.col.width; lit.height = e.col.height; press.print(e, lit, .1, .1); out['cards/' + id + '-envelope.webp'] = lit.toDataURL('image/webp', .9); }
   for (const { id } of FOLK) { const front = paintCover(id, pic); keep(id, front); keep(id + '-inside', paintInside(id, front, pic)); keep(id + '-thanks', paintCover(id, pic, true)); out['cards/' + id + '-face.webp'] = small(pics[id], 160); }
   const ui = paper(pics, thumbs); for (const n in ui) out['ui/' + n + '.webp'] = ui[n].toDataURL('image/webp', .9); return out;
 }
