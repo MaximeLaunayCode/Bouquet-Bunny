@@ -48,9 +48,7 @@ const ICONS = {
   shop: (p, s, x, y) => { p.fill(box(x - 14, y - 4, 28, 20, 1.5), '#f8c7b0', .34).fill(box(x - 10, y + 3, 11, 8, 1), '#fff1cf', .26).fill(box(x + 4, y + 3, 7, 13, 1), '#9fcbb8', .42); for (let i = 0; i < 6; i++) p.fill(c => { const a = x - 17 + i * 5.67, w = 5.67; c.moveTo(a + .6 * (3 - i), y - 14); c.lineTo(a + w + .6 * (2 - i), y - 14); c.lineTo(a + w, y - 3); c.arc(a + w / 2, y - 3, w / 2, 0, PI); c.closePath(); }, i % 2 ? '#ffe9c4' : '#ec8c94', .5 + .04 * (i % 2)); },
   letters: (p, s, x, y) => p.fill(box(x - 16, y - 11, 32, 23, 2.5), '#f7cdc8', .36).fill(c => { c.moveTo(x - 15, y - 10.5); c.lineTo(x + 15, y - 10.5); c.lineTo(x, y + 3); c.closePath(); }, '#fbe0dc', .5).fill(hearts(x, y + 1.5, 5), '#d95c73', .7),
   flowers: (p, s, x, y) => { s('peony:0', x - 7, y - 4, 25, 0); s('daisy:0', x + 8, y - 6, 22, .2); s('ranunculus:0', x + 2, y + 9, 19, 0); },
-  greens: (p, s, x, y) => { s('olive:0', x - 6, y, 36, -.5); s('eucalyptus:0', x + 6, y, 36, .45); },
   extras: (p, s, x, y) => { const d = '#e27a8b'; p.fill(c => { c.moveTo(x - 1, y); c.lineTo(x - 10, y + 16); c.lineTo(x - 4, y + 14); c.lineTo(x, y + 4); c.lineTo(x + 4, y + 14); c.lineTo(x + 10, y + 16); c.closePath(); }, d, .4); for (const q of [-1, 1]) p.fill(c => { c.moveTo(x, y - 2); c.bezierCurveTo(x + q * 6, y - 14, x + q * 18, y - 13, x + q * 16, y - 2); c.bezierCurveTo(x + q * 15, y + 6, x + q * 6, y + 5, x, y - 1); }, '#ee93a0', .52); p.fill(disc(x, y - 1.5, 3.8), d, .68); },
-  vase: (p, s, x, y) => p.fill(c => { c.moveTo(x - 6, y - 15); c.lineTo(x + 6, y - 15); c.lineTo(x + 4.5, y - 8); c.bezierCurveTo(x + 17, y - 2, x + 14, y + 12, x + 7, y + 16); c.lineTo(x - 7, y + 16); c.bezierCurveTo(x - 14, y + 12, x - 17, y - 2, x - 4.5, y - 8); c.closePath(); }, '#8fb6d6', .5).gold(c => { c.moveTo(x - 5, y - 11); c.lineTo(x + 5, y - 11); }, 1.4, .6).fill(hearts(x, y + 3, 5), CREAM, .62),
 };
 
 // heads: 'daisy:0' -> picture of a bloom. items: id -> the bench picture of everything that can be picked up.
@@ -58,15 +56,15 @@ export function paper(heads, items) {
   const press = new Press(), out = {}, put = (name, p, shade) => { out[name] = p.print(press, shade); };
   for (const id in items) { const p = new Piece(84, 84, 6), t = items[id]; if (t.className === 'glass') p.fill(box(8, 6, 68, 72, 5), WHITE, .3).clip(box(11, 9, 62, 66, 3), () => { p.all[0].drawImage(t, 11, 9, 62, 66); }); else p.stamp('item ' + id, t, 42, 42, 80); put('i-' + id, p); }
   const kinds = ['stripes', 'dots', 'gold', 'hearts'];
-  for (let i = 0; i < 10; i++) put('photo-' + i, new Piece(86, 86, 10).fill(torn(1, 5, 84, 80, i * 1.7), WHITE, .26).fill(box(6, 11, 74, 69, 3), PASTEL[(i + 1) % 5], .18).tape(24, -3, 38, 14, TAPES[i % 5], kinds[(i + (i > 4)) % 4]));
-  ['#a9bf93', '#f3a9ae', '#8fb6d6', '#c3aede'].forEach((c, i) => put('tape-' + i, new Piece(94, 28, 5).tape(0, 0, 94, 28, c, ['stripes', 'dots', 'gold', 'hearts'][i]), .7));
+  put('sheet', new Piece(360, 180, 8).fill(torn(1, 1, 358, 178, .6, 1.2), WHITE, .28));
+  for (let i = 0; i < 4; i++) put('tile-' + i, new Piece(158, 116, 6).fill(torn(1, 1, 156, 114, i * 1.7), WHITE, .3).fill(box(6, 6, 146, 104, 4), PASTEL[[3, 0, 1, 2][i]], .2));
   TAPES.forEach((c, i) => put('bit-' + i, new Piece(46, 16, 5).tape(0, 0, 46, 16, c, kinds[i % 4]), .7));
   put('button', new Piece(120, 44, 8).tape(0, 0, 120, 44, '#cf566c', 'edge')); put('slip', new Piece(120, 60, 8).fill(torn(0, 0, 120, 60, 1), WHITE, .28)); put('label', new Piece(80, 18, 5).fill(torn(0, 0, 80, 18, 2, .5), WHITE, .4), .7);
-  put('round', new Piece(42, 42, 7).fill(scallop(21, 21, 19, 16, 1.3), WHITE, .3).gold(disc(21, 21, 15.5), 1.4, .36)); put('dot', new Piece(34, 34, 5).fill(scallop(17, 17, 16, 12, 1.3), WHITE, .34)); put('dot-on', new Piece(34, 34, 5).fill(scallop(17, 17, 16, 12, 1.3), WHITE, .34).gold(disc(17, 17, 13.8), 1.7, .44));
+  put('round', new Piece(42, 42, 7).fill(scallop(21, 21, 19, 16, 1.3), WHITE, .3).gold(disc(21, 21, 15.5), 1.4, .36));
+  put('main', new Piece(76, 76, 8).fill(scallop(38, 38, 35.5, 20, 1.7), WHITE, .3).fill(disc(38, 38, 30), '#f8cfcd', .2).gold(disc(38, 38, 30), 1.8, .38));
   put('seal', seal(new Piece(28, 28, 5), 14, 14, 13)); put('count', new Piece(28, 28, 5).fill(scallop(14, 14, 12.6, 14, 1), WHITE, .4).line(disc(14, 14, 9.8), 1, '#e58a94', .34));
   put('coin', new Piece(20, 20, 3).fill(scallop(10, 10, 9, 14, .5), '#ecc060', .45, .5).fill(hearts(10, 10.3, 3.9), '#8a5a1c', .3), .6);
   const sun = new Piece(20, 20, 3); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; sun.gold(c => { c.moveTo(10 + cos(a) * 6.8, 10 + sin(a) * 6.8); c.lineTo(10 + cos(a) * 9, 10 + sin(a) * 9); }, 1.8, .45); } put('sun', sun.fill(disc(10, 10, 5.4), '#f6c550', .5, .45), .6);
-  const ring = new Piece(24, 34, 0).fill(disc(12, 27, 3.4), '#c49a72', .06).line(c => c.ellipse(12, 15, 4.2, 12, 0, PI * .62, PI * 2.3), 2.6, '#d9a441', .5, 1); put('ring', ring, .5);
   for (const k in ICONS) { const p = new Piece(40, 40, 3); ICONS[k](p, (h, x, y, z, t) => p.stamp(h, heads[h], x, y, z, t, 1.4, 1), 20, 20); put('t-' + k, p, .6); }
   return out;
 }

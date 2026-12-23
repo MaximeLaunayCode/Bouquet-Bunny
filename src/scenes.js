@@ -33,11 +33,11 @@ export class Stage {
 const fixed = {}, still = (set, plants) => { if (fixed[set]) return fixed[set]; const l = fixed[set] = [[set, upright([0, 0, 0], WHITE)]]; plants.forEach(([id, c, P, z, n, h], i) => { l.push(['planter', upright(P, CLAY, { scale: z })]); tuft((k, o) => l.push([k, o]), id, c, [P[0], P[1] + .7 * z, P[2]], { size: z * (byId[id].r > .5 ? .7 : .85), n, h, seed: i + 20, wide: .55 * z }); }); return l; };
 export const addGreenhouse = st => { for (const [id, o] of still('greenhouse', GREENHOUSE_PLANTS)) st.add(id, o); };
 export const addShop = st => { for (const [id, o] of still('shopfront', SHOP_PLANTS)) st.add(id, o); };
-// f: {w, h, side: width taken by the panel, bench: height taken by the tray, top}, look: how far the visitor leans left/right and up/down.
+// f: {w, h, wide: a computer's screen, bench: height taken at the bottom, top}, look: how far the visitor leans left/right and up/down.
 const FRAME = { greenhouse: [[-.25, 8, 2.95], [-.55, 8, 4]], shop: [[-1.25, 8.9, 3], [-.6, 8.9, 4]] }; // [bottom, top, half width], on a phone and on a wide screen
 export function setCam(R, place, f, look) {
-  const pc = f.side > 0, fov = .44, asp = f.w / f.h, [y0, y1, X] = FRAME[place][+pc], H = y1 - y0, D = max(H / (1 - f.top - f.bench), 2 * X / (asp * (1 - f.side))) / 2 / tan(fov / 2) + 1.2, p = .15 + look[1], T = [0, (y0 + y1) / 2, 0], y = look[0];
-  R.camera([sin(y) * cos(p) * D, T[1] + sin(p) * D, cos(y) * cos(p) * D], T, fov, asp, [-f.side, -(f.bench - f.top)]);
+  const pc = f.wide, fov = .44, asp = f.w / f.h, [y0, y1, X] = FRAME[place][+pc], H = y1 - y0, D = max(H / (1 - f.top - f.bench), 2 * X / asp) / 2 / tan(fov / 2) + 1.2, p = .15 + look[1], T = [0, (y0 + y1) / 2, 0], y = look[0];
+  R.camera([sin(y) * cos(p) * D, T[1] + sin(p) * D, cos(y) * cos(p) * D], T, fov, asp, [0, -(f.bench - f.top)]);
 }
 export const setLight = (place, look, calm) => ({ look: { ...look, light: look.light.map((v, i) => lerp(v, [.62, .55, .72][i], look.night)) }, yaw: 0, room: true, disc: -50, set: [0, .1, 14, 1], dapple: 1 - look.night, lampP: [0, 6.9, 1.6, 1], lampC: [4.6, 3, 1.5].map(v => v * look.night), beam: .2 * (1 - look.night) * (1 - (look.rain || 0)), motes: calm ? 0 : 60, focus: [0, 3.6, .2], shadowR: 7.2, ...(place === 'shop' && { lampP: [0, 5.6, 2.6, 1], lampC: [2.7, 1.75, .9].map(v => v * look.night), beam: .14 * (1 - look.night) * (1 - (look.rain || 0)), focus: [0, 3.8, .4], shadowR: 7.4 }) });
 

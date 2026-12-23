@@ -6,7 +6,7 @@ import { LOOKS, blend } from './looks.js';
 import { RECIPES, PROMPTS, RIBBONS } from './recipes.js';
 import { Sound } from './audio.js';
 import { Quality, LEVELS } from './quality.js';
-import { createPlot, TABS as GROW_TABS, TABLE } from './plot.js';
+import { createPlot, TABLE } from './plot.js';
 import { sticker, photo, unpack } from './scrapbook.js';
 import { clamp, lerp, lin, norm, rotY, TAU } from './math.js';
 
@@ -18,62 +18,78 @@ const IC = {
   morning: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>', golden: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M4.5 10.5l2 1.5M19.500 10.500l-2 1.500M8 21h8"/>', rain: '<path d="M7 14a4 4 0 0 1 .5-8A5 5 0 0 1 17 7a3.500 3.500 0 0 1 0 7zM8 17l-1 3M12.500 17l-1 3M17 17l-1 3"/>', night: '<path d="M19 14.500A7.500 7.500 0 0 1 9.500 5 7.500 7.500 0 1 0 19 14.500z"/>',
   on: '<path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>', off: '<path d="M4 10v4h3l5 4V6L7 10zM16 10l4 4M20 10l-4 4"/>',
   photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>', shelf: '<path d="M4 20h16M6 20V9h5v11M13 20V5h5v15M8.500 9V6"/>',
-  up: '<path d="M12 20V5M6 11l6-6 6 6"/>', down: '<path d="M12 4v15M6 13l6 6 6-6"/>', turn: '<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4h-4"/>', big: '<circle cx="12" cy="12" r="8"/><path d="M12 8.500v7M8.500 12h7"/>', small: '<circle cx="12" cy="12" r="8"/><path d="M8.500 12h7"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 5V4H4v12h1"/>', del: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>'
+  up: '<path d="M12 20V5M6 11l6-6 6 6"/>', down: '<path d="M12 4v15M6 13l6 6 6-6"/>', turn: '<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4h-4"/>', big: '<circle cx="12" cy="12" r="8"/><path d="M12 8.500v7M8.500 12h7"/>', small: '<circle cx="12" cy="12" r="8"/><path d="M8.500 12h7"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 5V4H4v12h1"/>', del: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
+  house: '<path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10 19.500v-5h4v5"/>', leave: '<path d="M13 4H6v16h7M10 12h10M16.500 8l4 4-4 4"/>'
 };
-for (const [id, k] of [['bUndo', 'undo'], ['bRedo', 'redo'], ['bLook', 'morning'], ['bSound', 'on'], ['bPhoto', 'photo'], ['bShelf', 'shelf']]) $(id).innerHTML = icon(IC[k]);
-document.querySelectorAll('#tBtns button').forEach(b => b.innerHTML = icon(IC[b.dataset.a])); document.querySelectorAll('.x').forEach(b => b.innerHTML = icon(IC.x));
+const label = (id, k, n) => { $(id).innerHTML = icon(IC[k]) + (n ? `<span>${n}</span>` : ''); };
+for (const l of [['bHome', 'house'], ['bUndo', 'undo'], ['bRedo', 'redo'], ['bLook', 'morning', 'Light'], ['bSound', 'on', 'Sound'], ['bPhoto', 'photo', 'Photo'], ['bShelf', 'shelf', 'Saved'], ['mark', 'leave', 'Title']]) label(...l);
+for (const [a, n] of [['col', 'Colour'], ['copy', 'One more'], ['del', 'Remove']]) document.querySelector(`#tBtns [data-a=${a}]`).innerHTML = (a === 'col' ? '<i class="pal"></i>' : icon(IC[a])) + `<span>${n}</span>`;
+document.querySelectorAll('.x').forEach(b => b.innerHTML = icon(IC.x));
 $('ldBloom').innerHTML = [...Array(8)].map((_, i) => `<ellipse cx="60" cy="40" rx="12" ry="22" fill="#e97383" transform="rotate(${i * 45} 60 66)"/>`).join('') + '<circle cx="60" cy="66" r="13" fill="#ffdb72"/>';
 
 const B = new Bouquet(), snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let R, roomPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, holdRender = true;
+let R, roomPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, holdRender = true, tray = false, rest = 0;
 const cam = { yaw: .2, pitch: .2, zoom: 1, vy: 0, tyaw: null, dist: 11, shift: [0, 0] }, thumbs = {}, petals = [];
 
 /* ---------- saving & undo ---------- */
 let past = [], future = [], cur = null;
 const snap = () => JSON.stringify(B.save());
-function commit() { const s = snap(); if (s === cur) return; if (cur) past.push(cur); if (past.length > 80) past.shift(); cur = s; future = []; keepNow(); marks(); if (grow?.on) grow.changed(); }
+function commit() { const s = snap(); if (s === cur) return; if (cur) past.push(cur); if (past.length > 80) past.shift(); cur = s; future = []; keepNow(); marks(); recall(); if (grow?.on) grow.changed(); }
 function keepNow() { if (!titled && !grow?.on) store.set('now', { b: JSON.parse(cur || snap()), look: lookId }); }
-function marks() { $('bUndo').disabled = !past.length; $('bRedo').disabled = !future.length; }
-function travel(from, to) { if (!from.length) return; to.push(cur); cur = from.pop(); restore(JSON.parse(cur)); keepNow(); marks(); if (grow?.on) grow.changed(); snd.pick(); }
+function marks() { $('bUndo').disabled = !past.length; $('bRedo').hidden = !future.length; if (!past.length && !future.length) body.classList.remove('hist'); }
+// Undo shows itself for a while after each change, then steps aside.
+let ht; function recall() { if (!past.length && !future.length) return; body.classList.add('hist'); clearTimeout(ht); ht = setTimeout(() => body.classList.remove('hist'), 7000); }
+function travel(from, to) { if (!from.length) return; to.push(cur); cur = from.pop(); const open = tray; restore(JSON.parse(cur)); setTray(open); keepNow(); marks(); recall(); if (grow?.on) grow.changed(); snd.pick(); }
 function restore(o, instant = true) { select(null); stopRecipe(); B.load(o, instant); useVase(B.vase.id, B.vaseCol, true); setRibbon(B.ribbonId, true); drawBench(); }
 
 /* ---------- vase, ribbon, look ---------- */
 function useVase(id, col = 0, quiet) { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); B.setVase(id, col); for (const i of B.items) if (i.s.table) B.keepOnDisc(i); if (!quiet) { snd.vase(); commit(); } }
 function setRibbon(id, quiet) { const r = RIBBONS.find(r => r[0] === id && r[2]); B.ribbonId = r ? id : null; B.ribbon = r ? lin(r[2]) : null; if (!quiet) { snd.tick(); commit(); } }
 const page = id => { document.documentElement.style.background = body.style.background = LOOKS[id].page; document.querySelector('meta[name=theme-color]').content = LOOKS[id].page; };
-function setLook(id, quiet) { if (!LOOKS[id]) id = 'morning'; lookFrom = { ...look }; lookT = 0; lookId = id; page(id); snd.setMood(id); $('bLook').innerHTML = icon(IC[id]); if (!quiet) { toast(LOOKS[id].name); keepNow(); } }
+function setLook(id, quiet) { if (!LOOKS[id]) id = 'morning'; lookFrom = { ...look }; lookT = 0; lookId = id; page(id); snd.setMood(id); label('bLook', id, 'Light'); if (!quiet) { toast(LOOKS[id].name); keepNow(); } }
 
-/* ---------- bench ---------- */
-const TABS = [['flowers', 'Flowers', FLOWERS], ['greens', 'Greens', FOLIAGE], ['extras', 'Extras', DECOR], ['vase', 'Vase', VASES]], lastCol = {};
-const drawTabs = () => $('tabs').innerHTML = (grow?.on ? GROW_TABS : TABS).map(([id, n]) => `<button class="tab" role="tab" aria-label="${n}" data-t="${id}"><i class="pin">${sticker('t-' + id)}</i><span>${n}</span></button>`).join('');
-$('subs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { snd.tick(); grow.go(t); } };
-$('tabs').onclick = e => { const t = e.target.closest('.tab')?.dataset.t; if (t && grow.on) { snd.tick(); return grow.go(t); } if (t) { tab = t; if (t === 'vase') select(null); snd.tick(); drawBench(); $('shelfRow').scrollTo(0, 0); } };
-const swatch = (c, on, name, attr) => `<button class="sw" ${attr} aria-pressed="${on}" aria-label="${name}" title="${name}"><i ${c ? `style="background:${c}"` : 'class="no"'}></i></button>`;
+/* ---------- tray ---------- */
+// At rest there is one big button at the bottom. It opens the tray; touching the bouquet closes it.
+const TABS = [['flowers', 'Flowers', FLOWERS], ['greens', 'Greens', FOLIAGE], ['extras', 'Extras', DECOR], ['vase', 'Vase', VASES], ['ribbon', 'Ribbon', []]], lastCol = {};
+const wide = () => matchMedia('(min-width:860px) and (min-height:480px)').matches, table = () => !grow?.on || grow.onTable();
+const swatch = (c, on, name, attr) => `<button class="sw" ${attr} aria-pressed="${on}" aria-label="${name}" title="${name}"><i style="background:${c}"></i></button>`;
+const bow = c => c ? `<svg class="bow" viewBox="0 0 64 64" style="--c:${c}"><path d="M30 30 20 56l8-3 4 6 4-6 8 3-10-26z"/><path d="M32 28C20 10 6 14 8 26s14 12 24 2zM32 28c12-18 26-14 24-2s-14 12-24 2z"/><circle cx="32" cy="28" r="6"/></svg>` : '<svg class="bow none" viewBox="0 0 64 64"><circle cx="32" cy="32" r="19"/><path d="M19 45 45 19"/></svg>';
+function setTray(v) { if (v) { select(null); showWish(false); } const was = tray; tray = !!v; body.classList.toggle('tray', tray); $('bench').inert = !tray; if (was && !tray) grow?.trayClosed(); settle(); }
+// How much of the bottom of the screen is taken, so that the camera can keep the bouquet clear of it.
+function settle() { if (held) return; const b = tray ? $('bench') : sel ? $('tools') : null, foot = parseFloat(getComputedStyle($('dock')).bottom) || 0; rest = b ? b.offsetHeight + parseFloat(getComputedStyle(b).bottom) + 6 : foot + 74; $('bin').style.height = tray ? $('bench').offsetHeight + 'px' : ''; }
+const inset = () => { cam.bh = lerp(cam.bh ?? rest, rest, .14); return cam.bh / cv.clientHeight; };
+function showTab(t, open = true) { const row = $('shelfRow'); if (grow.on) grow.go(t); else { tab = t; drawBench(); } row.scrollTo(0, 0); setTray(open); }
+$('subs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { snd.tick(); showTab(t); } };
+$('bClose').onclick = () => { snd.tick(); setTray(false); };
 function drawBench() {
-  if (grow?.on) tab = grow.tab; body.classList.toggle('arranging', !grow?.on || grow.onTable()); $('bench').dataset.name = grow?.on && !grow.onTable() ? GROW_TABS.find(t => t[0] === tab)[1] : ''; document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.t === (grow?.on ? grow.place() : tab))); const sub = $('subs'); sub.hidden = !(grow?.on && grow.onTable()); if (!sub.hidden) sub.innerHTML = TABLE.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join(''); const row = $('shelfRow'), list = grow?.on ? [] : TABS.find(t => t[0] === tab)[2], keep = [row.scrollLeft, row.scrollTop]; row.textContent = ''; let opt = null;
-  if (tab === 'vase') { const o = document.createElement('div'); o.className = 'opts'; o.innerHTML = `<div role="group" aria-label="Vase colour">${B.vase.pal.map((p, i) => swatch(p.c[1], i === B.vaseCol, p.name, `data-vc="${i}"`)).join('')}</div><div role="group" aria-label="Ribbon">${RIBBONS.map(r => swatch(r[2], (B.ribbonId || 'none') === r[0], r[1], `data-rb="${r[0]}"`)).join('')}</div>`; opt = o; }
-  for (const s of list) { const b = document.createElement('button'); b.className = 'card'; b.dataset.id = s.id; b.innerHTML = photo(s.id, s.name, row.childElementCount); if (tab === 'vase') b.setAttribute('aria-pressed', s.id === B.vase.id); row.append(b); }
+  if (grow?.on) tab = grow.tab; body.classList.toggle('arranging', table()); const sub = $('subs'), tabs = grow?.on ? TABLE : TABS; sub.hidden = !table(); sub.innerHTML = tabs.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join('');
+  const row = $('shelfRow'), list = grow?.on || tab === 'ribbon' ? [] : TABS.find(t => t[0] === tab)[2], keep = row.scrollLeft; row.textContent = '';
+  for (const s of list) { const b = document.createElement('button'); b.className = 'card'; b.dataset.id = s.id; b.innerHTML = photo(s.id, s.name); if (tab === 'vase') b.setAttribute('aria-pressed', s.id === B.vase.id); row.append(b); }
+  if (tab === 'ribbon') row.innerHTML = RIBBONS.map(r => `<button class="card" data-rb="${r[0]}" aria-pressed="${(B.ribbonId || 'none') === r[0]}"><div class="photo">${bow(r[2])}</div><span>${r[2] ? r[1] : 'None'}</span></button>`).join('');
   if (grow?.on) grow.bench(row);
-  const fl = $('vaseOpts'); fl.textContent = ''; if (opt) (wide() ? row : fl).append(opt); fl.hidden = !opt || wide() || !!sel;
-  row.scrollLeft = keep[0]; row.scrollTop = keep[1];
+  const o = $('vaseOpts'); o.hidden = tab !== 'vase' || B.vase.pal.length < 2; o.innerHTML = o.hidden ? '' : B.vase.pal.map((p, i) => swatch(p.c[1], i === B.vaseCol, p.name, `data-vc="${i}"`)).join('');
+  row.scrollLeft = keep; dock(); settle();
 }
-const wide = () => matchMedia('(min-width:860px) and (min-height:480px)').matches;
+function dock() { const m = $('main'), [pic, n] = grow?.on ? grow.main() : ['t-flowers', 'Add']; m.innerHTML = `${sticker(pic)}<span>${n}</span>`; }
+$('main').onclick = () => { snd.start(); snd.tick(); if (grow.on && !grow.onTable()) return grow.mainTap(); setTray(true); };
 const benchTap = e => {
   const t = e.target.closest('button'); if (!t || bench.moved) return; if (grow.on && !t.dataset.vc && !t.dataset.rb && grow.benchTap(t, e)) return;
   if (t.dataset.vc) { useVase(B.vase.id, +t.dataset.vc); drawBench(); } else if (t.dataset.rb) { setRibbon(t.dataset.rb); drawBench(); }
   else if (tab === 'vase') { useVase(t.dataset.id, 0); drawBench(); } else autoAdd(t.dataset.id, t.dataset.col ? +t.dataset.col : undefined);
 };
-$('shelfRow').addEventListener('click', benchTap); $('vaseOpts').addEventListener('click', benchTap); matchMedia('(min-width:860px) and (min-height:480px)').addEventListener('change', drawBench);
-function autoAdd(id, col = lastCol[id] || 0) { if (full() || (grow.on && !grow.take(id, col))) return; const s = byId[id], p = B.suggest(s, cam.yaw), it = B.add(id, col, p.dir || [0, 1, 0], p.L || 1, { tab: p.tab }); snd.place(B.items.length); shed(it, 3); if (wide()) select(it); else hint(); commit(); return it; }
-// On a phone the tools stay away until a stem is tapped. Say so once.
-function hint() { if (store.get('hint', 0) || B.items.length < 3) return; store.set('hint', 1); toast('Tap a stem in the vase to change it.'); }
+$('shelfRow').addEventListener('click', benchTap); $('vaseOpts').addEventListener('click', benchTap); $('shelfRow').addEventListener('wheel', e => { $('shelfRow').scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); }, { passive: false });
+function autoAdd(id, col = lastCol[id] || 0) { if (full() || (grow.on && !grow.take(id, col))) return; const s = byId[id], p = B.suggest(s, cam.yaw), it = B.add(id, col, p.dir || [0, 1, 0], p.L || 1, { tab: p.tab }); snd.place(B.items.length); shed(it, 3); hint(); commit(); return it; }
+// The tools stay away until a stem is tapped. Say so once.
+function hint() { if (store.get('hint', 0) || B.items.length < 3) return; store.set('hint', 1); toast('Tap a flower in the vase to change it.'); }
+function hint2() { const n = store.get('hint2', 0); if (n > 1) return; store.set('hint2', n + 1); toast(coarse ? 'Drag to move it. Two fingers make it bigger, turn it, or lift it higher.' : 'Drag to move it. Scroll to make it bigger, hold Shift and scroll to turn it.', 4600); }
 const full = () => B.items.length >= 70 && (toast('That vase is wonderfully full. Take something out first.'), true);
 
 /* ---------- selection tools ---------- */
 const GIFTS = new Set(DECOR.map(s => s.id)); // in the garden, grown stems keep the colour they grew in
-function select(it) { if (sel) sel.sel = false; sel = it; const t = $('tools'); t.hidden = !it; $('vaseOpts').hidden = !!it || tab !== 'vase' || wide(); if (!it) return; it.sel = true; $('tName').textContent = it.s.name; $('tCols').innerHTML = it.s.pal.length > 1 && !(grow.on && !it.s.table && !GIFTS.has(it.s.id)) ? it.s.pal.map((p, i) => swatch(p.s || p.c[1], i === it.col, p.name, `data-c="${i}"`)).join('') : ''; for (const a of ['up', 'down']) document.querySelector(`[data-a=${a}]`).hidden = !!it.s.table; }
+const ownCol = s => s.pal.length > 1 && !(grow.on && !s.table && !GIFTS.has(s.id));
+function select(it) { if (sel) sel.sel = false; const had = sel; sel = it; const t = $('tools'); t.hidden = !it; body.classList.toggle('stem', !!it); if (!it) { if (had) { $('tCols').hidden = true; settle(); } return; } if (tray) setTray(false); showWish(false); it.sel = true; if (it !== had) $('tCols').hidden = true; const col = ownCol(it.s), p = it.s.pal[it.col], q = document.querySelector('#tBtns [data-a=col]'); t.setAttribute('aria-label', it.s.name); q.hidden = !col; q.firstChild.style.background = p.s || p.c[1]; q.setAttribute('aria-expanded', !$('tCols').hidden); $('tCols').innerHTML = col ? it.s.pal.map((p, i) => swatch(p.s || p.c[1], i === it.col, p.name, `data-c="${i}"`)).join('') : ''; settle(); if (it !== had) hint2(); }
 $('tCols').onclick = e => { const b = e.target.closest('[data-c]'); if (b && sel) { sel.col = lastCol[sel.s.id] = +b.dataset.c; snd.place(sel.col); select(sel); commit(); } };
-$('tBtns').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a && sel) act(a); };
+$('tBtns').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (!a || !sel) return; if (a === 'col') { $('tCols').hidden = !$('tCols').hidden; snd.tick(); select(sel); } else act(a); };
 function act(a) {
   const it = sel, [lo, hi] = limits(it.s);
   if (a === 'up') it.L = Math.min(hi, it.L + .16); if (a === 'down') it.L = Math.max(lo, it.L - .16); if (a === 'turn') it.twist += .5; if (a === 'big') it.scale = Math.min(1.45, it.scale * 1.08); if (a === 'small') it.scale = Math.max(.65, it.scale / 1.08);
@@ -95,38 +111,43 @@ function petalBatch(dt) {
 /* ---------- pointer input ---------- */
 const pts = new Map(), bench = { moved: false }; let held = null, mode = null, base = 1, start = null, pinch = null, lastTouch = performance.now(), look0 = null;
 const ray = e => { const r = cv.getBoundingClientRect(), q = R.ray((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); return { o: rotY(q.o, -turned()), d: rotY(q.d, -turned()) }; };
-const overBench = e => { const r = $('bench').getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
+const overBench = e => { const r = $('bin').getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
 const lifted = e => e.pointerType === 'touch' ? { clientX: e.clientX, clientY: e.clientY - 44 } : e; // keep the bloom visible above a fingertip
+const two = () => { const [a, b] = [...pts.values()], x = b.clientX - a.clientX, y = b.clientY - a.clientY; return { d: Math.max(20, Math.hypot(x, y)), a: Math.atan2(y, x), y: (a.clientY + b.clientY) / 2 }; };
+// Two fingers on a chosen flower: pinch for its size, twist to turn it, slide up or down for the length of its stem.
+function shape(it, q) { const da = Math.atan2(Math.sin(q.a - pinch.a), Math.cos(q.a - pinch.a)); it.scale = clamp(pinch.s * q.d / pinch.d, .65, 1.45); it.twist = pinch.t - da; if (!it.s.table) { const [lo, hi] = limits(it.s); it.L = clamp(pinch.L + (pinch.y - q.y) * .006, lo, hi); } }
 function grab(it) { held = it; mode = 'item'; base = it.L; body.classList.add('dragging'); cv.classList.add('held'); select(null); }
 cv.addEventListener('pointerdown', e => {
   if (titled) return; if (grow.plots()) { lastTouch = performance.now(); snd.start(); look0 = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch { } return; } lastTouch = performance.now(); snd.start(); pts.set(e.pointerId, e); try { cv.setPointerCapture(e.pointerId); } catch { }
-  if (pts.size === 2) { if (held) release(e, true); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: cam.zoom }; mode = 'pinch'; return; }
+  showWish(false);
+  if (pts.size === 2) { if (held) release(e, true); pinch = { ...two(), z: cam.zoom, it: sel, s: sel?.scale, t: sel?.twist, L: sel?.L }; mode = 'pinch'; return; }
+  if (pts.size > 2) return;
   const hit = B.pick(ray(e), e.pointerType === 'touch' ? .06 : 0); start = { x: e.clientX, y: e.clientY, hit, t: performance.now() }; mode = hit && hit !== 'vase' ? 'maybe' : 'turn'; cam.vy = 0; cam.tyaw = null;
 });
 cv.addEventListener('pointermove', e => {
   if (grow.plots() && !titled) { if (look0?.id === e.pointerId) { lastTouch = performance.now(); if (look0.on ||= Math.hypot(e.clientX - look0.x, e.clientY - look0.y) > 8) grow.turn(e.clientX - look0.px, e.clientY - look0.py); look0.px = e.clientX; look0.py = e.clientY; return; } if (e.pointerType === 'mouse') cv.classList.toggle('over', grow.over(ray(e))); return; }
   const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse' && !titled) cv.classList.toggle('over', !!B.pick(ray(e))); return; } lastTouch = performance.now();
   const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY; pts.set(e.pointerId, e);
-  if (mode === 'pinch' && pts.size === 2) { const [a, b] = [...pts.values()]; cam.zoom = clamp(pinch.z * pinch.d / Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), .5, 1.5); return; }
+  if (mode === 'pinch' && pts.size === 2) { const q = two(); if (pinch.it) shape(pinch.it, q); else cam.zoom = clamp(pinch.z * pinch.d / q.d, .5, 1.5); return; }
   if (mode === 'maybe' && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7) { grab(start.hit); snd.pick(); }
   if (mode === 'item') { moveHeld(e); } else if (mode === 'turn') { if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) body.classList.add('turning'); const k = 5 / Math.max(420, cv.clientWidth); cam.yaw += dx * k * 1.2; cam.vy = lerp(cam.vy, dx * k * 70, .4); cam.pitch = clamp(cam.pitch + dy * .004, -.02, .95); }
 });
 function moveHeld(e) { const off = overBench(e); body.classList.toggle('binned', off); if (!off) B.drag(held, ray(start?.fresh || held.s.table ? lifted(e) : e), base); }
-function release(e, cancel) { if (held) { if (!cancel && overBench(e)) { shed(held, 7); B.remove(held); snd.drop(); } else { snd.place(B.items.indexOf(held)); if (!cancel && (wide() || !start?.fresh)) select(held); } held = null; commit(); } body.classList.remove('dragging', 'binned'); cv.classList.remove('held'); }
+function release(e, cancel) { if (held) { if (!cancel && overBench(e)) { shed(held, 7); B.remove(held); snd.drop(); } else { snd.place(B.items.indexOf(held)); if (!start?.fresh) { const it = held; held = null; select(it); } } held = null; settle(); commit(); } body.classList.remove('dragging', 'binned'); cv.classList.remove('held'); }
 const up = e => {
   if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
-  if (!pts.delete(e.pointerId)) return; body.classList.remove('turning'); if (mode === 'item') release(e, e.type === 'pointercancel');
-  else if (e.type === 'pointerup' && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) { if (start.hit === 'vase') { tab = 'vase'; if (grow.on) grow.go('vase'); else drawBench(); $('shelfRow').scrollTo(0, 0); select(null); snd.tick(); } else { select(start.hit); if (start.hit) snd.pick(); } }
+  if (!pts.delete(e.pointerId)) return; body.classList.remove('turning'); const open = tray; if (mode === 'item') release(e, e.type === 'pointercancel'); else if (mode === 'pinch' && pinch.it) { snd.tick(); commit(); }
+  else if (e.type === 'pointerup' && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) { if (start.hit === 'vase') { showTab('vase'); snd.tick(); } else { select(start.hit); if (start.hit) snd.pick(); if (open) setTray(false); } } else if (open) setTray(false);
   mode = pts.size ? 'idle' : null; if (performance.now() - lastTouch > 60) cam.vy = 0;
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-cv.addEventListener('wheel', e => { e.preventDefault(); if (titled || grow.plots()) return; lastTouch = performance.now(); if (held && !held.s.table) { const [lo, hi] = limits(held.s); base = held.L = clamp(held.L - e.deltaY * .0015, lo, hi); } else cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0011), .5, 1.5); }, { passive: false });
+let wt; cv.addEventListener('wheel', e => { e.preventDefault(); if (titled || grow.plots()) return; lastTouch = performance.now(); if (held && !held.s.table) { const [lo, hi] = limits(held.s); base = held.L = clamp(held.L - e.deltaY * .0015, lo, hi); } else if (sel) { if (e.shiftKey) sel.twist += (e.deltaX || e.deltaY) * .004; else sel.scale = clamp(sel.scale * Math.exp(-e.deltaY * .0008), .65, 1.45); clearTimeout(wt); wt = setTimeout(commit, 400); } else cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0011), .5, 1.5); }, { passive: false });
 
 // Pull a card off the bench and carry it straight into the vase.
-$('shelfRow').addEventListener('pointerdown', e => { snd.start(); bench.moved = false; const c = e.target.closest('.card'); bench.c = c && tab !== 'vase' && !grow.plots() && !c.dataset.need && e.button === 0 ? { id: c.dataset.id, col: c.dataset.col ? +c.dataset.col : lastCol[c.dataset.id] || 0, x: e.clientX, y: e.clientY, p: e.pointerId } : null; });
+$('shelfRow').addEventListener('pointerdown', e => { snd.start(); bench.moved = false; const c = e.target.closest('.card'); bench.c = c && c.dataset.id && tab !== 'vase' && !grow.plots() && !c.dataset.need && e.button === 0 ? { id: c.dataset.id, col: c.dataset.col ? +c.dataset.col : lastCol[c.dataset.id] || 0, x: e.clientX, y: e.clientY, p: e.pointerId } : null; });
 addEventListener('pointermove', e => {
   const c = bench.c; if (!c || e.pointerId !== c.p) return; lastTouch = performance.now();
-  if (!bench.moved) { const dx = Math.abs(e.clientX - c.x), dy = Math.abs(e.clientY - c.y), out = e.pointerType === 'mouse' ? Math.hypot(dx, dy) > 8 : wide() ? dx > 12 && dx > dy : dy > 12 && dy > dx; if (!out) return; if (full() || (grow.on && !grow.take(c.id, c.col))) { bench.c = null; return; } bench.moved = true; start = { fresh: true }; snd.pick(); }
+  if (!bench.moved) { const dx = Math.abs(e.clientX - c.x), dy = Math.abs(e.clientY - c.y), out = e.pointerType === 'mouse' ? Math.hypot(dx, dy) > 8 : dy > 12 && dy > dx; if (!out) return; if (full() || (grow.on && !grow.take(c.id, c.col))) { bench.c = null; return; } bench.moved = true; start = { fresh: true }; snd.pick(); }
   if (!held) { if (overBench(lifted(e))) return; const s = byId[c.id], g = B.suggest(s, cam.yaw); grab(B.add(c.id, c.col, g.dir || [0, 1, 0], g.L || 1, { tab: g.tab })); }
   moveHeld(e); held.p = held.s.table ? held.p : B.home(held);
 });
@@ -137,18 +158,24 @@ addEventListener('gesturestart', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || titled || grow.plots()) return; const k = e.key.toLowerCase(); lastTouch = performance.now();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? travel(future, past) : travel(past, future); return; } if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return travel(future, past); }
-  if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.closest?.('#tabs,#shelfRow') && k.startsWith('arrow')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.closest?.('#subs,#shelfRow') && k.startsWith('arrow')) return;
   if (sel) { const m = { delete: 'del', backspace: 'del', '+': 'big', '=': 'big', '-': 'small', r: 'turn', d: 'copy', arrowup: 'up', arrowdown: 'down' }[k]; if (m) { e.preventDefault(); return act(m); } if (k === 'escape') return select(null); }
+  if (k === 'escape') return setTray(false);
   if (k === 'arrowleft') cam.yaw -= .15; if (k === 'arrowright') cam.yaw += .15; if (k === 'arrowup') cam.pitch = Math.min(.95, cam.pitch + .06); if (k === 'arrowdown') cam.pitch = Math.max(-.02, cam.pitch - .06);
 });
 
-/* ---------- top bar, shelf, ideas, photo ---------- */
-let tt; function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+/* ---------- menu, shelf, ideas, photo ---------- */
+$('bHome').onclick = () => { snd.start(); snd.tick(); select(null); setTray(false); showWish(false); drawMenu(); $('menu').showModal(); };
+function drawMenu() { const l = grow.on ? grow.menu() : []; $('purse').hidden = $('places').hidden = !grow.on; $('bShelf').hidden = grow.on; $('bPhoto').hidden = !table(); $('places').innerHTML = l.map((p, i) => `<button class="tile t${i}" data-go="${p.id}"${p.on ? ' aria-current="true"' : ''}>${sticker('t-' + p.id)}<b>${p.name}</b><small>${p.sub}</small>${p.n ? `<i class="n">${p.n}</i>` : ''}</button>`).join(''); }
+$('places').onclick = e => { const t = e.target.closest('[data-go]')?.dataset.go; if (t) { $('menu').close(); snd.tick(); if (t !== grow.place()) grow.go(t); } };
+function showWish(v) { $('wish').hidden = !v; $('face').setAttribute('aria-expanded', !!v); }
+$('face').onclick = () => { const v = $('wish').hidden; snd.tick(); select(null); if (v) setTray(false); showWish(v); };
+let tt; function toast(s, ms = 2600) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
 $('bUndo').onclick = () => travel(past, future); $('bRedo').onclick = () => travel(future, past);
 $('bLook').onclick = () => { const k = Object.keys(LOOKS); snd.start(); setLook(k[(k.indexOf(lookId) + 1) % k.length]); snd.tick(); };
-const showSound = on => { $('bSound').innerHTML = icon(IC[on ? 'on' : 'off']); $('bSound').setAttribute('aria-pressed', on); $('sSound').textContent = on ? 'Sound is on' : 'Sound is off'; };
-$('bSound').onclick = $('sSound').onclick = () => { snd.start(); const on = snd.toggle(); showSound(on); store.set('sound', on); };
-$('bShelf').onclick = () => { drawShelf(); $('prompt').textContent = 'Or start from a thought: ' + PROMPTS[Math.random() * PROMPTS.length | 0].toLowerCase() + '.'; $('shelf').showModal(); };
+const showSound = on => { label('bSound', on ? 'on' : 'off', on ? 'Sound' : 'Muted'); $('bSound').setAttribute('aria-pressed', on); };
+$('bSound').onclick = () => { snd.start(); const on = snd.toggle(); showSound(on); store.set('sound', on); };
+$('bShelf').onclick = () => { $('menu').close(); drawShelf(); $('prompt').textContent = 'Or start from a thought: ' + PROMPTS[Math.random() * PROMPTS.length | 0].toLowerCase() + '.'; $('shelf').showModal(); };
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }));
 function drawShelf() {
   const l = store.get('shelf', []), box = $('saved'); box.textContent = ''; if (!l.length) { const p = document.createElement('p'); p.textContent = 'Bouquets you keep will stand here.'; box.append(p); }
@@ -170,7 +197,7 @@ function capture(w, h, q) { // draw one frame at another size, then put the live
   const ow = cv.width, oh = cv.height, z = cam.zoom; cv.width = w; cv.height = h; R.size(w, h); aim(w, h, true); draw(0); const u = cv.toDataURL('image/jpeg', q); cam.zoom = z; cv.width = ow; cv.height = oh; R.size(ow, oh); aim(ow, oh); draw(0); return u;
 }
 let shot = null, dl = null; window.claude?.use?.('downloads').then(d => dl = d).catch(() => { });
-$('bPhoto').onclick = () => { select(null); const m = Math.min(2400, R.gl.getParameter(R.gl.MAX_RENDERBUFFER_SIZE)), v = wide() ? [m * .8, m * .8] : [m * .64, m * .8]; for (const i of B.items) i.glow = 0; shot = capture(v[0] | 0, v[1] | 0, .93); $('pImg').src = shot; $('pNote').textContent = ''; $('photo').showModal(); snd.tick(); };
+$('bPhoto').onclick = () => { $('menu').close(); select(null); const m = Math.min(2400, R.gl.getParameter(R.gl.MAX_RENDERBUFFER_SIZE)), v = wide() ? [m * .8, m * .8] : [m * .64, m * .8]; for (const i of B.items) i.glow = 0; shot = capture(v[0] | 0, v[1] | 0, .93); $('pImg').src = shot; $('pNote').textContent = ''; $('photo').showModal(); snd.tick(); };
 $('pSave').onclick = async () => {
   const bin = atob(shot.split(',')[1]), a = new Uint8Array(bin.length); for (let i = 0; i < a.length; i++) a[i] = bin.charCodeAt(i); const blob = new Blob([a], { type: 'image/jpeg' }), name = 'my-bouquet.jpg';
   try { if (dl) { await dl.save({ filename: name, data: blob }); return; } if (!window.claude) { const f = new File([blob], name, { type: 'image/jpeg' }); if (coarse && navigator.canShare?.({ files: [f] })) return void await navigator.share({ files: [f] }); const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 4000); return; } } catch (e) { if (e?.name === 'AbortError') return; }
@@ -179,10 +206,10 @@ $('pSave').onclick = async () => {
 
 /* ---------- camera & frame ---------- */
 function aim(w, h, photo) {
-  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, side = !photo && !titled && wide(), bh = !photo && !titled && !wide() ? $('bench').offsetHeight / cv.clientHeight : 0, bw = side ? 358 / cv.clientWidth : titled && !photo && wide() ? .34 : 0;
-  const top = photo || titled ? 0 : .07, fh = 1 - bh - top, fw = side ? 1 - bw : 1; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = B.rimY + 1.6, wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
+  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, bh = photo || titled ? 0 : inset(), bw = titled && !photo && wide() ? .34 : 0;
+  const top = photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = B.rimY + 1.6, wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
   if (!held) cam.wd = lerp(cam.wd ?? wd, wd, photo ? 1 : .04);
-  if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, 2.05 * cam.wd / (asp * fw)), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled ? 1.12 : 1) + near; cam.dist = photo ? D : lerp(cam.dist, D, .12);
+  if (!held) cam.hi = lerp(cam.hi ?? hi, hi, photo ? 1 : .04); const tall = cam.hi + .55, need = Math.max(tall / fh, (near < 1 ? 1.8 : 2.05) * cam.wd / asp), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled ? 1.12 : 1) + near; cam.dist = photo ? D : lerp(cam.dist, D, .12);
   const cy = (cam.hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : cam.dist, t = [0, cy, 0];
   // Hang the painted room so it fills the resting view. Tilting and moving closer then reveal its depth.
   const rp = titled ? .13 : .2, rd = photo ? D : (D - near) / cam.zoom * Math.max(1, cam.zoom) + near; R.camera([0, cy + Math.sin(rp) * rd, Math.cos(rp) * rd], t, fov, asp, [-bw, -(bh - top)]);
@@ -190,7 +217,7 @@ function aim(w, h, photo) {
   R.camera([0, cy + Math.sin(p) * d, Math.cos(p) * d], t, fov, asp, [-bw, -(bh - top)]);
 }
 function drawPots(dt, keepShadow) {
-  if (!grow.prepared()) return;   const bh = wide() ? 0 : $('bench').offsetHeight / cv.clientHeight, bs = grow.batches(B.t, dt); grow.aim(cv.width, cv.height, R, wide(), bh); if (petals.length) bs.push(petalBatch(dt));
+  if (!grow.prepared()) return; const bh = inset(), bs = grow.batches(B.t, dt); grow.aim(cv.width, cv.height, R, wide(), bh); if (petals.length) bs.push(petalBatch(dt));
   R.render({ batches: bs, time: B.t, ...grow.light(look, calm), keepShadow }); grow.after(cv, lookId); grow.drawLabels();
 }
 function draw(dt, keepShadow) {
@@ -213,11 +240,11 @@ function frame(now) {
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
-const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic); }, clearPetals: () => { petals.length = 0; },
-  restore: o => { B.items = []; restore(o); drawTabs(); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
-drawTabs(); addEventListener('resize', () => { if (grow.on) { grow.resized(); drawBench(); } });
+const grow = createPlot({ B, snd, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic); }, clearPetals: () => { petals.length = 0; },
+  restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
+addEventListener('resize', () => { if (grow.on) grow.resized(); drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
-  if (titled) return; select(null); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); drawTabs(); tab = 'flowers'; drawBench(); } titled = true; petals.length = 0; $('vaseOpts').hidden = true; fillNow(RECIPES[0]); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
+  if (titled) return; $('menu').close(); select(null); setTray(false); showWish(false); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); } tab = 'flowers'; drawBench(); titled = true; petals.length = 0; body.classList.remove('hist'); fillNow(RECIPES[0]); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
 }
 $('mark').onclick = home; $('lvOk').onclick = () => $('levelUp').close();
 function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; }
@@ -243,10 +270,10 @@ async function boot() {
     if (performance.now() - t > 30) { await new Promise(r => setTimeout(r)); t = performance.now(); }
   }
   snd.on = store.get('sound', true); showSound(snd.on);
-  const show = RECIPES[0]; fillNow(show); body.classList.add('titled'); look = { ...LOOKS[show.look] }; lookId = show.look; page(lookId); drawBench(); marks(); titleButtons();
+  const show = RECIPES[0]; fillNow(show); body.classList.add('titled'); look = { ...LOOKS[show.look] }; lookId = show.look; page(lookId); drawBench(); setTray(false); marks(); titleButtons();
   fit(); aim(cv.width, cv.height); cam.dist = 13; holdRender = false; requestAnimationFrame(frame); requestAnimationFrame(() => body.classList.remove('loading'));
-  const enter = f => () => { snd.start(); titled = false; body.classList.remove('titled'); cam.pitch = .2; lastTouch = performance.now(); f(); cur = null; past = []; commit(); marks(); };
-  $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); B.clear(); snd.drop(); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
+  const enter = f => () => { snd.start(); titled = false; setTray(false); cam.bh = rest; body.classList.remove('titled'); cam.pitch = .2; lastTouch = performance.now(); f(); cur = null; past = []; commit(); marks(); };
+  $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); B.clear(); snd.drop(); showTab('flowers'); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
   $('garden').onclick = enter(() => grow.start());
   $('keep').onclick = enter(() => { const saved = store.get('now', null); restore(saved.b, false); setLook(saved.look, true); });
   window.game = { capture, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, drawPots, hold: v => holdRender = v, quality };
