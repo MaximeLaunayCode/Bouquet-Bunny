@@ -1,6 +1,6 @@
 // Turns species definitions into GPU models and instance records.
 import { Mesh, PAT } from './mesh.js';
-import { rng, lin } from './math.js';
+import { rng, lin, lerp } from './math.js';
 import { FLOWERS as MORE } from './flowers.js';
 import { FOLIAGE as WILD, DECOR as THINGS, loosePetal } from './foliage.js';
 import { VASES as GLASSWARE } from './vases.js';
@@ -28,8 +28,10 @@ export function buildVase(R, v) {
   const dirs = {}; for (let i = 0; i < m.P.length; i += 3) { const k = Math.max(0, Math.round(m.P[i + 1] * 24)), a = Math.floor((Math.atan2(m.P[i], m.P[i + 2]) / 6.2832 + 1) * 24) % 24, r = Math.hypot(m.P[i], m.P[i + 2]); for (const j of [k - 1, k, k + 1]) if (j >= 0) { const d = dirs[j] ||= Array(24).fill(0); d[a] = Math.max(d[a], r); } }
   for (const j in dirs) out[j] = dirs[j].sort((a, b) => a - b)[16];
   v.wall = new Float32Array(32); for (let i = 0; i < 32; i++) v.wall[i] = i / 12 > v.rim[1] ? 0 : (out[i * 2] || 0) + .035; // what leaves outside the vase must stay clear of
+  // The same outline drawn finely, for the ribbon. The heights above were widened by one step, which is taken back here, then smoothed.
+  const at = y => { const k = Math.max(0, y * 24), i = Math.floor(k); return lerp(out[i] || 0, out[i + 1] || out[i] || 0, k - i); }, snug = y => Math.min(at(y - 1 / 24), at(y), at(y + 1 / 24)), outer = y => [-2, -1, 0, 1, 2].reduce((n, k) => n + snug(y + k * .025), 0) / 5;
   R.addModel('v:' + v.id, [m.pack(), make(v.id, v.build, .6, 0)]);
-  R.addModel('r:' + v.id, [make('r', (b, r) => bow(b, r, v.neck[0], v.neck[1], y => out[Math.round(y * 24)] || 0), 1, .5)]);
+  R.addModel('r:' + v.id, [make('r', (b, r) => bow(b, r, v.neck[0], v.neck[1], outer), 1, .5)]);
 }
 export function buildProps(R) {
   R.addModel('planter', [make('planter', planter, 1, .5), make('planter', planter, .6, 0)]);
