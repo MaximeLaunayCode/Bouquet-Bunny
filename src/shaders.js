@@ -85,8 +85,8 @@ vec3 drape(vec3 p){
 // Nothing in a wrapped bouquet goes through the paper: petals and leaves lie against its inside, and hang over its edge. The shape is that of inPaper() in attic.js.
 uniform float uWrap;
 vec3 within(vec3 p){
-  float a=atan(p.x,p.z), f=max(0.,cos(a)), g=.13*cos(a*5.+.6)+.05*sin(a*3.)-.22*f*f, x=max(p.y,0.)/2.99, v=x<.5?x:min(1.,2.*x/(1.-g+sqrt(max(0.,(1.-g)*(1.-g)+8.*g*x))));
-  float w=(mix(.42,.34,min(1.,v/.3))+1.26*pow(max(0.,(v-.3)/.7),.95))*(1.+.045*sin(a*14.)*v)-.04+1.2*max(0.,p.y-(1.+g)*2.99), r=length(p.xz);
+  float a=atan(p.x,p.z), f=max(0.,cos(a)), g=.13*cos(a*5.+.6)+.05*sin(a*3.)-.22*f*f, x=max(p.y,0.)/2.55, v=x<.5?x:min(1.,2.*x/(1.-g+sqrt(max(0.,(1.-g)*(1.-g)+8.*g*x))));
+  float w=(mix(.42,.34,min(1.,v/.3))+1.10*pow(max(0.,(v-.3)/.7),.95))*(1.+.045*sin(a*14.)*v)-.04+1.2*max(0.,p.y-(1.+g)*2.55), r=length(p.xz);
   if(r>w) p.xz*=w/r; return p; }
 void bend(out vec3 P, out vec3 N){
   float sc=i1.w, seed=i2.w; vec3 p=aP*sc, n=aN;
