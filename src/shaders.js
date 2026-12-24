@@ -1,5 +1,6 @@
 // All GLSL lives here. Forward pass, soft shadow map, half-res AO, bloom, composite.
 // Shading is Bloomroom's: bright, soft and slightly mauve in the shade. It works in display values and stores linear ones.
+import { RELIEF } from './garden.js';
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DShadow;
 `;
@@ -63,15 +64,24 @@ vec3 dodge(vec3 p, float own, float pad){
   return p; }
 // The vase's outer radius every twelfth of a unit, and the bow: size, height, reach, tied or not.
 uniform float uWallR[32]; uniform vec4 uBow;
-vec3 around(vec3 p, vec3 c, vec3 h, vec3 f){ vec3 e=(p-c)/h; float l=length(e); if(l>=1.) return p; e+=f*(1.-l)*1.6; return c+h*e/max(length(e),1e-3); }
-// Lay leaves and stems over the outside of the vase and in front of the bow, not through them.
+// How far the bow stands out, by angle from the front and by height: see relief() in library.js.
+uniform vec4 uRelief[48];
+float knob(int a, int y){ int i=y*12+a; return uRelief[i>>2][i&3]; }
+float relief(vec3 p){
+  float a=abs(atan(p.x,p.z))/${RELIEF.turn.toFixed(3)}*11., y=((p.y-uBow.y)/uBow.x+${RELIEF.low.toFixed(3)})/${(RELIEF.low + RELIEF.high).toFixed(3)}*15.; if(a>=11.||y<=0.||y>=15.) return 0.;
+  int i=int(a), j=int(y); vec2 f=vec2(a,y)-vec2(i,j); return mix(mix(knob(i,j),knob(i+1,j),f.x),mix(knob(i,j+1),knob(i+1,j+1),f.x),f.y); }
+float skirt(vec3 p){ // what the vase and the bow reach to, at this height and side
+  if(uBow.w>.5) p.y=min(p.y,uBow.y+.2*uBow.x); // up to the top of the loops they count as wide as at their widest
+  int i=int(clamp(p.y*12.,0.,30.)); float w=p.y<uRimY?max(uWallR[i],uWallR[i+1]):0.;
+  if(uBow.w>.5){ w=max(w,relief(p)); if(abs(p.y-uBow.y)<.2*uBow.x) w=max(w,uBow.z-.19*uBow.x+.09); } return w; }
+// Lay leaves and stems over the outside of the vase and over the bow, not through them: first out over the rim and the loops,
+// then down. Neighbouring points stay neighbours all the way, so a leaf cannot end up on both sides of a loop.
 vec3 drape(vec3 p){
-  if(uWallR[1]<=0.) return p; float y=clamp(p.y*12.,0.,30.); int i=int(y); float s=uBow.x;
-  float w=max(uWallR[i],uWallR[i+1]); if(uBow.w>.5) w=max(w,(uBow.z-.19*s+.09)*step(abs(p.y-uBow.y),.2*s));
-  float r=length(p.xz); if(r<w&&p.y<uRimY) p.xz*=mix(1.,w/max(r,1e-3),smoothstep(uRimY,uRimY-.06,p.y));
-  if(uBow.w>.5){ for(float h=-1.;h<2.;h+=2.) p=around(p,vec3(h*.34*s,uBow.y-.52*s,uBow.z+.2*s),vec3(.36,.82,.3)*s,vec3(h*.2,0.,1.));
-    p=around(p,vec3(0.,uBow.y+.08*s,uBow.z),vec3(.92,.46,.42)*s,vec3(0.,.3,1.)); }
-  return p; }
+  if(uWallR[1]<=0.) return p; float r=length(p.xz), top=uBow.w>.5?max(uRimY,uBow.y+.52*uBow.x):uRimY, h=top-p.y; if(h<=0.||r>uBow.z+1.1) return p;
+  float w=skirt(p), m=smoothstep(w+.12,w,r); if(m<=0.) return p;
+  float B=top-uRimY, A=B+.28, H=A+.6; vec3 q=p; if(h<H) q.y=mix(p.y,top-max(h-A,0.)*H/(H-A),m); w=skirt(q);
+  if(r<w+.06) q.xz*=mix(1.,(w+.06*r/(w+.06))/max(r,1e-3),clamp((h-B)/(A-.06-B),0.,1.)); // layers keep their order, so the two sides of a fold do not flicker
+  return q; }
 // Nothing in a wrapped bouquet goes through the paper: petals and leaves lie against its inside, and hang over its edge. The shape is that of inPaper() in attic.js.
 uniform float uWrap;
 vec3 within(vec3 p){
@@ -91,7 +101,7 @@ void bend(out vec3 P, out vec3 N){
   float s=1.-t; vec3 a=i0.xyz,b=i1.xyz,c=i2.xyz,d=i3.xyz;
   vec3 q=a*s*s*s+3.*b*s*s*t+3.*c*s*t*t+d*t*t*t;
   if(tm>0.&&uBlooms>.5) q=mix(q,dodge(q,seed,.02),smoothstep(tm+.02,tm+.22,t));
-  if(tm>0.) q=mix(q,drape(q),smoothstep(tm+.02,tm+.15,t));
+  if(tm>0.) q=mix(q,drape(q),smoothstep(tm,tm+.14,t));
   vec3 T=normalize((b-a)*s*s+2.*(c-b)*s*t+(d-c)*t*t+vec3(0,1e-5,0));
   vec3 X=normalize(i4.xyz-T*dot(T,i4.xyz)), Z=cross(X,T);
   float k=cut<0.?0.:1.;
@@ -99,7 +109,7 @@ void bend(out vec3 P, out vec3 N){
     float r=length(q.xz); if(t<tm){ float m=mix(uBaseR,uRimR,clamp(q.y/uRimY,0.,1.))*.84; if(r>m) q.xz*=m/r; }
     if(pat!=3.&&pat!=20.) k*=mix(max(smoothstep(uRimY-.08,uRimY+.38,q.y),smoothstep(uRimR*.9,uRimR*1.35,r)),1.,smoothstep(.8,.93,t)); }
   P=q+(X*p.x+Z*p.z)*k+T*max(p.y,0.); if(tm>0.&&uBlooms>.5&&(airy||(aP.y<0.&&(pat==2.||pat==6.||pat==19.)))) P=mix(P,dodge(P,seed,.015),smoothstep(tm+.02,tm+.2,t)); N=normalize(X*n.x+T*n.y+Z*n.z);
-  if(tm>0.&&aP.y<0.) P=mix(P,drape(P),smoothstep(tm+.02,tm+.12,t));
+  if(tm>0.&&aP.y<0.) P=mix(P,drape(P),smoothstep(tm,tm+.04,t));
   if(uWrap>.5&&tm>0.) P=within(P);
   float cy=cos(uYaw),sy=sin(uYaw); P.xz=mat2(cy,-sy,sy,cy)*P.xz; N.xz=mat2(cy,-sy,sy,cy)*N.xz; P=P*uPlace.w+uPlace.xyz;
 }

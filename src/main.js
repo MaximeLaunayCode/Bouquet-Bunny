@@ -44,6 +44,7 @@ function restore(o, instant = true) { select(null); stopRecipe(); B.load(o, inst
 
 /* ---------- vase, ribbon, look ---------- */
 function useVase(id, col = 0, quiet) { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); B.setVase(id, col); for (const i of B.items) if (i.s.table) B.keepOnDisc(i); if (!quiet) { snd.vase(); commit(); } }
+const empty = () => { B.clear(); setRibbon(null, true); }; // a vase to start from has no ribbon
 function setRibbon(id, quiet) { const r = RIBBONS.find(r => r[0] === id && r[2]); B.ribbonId = r ? id : null; B.ribbon = r ? lin(r[2]) : null; if (!quiet) { snd.tick(); commit(); } }
 const page = id => { document.documentElement.style.background = body.style.background = LOOKS[id].page; document.querySelector('meta[name=theme-color]').content = LOOKS[id].page; };
 function setLook(id, quiet) { if (!LOOKS[id]) id = 'morning'; lookFrom = { ...look }; lookT = 0; lookId = id; page(id); snd.setMood(id); label('bLook', id, 'Light'); if (!quiet) { toast(LOOKS[id].name); keepNow(); } }
@@ -192,7 +193,7 @@ function drawShelf() {
   l.forEach((s, i) => { const d = document.createElement('div'), b = document.createElement('button'), im = new Image(), x = document.createElement('button'); d.className = 'keep'; im.src = s.img; im.alt = 'Bouquet ' + (l.length - i); b.append(im); b.onclick = () => { restore(s.b, false); setLook(s.look, true); commit(); $('shelf').close(); }; x.className = 'x'; x.innerHTML = icon(IC.x); x.setAttribute('aria-label', 'Remove from shelf'); x.onclick = () => { if (x.dataset.sure) { const n = store.get('shelf', []); n.splice(i, 1); store.set('shelf', n); drawShelf(); } else { x.dataset.sure = 1; x.style.background = '#cf566c', x.style.color = '#fff'; x.setAttribute('aria-label', 'Press again to remove'); } }; d.append(b, x); box.append(d); });
 }
 $('sSave').onclick = () => { select(null); if (!B.items.length) return toast('Put a stem in first.'), $('shelf').close(); const img = capture(320, 400, .82), l = store.get('shelf', []); l.unshift({ b: B.save(), look: lookId, img }); if (l.length > 24) { $('shelf').close(); return toast('The shelf is full. Remove a bouquet to make room.'); } if (!store.set('shelf', l)) { $('shelf').close(); return toast('This browser would not save it.'); } drawShelf(); snd.vase(); };
-$('sNew').onclick = () => { $('shelf').close(); stopRecipe(); select(null); B.items.forEach(i => shed(i, 2)); B.clear(); snd.drop(); commit(); toast('A fresh start. Undo brings it back.'); };
+$('sNew').onclick = () => { $('shelf').close(); stopRecipe(); select(null); B.items.forEach(i => shed(i, 2)); empty(); snd.drop(); commit(); toast('A fresh start. Undo brings it back.'); };
 RECIPES.forEach((r, i) => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); b.className = 'idea'; n.textContent = r.name; s.textContent = r.note; b.append(n, s); b.onclick = () => { $('shelf').close(); playRecipe(RECIPES[i]); }; $('ideas').append(b); });
 
 let rec = null; const stopRecipe = () => { clearTimeout(rec); rec = null; };
@@ -270,7 +271,7 @@ function frame(now) {
 
 /* ---------- the garden, and the way back to the title ---------- */
 const grow = createPlot({ B, snd, dissolve, inset, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
-  restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
+  restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); empty(); past = []; future = []; cur = snap(); marks(); } });
 addEventListener('keydown', () => body.classList.add('keys'), true); addEventListener('pointerdown', () => body.classList.remove('keys'), true);
 addEventListener('resize', () => { if (grow.on) grow.resized(); drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
@@ -308,7 +309,7 @@ async function boot() {
   fillNow(welcome(store)); body.classList.add('titled'); look = { ...LOOKS.morning }; lookId = 'morning'; page(lookId); drawBench(); setTray(false); marks(); titleButtons();
   fit(); aim(cv.width, cv.height); cam.dist = 13; holdRender = false; requestAnimationFrame(frame); requestAnimationFrame(() => body.classList.remove('loading'));
   const enter = f => () => { snd.start(); dissolve(); titled = false; setTray(false); body.classList.remove('titled'); cam.pitch = .2; lastTouch = performance.now(); f(); cur = null; past = []; commit(); marks(); };
-  $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); B.clear(); snd.drop(); showTab('flowers'); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
+  $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); empty(); snd.drop(); showTab('flowers'); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
   $('garden').onclick = enter(() => grow.start());
   $('keep').onclick = enter(() => { const saved = store.get('now', null); restore(saved.b, false); setLook(saved.look, true); });
   window.game = { capture, useVase, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, drawPots, hold: v => holdRender = v, quality };
