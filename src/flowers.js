@@ -25,8 +25,9 @@ const hip = (m, r, y, k, col = G.leaf) => { m.set({ pat: PAT.stem, tr: .1, ro: .
 function stamens(m, r, n, { r0 = .02, r1 = .16, h = .2, y = 0, fil = [.8, .78, .5], tip = [.75, .5, .1], size = .014, rad = .005, long = 1.4 }) {
   for (let i = 0; i < n; i += m.q < 1 ? 2 : 1) {
     const a = i * GA, k = Math.sqrt((i + .5) / n), R = lerp(r0, r1, k) * r.r(.85, 1.1), H = h * r.r(.8, 1.1) * (1 - .35 * k), e = [Math.cos(a) * R, y + H, Math.sin(a) * R], b = [Math.cos(a) * r0 * k, y, Math.sin(a) * r0 * k];
+    const c = vary(tip, r); if (m.q < .4 && i % 4) continue; // from far away half of them will do
     m.set({ pat: PAT.plain, tr: .3, ro: .5, tint: 0 }); m.tube(arc(b, [e[0] * .5, y + H * .7, e[2] * .5], e, 3), rad, 3, fil);
-    m.set(RAW); m.ball(e, size, vary(tip, r), 5, 4, long);
+    m.set(RAW); m.ball(e, size, c, 5, 4, long);
   }
 }
 

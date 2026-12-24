@@ -105,6 +105,13 @@ dialog,dialog::backdrop{opacity:0;transition:opacity .22s,display .22s allow-dis
 .plot.ready{border:3px solid var(--panel);border-radius:50%;background:var(--pink);width:54px;height:54px;padding:0;display:grid;place-items:center;animation:nudge 1.8s infinite ease-in-out}.plot.ready:after{inset:-26px -16px -6px}.plot.ready img{width:38px;height:38px}@keyframes nudge{50%{transform:translate(-50%,calc(-50% - 4px))}}
 .plot.ready.sold{width:auto;height:46px;display:flex;align-items:center;padding:0 13px;border-radius:23px;color:#8f2f45;font-size:21px}
 .fly{position:absolute;transform:translate(-50%,-90px);border-width:7px 12px;font-weight:400;font-size:19px;white-space:nowrap;animation:fly 1.5s both}@keyframes fly{from{opacity:0;translate:0 40px}20%{opacity:1}80%{opacity:1}to{opacity:0;translate:0 -30px}}
+/* the shop, and decorating it */
+.small .plot.bare{width:54px;height:56px}.plot.sign{min-height:52px;text-align:center;line-height:1.1;font-size:clamp(13px,2.05vh,17px);background:none;box-shadow:none}.plot.sign small{display:block;font-size:18px;color:var(--rose)}
+#decorate{position:absolute;left:calc(50% + 62px);bottom:5px;width:58px;height:58px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--panel);box-shadow:var(--lift);transition:scale .15s}#decorate:active{scale:.9}#decorate img{width:42px;height:42px}#decorate span{position:absolute;top:60px;font:600 21px/1 Cav,cursive;color:#4a2a20;text-shadow:0 0 5px #ffefcf,0 0 5px #ffefcf,0 0 9px #ffefcf,0 0 14px #ffefcf}
+.decor #hist{display:none}#done{height:46px;border-width:8px 16px;font-size:21px;line-height:1.2}#cosy{height:46px;border-width:10px 12px;margin-left:auto;display:flex;align-items:center;gap:2px}#cosy+#coins{margin-left:0}#cosy[hidden]+#coins{margin-left:auto}#cosy i{position:relative;width:21px;height:21px}#cosy svg{position:absolute;inset:0;width:21px;height:21px;fill:#ecdccb}#cosy svg+svg{fill:var(--rose);clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+#pieceTools{position:fixed;z-index:2;left:0;top:0;transform:translate(-50%,-50%);display:flex;gap:10px}#pieceTools .disc{width:46px;height:46px}.titled #pieceTools,.moving #pieceTools{display:none}
+.decor.plots #shelfRow,.decor.plots .card{height:104px}#ask small{display:block;margin-top:6px;font-size:17px;line-height:1.2;color:var(--dim)}#bin span:last-child,.placing #bin span:first-child{display:none}.placing #bin span:last-child{display:block}.stays #bin{visibility:hidden}
+
 #levelUp .sheet{inset:0;margin:auto;height:max-content;width:min(370px,calc(100vw - 32px));text-align:center}#levelUp .pageful{overflow:visible}#lvN{font-size:46px!important;margin:4px 0 6px!important}#lvText{font-size:20px}#lvNew{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:20px 0}#lvNew .card{height:auto;width:92px}#lvNew .card>span{white-space:normal;max-width:92px;line-height:17px}
 
 /* a computer, and a phone on its side */
@@ -150,6 +157,7 @@ dialog,dialog::backdrop{opacity:0;transition:opacity .22s,display .22s allow-dis
 #mail em.new:before{content:'';display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;background:var(--rose);vertical-align:2px}
 
 /* the letters: a table of post, and one card in your hands */
+#mailNote:not(:empty),#mailNext:not(:empty){text-shadow:0 0 5px #ffefcf,0 0 5px #ffefcf,0 0 9px #ffefcf,0 0 14px #ffefcf}
 #letters{position:fixed;inset:0;overflow:hidden;background:#ecd2b4;animation:appear .8s both}@keyframes appear{from{opacity:0}}#blur{position:absolute;inset:-4%;width:108%;height:108%;filter:blur(7px)}.titled #letters{display:none}
 #mailBox{position:absolute;inset:calc(70px + var(--safe-t)) 0 calc(128px + var(--safe-b));overflow:hidden auto;display:grid;align-content:safe center;gap:16px;padding:14px 0;scrollbar-width:none}#mailBox p{text-align:center;font:400 22px/1.2 Hand,cursive;color:#5a392d}#mailBox p:empty{display:none}
 #mail{display:flex;flex-wrap:wrap;gap:20px 14px;justify-content:center;align-items:center}#mail>div{display:grid;justify-items:center;animation:deal .45s cubic-bezier(.2,1.1,.4,1) both}@keyframes deal{from{opacity:0;transform:translateY(-34px)}}#mail em{font:600 20px/1 Cav,cursive;color:#5a392d;background:var(--panel);border-radius:17px;box-shadow:var(--lift);padding:7px 15px 8px;margin:-2px 0 0;position:relative}

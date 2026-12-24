@@ -1,6 +1,9 @@
 // The places of the garden game, ready to draw: their camera, their light and everything standing in them.
 import { greenhouse, shelf, firstThings, moreThings, binCorner, binsClosed, pottingCorner, cornerClosed, soilBin, basket, SPOTS as PLOTS, GATES, LEAVES, PLANTS, SEEDLINGS, BAY, BAYS, bayX } from './greenhouse.js';
-import { paintSetTexture, shopfront, SHOP_PLANTS, standSpot, DISPLAY, coins } from './sets.js';
+import { paintSetTexture, DISPLAY, coins } from './sets.js';
+import { walls, floor, shell, roof, street, doorstep, plotSign, STREET_PLANTS, PLOT, MAILBOX } from './house.js';
+import { furniture, ring, GROWN, CUPS } from './furniture.js';
+import { PIECES, ROOM, half, sizeOf, under, showSpot, way } from './decor.js';
 import { critter } from './neighbours.js';
 import { FOLK } from './folk.js';
 import { Bouquet } from './bouquet.js';
@@ -15,10 +18,17 @@ export const CLAY = ['#744b35', '#dd8456', '#ea9a6a'].map(lin), SPROUT = ['#7fa0
 let ready = false;
 // Paint the walls' pictures and build the big models, once, on the first visit.
 export async function prepare(R, room, logo) { if (ready) return; await document.fonts?.load('600 40px Fraunces').catch(() => { }); if (ready) return; ready = true; R.setTex = R.picture(paintSetTexture(room, logo)); build(R, 'greenhouse', greenhouse, 7); Object.entries({ firstThings, moreThings, binCorner, binsClosed, pottingCorner, cornerClosed }).forEach(([id, f], i) => build(R, id, f, 7 + i)); for (const pale of ['', '~']) { [0, 1, 2].forEach(n => { build(R, 'bin' + n + pale, soilBin(n, !!pale), 4 + n); build(R, 'shelf' + n + pale, shelf(n, !!pale), 8); }); build(R, 'basket' + pale, basket(!!pale), 6); } }
-const build = (R, id, f, seed, q = 1) => { if (R.models.has(id)) return; const m = new Mesh(q); f(m, rng(seed)); R.addModel(id, [m.pack()]); };
+const build = (R, id, f, seed, q = 1, dim = 0) => { if (R.models.has(id)) return; const make = q => { const m = new Mesh(q); f(m, rng(seed)); return m.pack(); }, m = make(q); R.addModel(id, dim ? [m, m, make(dim)] : [m]); }; // dim: the detail its shadow is drawn with
 let hugs = null; // whose carrying arms are ready: they are built just after the shop opens, one neighbour at a time
-export function prepareShop(R) { build(R, 'shopfront', shopfront, 5); build(R, 'coins', coins, 2); for (const f of FOLK) for (const part of ['head', 'body']) build(R, part + ':' + f.id, critter(f, .036, part), 3, .62); if (!hugs) { hugs = new Set(); FOLK.forEach((f, i) => setTimeout(() => { build(R, 'hold:' + f.id, critter(f, .036, 'body', true), 3, .62); hugs.add(f.id); }, 150 + i * 90)); } }
+// home: how the shop looks now, from decor.js. Whatever it needs is built the first time it is seen.
+export function prepareShop(R, home) { build(R, 'street', street, 7, 1, .45); build(R, 'coins', coins, 2); dress(R, home); for (const f of FOLK) for (const part of ['head', 'body']) build(R, part + ':' + f.id, critter(f, .036, part), 3, .62); if (!hugs) { hugs = new Set(); FOLK.forEach((f, i) => setTimeout(() => { build(R, 'hold:' + f.id, critter(f, .036, 'body', true), 3, .62); hugs.add(f.id); }, 150 + i * 90)); } }
 export const isReady = () => ready;
+const size = home => '~' + +home.big, model = (o, home) => 'f:' + o.id + (PIECES[o.id].stay ? size(home) : '') + ':' + (o.s || 0);
+export function dress(R, home) {
+  const b = home.big, z = size(home); build(R, 'doorstep' + z, doorstep(b), 7, 1, .45); if (!b) build(R, 'plotSign', plotSign, 5);
+  build(R, 'walls' + z + home.walls, walls(home.walls, b), 7, 1, .45); build(R, 'floor' + z + home.floor, floor(home.floor, b), 7, 1, .45); build(R, 'shell' + z + home.house, shell(home.house, b), 7, 1, .45); build(R, 'roof' + z + home.house, roof(home.house, b), 7, 1, .45);
+  for (const o of home.items) build(R, model(o, home), furniture(o.id, o.s || 0, b), 3, 1, .45);
+}
 
 // A handful of stems growing from one spot. g: how grown, 0 to 1. out(id, stem) receives each stem.
 export function tuft(out, id, col, P, o) {
@@ -57,20 +67,38 @@ export function crop(out, i, id, col, g, n, time) {
   const rnd = rng(i * 31 + 5), rows = 2, slim = !wideHead && sp.role === 'line'; if (slim) n *= 2; const per = Math.ceil(n / rows); // twice as many slim spikes, so their bed looks full too
   for (let j = 0; j < n; j++) { const back = j >= per, m = back ? n - per : per, u = ((j - (back ? per : 0) + .5) / m) * 2 - 1, dx = u * P.hw + (rnd() - .5) * .16, dz = (back ? -.62 : .52) * P.hd + (rnd() - .5) * .10, seed = Math.floor(rnd() * 60), k = .9 + rnd() * .2; tuft(out, id, col, [P.at[0] + dx, y, P.at[2] + dz], { size: lerp(.14, wideHead ? .56 : .70, smooth(.05, 1, g)) * ripe * (.92 + .16 * rnd()), n: 1, h: lerp(.10, (tall ? 1.12 : .94) * P.high * (back ? 1.12 : 1), up) * k, g, seed, wide: lerp(.05, .15, up), time }); }
 }
-export const addShop = st => { for (const [id, o] of still('shopfront', SHOP_PLANTS)) st.add(id, o); };
+/* ---------- the flower house ---------- */
+const WARM = { glow: .35 }, here = upright([0, 0, 0], WHITE), lit = upright([0, 0, 0], WHITE, WARM), RED = [0, 0, 0].map(() => [1, .52, .50]), STEP = STREET_PLANTS.map(([id, c, P, z, n, h, wide], i) => { const l = []; tuft((k, o) => l.push([k, o]), id, c, P, { size: z, n, h, seed: i * 5 + 4, wide }); return l; }).flat();
+export const EIGHTH = PI / 4;
+// Where a piece stands: ornaments on their table, pictures on the wall, everything else on the floor.
+export const placeOf = (o, items) => { const p = PIECES[o.id]; if (p.kind === 'wall') return [o.x, o.y, ROOM.back]; const t = under(o, items); return [o.x, ROOM.y + (t ? PIECES[t.id].top : p.kind === 'rug' ? 0 : .004), o.z]; };
+// The leaves and flowers in a piece, and the cups on a tray.
+export function lively(st, piece, P, a) { for (const [id, c, [x, y, w], s, n, h, wide] of GROWN[piece] || []) tuft(st.add, id, c, [P[0] + x * cos(a) + w * sin(a), P[1] + y, P[2] - x * sin(a) + w * cos(a)], { size: s, n, h, seed: x * 9 + 4, wide }); if (piece === 'tea') for (const cup of CUPS) st.add('teacup', cup(P)); }
+// open: the roof is off and the street is cleared, to decorate. held: the piece in your hand, {o, ok: may it stand there}.
+export function addShop(st, home, { open = false, held = null, sign = false } = {}) {
+  const z = size(home), warm = (id, o = lit) => st.add(id, o); st.add('street', here); st.add('shell' + z + home.house, here); warm('walls' + z + home.walls); warm('floor' + z + home.floor);
+  if (!open) { st.add('roof' + z + home.house, here); st.add('doorstep' + z, here); if (home.big) for (const [id, o] of STEP) st.add(id, o); else if (sign) st.add('plotSign', here); }
+  for (const o of home.items) {
+    const mine = held?.o === o, P = placeOf(o, home.items), a = (o.r || 0) * EIGHTH, pal = mine && !held.ok ? RED : WHITE; if (mine && held.up) P[1] += held.up; warm(model(o, home), upright(P, pal, { twist: -a, glow: mine ? .8 : .35 }));
+    lively(st, o.id, P, a);
+    if (mine && PIECES[o.id].kind !== 'wall') st.add('ring:' + o.id, upright([o.x, PIECES[o.id].kind === 'top' ? P[1] - (held.up || 0) : ROOM.y, o.z], WHITE, { twist: -a, scale: 1 }));
+  }
+}
+export const ringFor = (R, o, big) => { const p = sizeOf(o, big); build(R, 'ring:' + o.id, ring(p.w, p.d), 1); };
 // f: {w, h, wide: a computer's screen, bench: height taken at the bottom, top}, look: how far the visitor leans left/right and up/down.
-const FRAME = { greenhouse: [[-.25, 8, 3.02], [-.55, 8, 3.02]], shop: [[-1.25, 8.9, 3], [-.6, 8.9, 4]] }; // [bottom, top, half width], on a phone and on a wide screen
+const FRAME = { greenhouse: [[-.25, 8, 3.02], [-.55, 8, 3.02]], shop: [[-1.1, 9.6, 3.15], [-.7, 8.5, 4]], shopBig: [[-1.1, 11.4, 3.95], [-.7, 9.3, 5]], room: [[-1.0, 5.4, 2.42], [-1.1, 5.2, 3]], roomBig: [[-1.0, 5.4, 3.60], [-1.1, 5.2, 4]] }; // [bottom, top, half width], on a phone and on a wide screen
+const LENS = { greenhouse: [.44, .15], shop: [.56, .12], room: [.56, .44] }; // how wide each view is, and how far down it looks
 // x: how far the visitor has walked along the greenhouse. Returns half the width that can be seen.
 export function setCam(R, place, f, look, x = 0) {
-  const pc = f.wide, fov = .44, asp = f.w / f.h, [y0, y1, X0] = FRAME[place][+pc], X = place === 'greenhouse' ? min(ALL, max(X0, (y1 - y0) * .75 * asp)) : X0, H = y1 - y0, D = max(H / (1 - f.top - f.bench), 2 * X / asp) / 2 / tan(fov / 2) * (f.closer ?? 1) + 1.2, p = .15 + look[1], T = [x, (y0 + y1) / 2, 0], y = look[0];
+  const pc = f.wide, [fov, tip] = LENS[place], asp = f.w / f.h, [y0, y1, X0] = FRAME[f.big ? place + 'Big' : place][+pc], X = place === 'greenhouse' ? min(ALL, max(X0, (y1 - y0) * .75 * asp)) : X0, H = y1 - y0, D = max(H / (1 - f.top - f.bench), 2 * X / asp) / 2 / tan(fov / 2) * (f.closer ?? 1) + 1.2, p = tip + look[1], T = [x, (y0 + y1) / 2, 0], y = look[0];
   R.camera([x + sin(y) * cos(p) * D, T[1] + sin(p) * D, cos(y) * cos(p) * D], T, fov, asp, [0, -(f.bench - f.top)]);
   return (D - 1.2) * tan(fov / 2) * asp;
 }
 export const ALL = 10.7; // half the width of all three places together
 const near = x => smooth(.3, 1, x / BAY); // the lamp steps back from the hanging baskets
-export const setLight = (place, look, calm, view) => ({ look: { ...look, light: look.light.map((v, i) => lerp(v, [.62, .55, .72][i], look.night)) }, yaw: 0, room: true, disc: -50, set: [0, .1, 14, 1], dapple: 1 - look.night, lampP: [0, 6.9, 1.6, 1], lampC: [4.6, 3, 1.5].map(v => v * look.night), beam: .2 * (1 - look.night) * (1 - (look.rain || 0)), motes: calm ? 0 : 60, focus: [0, 3.6, .2], shadowR: 7.2, ...(place === 'greenhouse' && { set: [0, .1, 22, 1], lampP: [view.x, lerp(6.9, 7.6, near(view.x)), lerp(1.6, 3.8, near(view.x)), 1], focus: [view.x, 3.6, .2], shadowR: view.half > 5.2 ? 11.6 : 7.4 }), ...(place === 'shop' && { lampP: [0, 5.6, 2.6, 1], lampC: [2.7, 1.75, .9].map(v => v * look.night), beam: .14 * (1 - look.night) * (1 - (look.rain || 0)), focus: [0, 3.8, .4], shadowR: 7.4 }) });
+export const setLight = (place, look, calm, view) => ({ look: { ...look, light: look.light.map((v, i) => lerp(v, [.62, .55, .72][i], look.night)) }, yaw: 0, room: true, disc: -50, set: [0, .1, 14, 1], dapple: 1 - look.night, lampP: [0, 6.9, 1.6, 1], lampC: [4.6, 3, 1.5].map(v => v * look.night), beam: .2 * (1 - look.night) * (1 - (look.rain || 0)), motes: calm ? 0 : 60, focus: [0, 3.6, .2], shadowR: 7.2, ...(place === 'greenhouse' && { set: [0, .1, 22, 1], lampP: [view.x, lerp(6.9, 7.6, near(view.x)), lerp(1.6, 3.8, near(view.x)), 1], focus: [view.x, 3.6, .2], shadowR: view.half > 5.2 ? 11.6 : 7.4 }), ...(place !== 'greenhouse' && { set: [0, -1.5, 34, 1], lampP: [0, 3.9, 1.0, 1], lampC: [6.4, 4.1, 2.0].map(v => v * look.night), beam: .14 * (1 - look.night) * (1 - (look.rain || 0)), focus: [0, place === 'room' ? 2 : 3.6, 0], shadowR: place === 'room' ? 6.2 : 7.4 }) });
 
-/* ---------- shop ---------- */
+/* ---------- buyers and bouquets ---------- */
 // A displayed bouquet: arranged once, then drawn as one group at any place and size.
 const shown = new WeakMap();
 export function showpiece(b, vase) {
@@ -78,21 +106,31 @@ export function showpiece(b, vase) {
   const girth = max(...B.vase.wall); // held: its size in a neighbour's arms, as wide as the hug
   o = { size: min(DISPLAY, 2.02 / hi, .98 / wd), girth, held: min(.31 / girth, 1.7 / hi), g: { yaw: .2, batches: B.batches(), rimY: B.rimY, ...B.skirt(), rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], blooms: { ...B.blooms() } } }; shown.set(b, o); return o;
 }
-export const COME = 7, GO = 8; // seconds a buyer takes to walk up, and to leave
+export const COME = 9, GO = 10; // seconds a buyer takes to walk up, and to leave
 const TALL = 1.12, turned = (x, y, z, twist) => upright([x, y, z], WHITE, { twist: -twist, scale: TALL }), sway = (t, going) => going ? sin(t * 7) * .07 : sin(t * 1.3) * .05, hop = (t, going) => going ? abs(sin(t * 7)) * .09 : 0;
 // face: where the feet point; look: where the head turns.
-const walk = (st, id, x, z, face, look, t, going, hold) => { const y = hop(t, going), s = sway(t, going); st.add((hold && hugs?.has(id) ? 'hold:' : 'body:') + id, turned(x, y, z, face + s)); st.add('head:' + id, turned(x, y, z, look + s * .6)); };
+const walk = (st, id, x, z, face, look, t, going, hold, up = 0) => { const y = up + hop(t, going), s = sway(t, going); st.add((hold && hugs?.has(id) ? 'hold:' : 'body:') + id, turned(x, y, z, face + s)); st.add('head:' + id, turned(x, y, z, look + s * .6)); };
+// The way in from the street to the shelf: past the buckets, over the doorstep, and as near as the furniture allows. Points on the floor, and how far along each lies.
+const paths = new WeakMap();
+function pathTo(k, home) {
+  let c = paths.get(home); const key = home.big + home.items.map(o => [o.id, o.x, o.z, o.r].join()).join(); if (c?.key !== key) paths.set(home, c = { key }); if (c[k]) return c[k];
+  const P = showSpot(k, home.items, home.big).at, from = P[0] > 0 || (P[0] === 0 && k > 2) ? 1 : -1, door = max(-1.1, min(1.1, P[0] * .6)), A = [door, 1.35], goal = [P[0], max(P[2] + 1.02, ROOM.back + 1.3)], u = goal[1] < A[1] ? way(home.items, home.big, A, goal) : 0, end = [lerp(A[0], goal[0], u), lerp(A[1], goal[1], u)];
+  const line = [[from * 10.5, 3.7], [door + from * .9, 3.45], [door, 2.7], A, end], pts = []; for (let i = 0; i < line.length - 1; i++) for (let j = 0; j < 12; j++) { const t = j / 12, [a, b, d, e] = [line[max(0, i - 1)], line[i], line[i + 1], line[min(line.length - 1, i + 2)]]; pts.push([0, 1].map(n => .5 * (2 * b[n] + (d[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * d[n] - e[n]) * t * t + (3 * b[n] - a[n] - 3 * d[n] + e[n]) * t ** 3))); } pts.push(end);
+  const at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c[k] = { pts, at, P, look: Math.atan2(P[0] - end[0], P[2] - end[1]) };
+}
+function along(p, u) { const d = u * p.at[p.at.length - 1]; let i = 1; while (i < p.at.length - 1 && p.at[i] < d) i++; const a = p.pts[i - 1], b = p.pts[i], t = min(1, max(0, (d - p.at[i - 1]) / (p.at[i] - p.at[i - 1] || 1))), n = p.pts[max(0, i - 2)], z = p.pts[min(p.pts.length - 1, i + 1)]; return { x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), dir: Math.atan2(z[0] - n[0], z[1] - n[1]) }; }
+const toward = (a, b, t) => a + Math.atan2(sin(b - a), cos(b - a)) * t, step = z => ROOM.y * smooth(1.95, 1.55, z); // turning the short way round, and up over the doorstep
 // The buyer of place k, t seconds after the sale (negative: on the way), and o, the bouquet from showpiece(). Returns the bouquet's place, size and turn while it is carried off.
-export function buyer(st, k, who, t, o) {
-  if (t < -COME || t > GO) return null; const P = standSpot(k), from = P[0] > 0 || (P[0] === 0 && k > 2) ? 1 : -1, X = P[0] * .7, far = from * 9.5, way = x => 2.7 + 1.3 * smooth(1.33, 1.8, abs(x)); // they step around the sign and the letter box
-  if (t < 0) { const u = smooth(0, 1, (t + COME) / (COME - 1.8)), x = lerp(far, X, u), face = from * lerp(2 * PI - 1.2, PI - .75, smooth(-1.8, -1.2, t)); walk(st, who, x, way(x), face, face, t, t < -1.8); return null; }
-  const wait = 1.1, u = max(0, (t - wait) / (GO - wait)), going = u > 0, x = lerp(X, far, u * u * .4 + u * .6), turn = smooth(0, .6, t), face = from * lerp(PI - .75, 1.42, turn), Z = way(x); walk(st, who, x, Z, face, from * lerp(PI - .75, .12, turn), t, going, true);
+export function buyer(st, k, who, t, o, home) {
+  if (t < -COME || t > GO) return null; const path = pathTo(k, home), P = path.P;
+  if (t < 0) { const u = min(1, (t + COME) / (COME - 1.6)), q = along(path, 1 - (1 - u) * (1 - u * .35)), face = toward(q.dir, path.look, smooth(-1.9, -1.2, t)); walk(st, who, q.x, q.z, face, face, t, u < 1, false, step(q.z)); return null; }
+  const wait = 1.3, u = max(0, (t - wait) / (GO - wait)), going = u > 0, q = along(path, 1 - (u * u * .4 + u * .6)), about = smooth(.5, 1.5, t), away = q.dir + PI, face = toward(toward(path.look, 0, about), away, smooth(0, .06, u)), up = step(q.z); walk(st, who, q.x, q.z, face, toward(face, 0, .55 * smooth(.1, .3, u)), t, going, true, up);
   // carried on both paws at chest height, beside the face, which looks out at the visitor
-  const lift = smooth(0, .7, t), a = face + sway(t, going), d = .23 * TALL + o.girth * o.held; return { at: [lerp(P[0], x + sin(a) * d, lift), lerp(P[1], .32 + hop(t, going), lift) + sin(lift * PI) * .3, lerp(P[2], Z + cos(a) * d, lift)], size: lerp(o.size, o.held, lift), yaw: o.g.yaw + a * lift };
+  const lift = smooth(0, .8, t), a = face + sway(t, going), d = .23 * TALL + o.girth * o.held; return { at: [lerp(P[0], q.x + sin(a) * d, lift), lerp(P[1], .32 + up + hop(t, going), lift) + sin(lift * PI) * .3, lerp(P[2], q.z + cos(a) * d, lift)], size: lerp(o.size, o.held, lift), yaw: o.g.yaw + a * lift };
 }
 // Somebody strolls past now and then, stops to admire the shelves and walks on.
 export function passer(st, now, busy) {
   const L = 26, slot = Math.floor(now / 1000 / L), t = now / 1000 - slot * L, h = (slot * 7919) % 97, id = FOLK[h % 6].id, dir = h % 2 ? 1 : -1; if (busy.includes(id) || t > 19) return; const stop = (h % 5 - 2) * .9, a = 6.5, b = 12, Z = 4.8, going = t < a || t > b;
   const x = t < a ? lerp(-dir * 9.5, stop, t / a) : t < b ? stop : lerp(stop, dir * 9.5, (t - b) / 7); const face = going ? dir * 1.15 : PI * dir * .82; walk(st, id, x, Z, face, going ? dir * .8 : face, t, going);
 }
-export { standSpot, PLOTS, GATES, BAY, BAYS, bayX };
+export { showSpot, PLOT, MAILBOX, PLOTS, GATES, BAY, BAYS, bayX };

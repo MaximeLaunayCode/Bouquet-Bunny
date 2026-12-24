@@ -9,7 +9,7 @@ export class Quality {
     if (this.trial) { // did the last step down help? If not, the pixels were never the problem: take it back.
       if (++this.trial.n > 90) { if (this.ms > this.trial.before * .88) { this.level = this.trial.from; this.locked = true; } this.trial = null; this.slow = 0; } return;
     }
-    this.slow = this.ms > 42 ? this.slow + 1 : 0;
+    this.slow = this.ms > 37 ? this.slow + 1 : 0;
     if (!this.locked && this.slow > 45 && this.level < LEVELS.length - 1) { this.trial = { from: this.level, before: this.ms, n: 0 }; this.level++; }
   }
 }

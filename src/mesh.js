@@ -61,7 +61,7 @@ export class Mesh {
       lat += side * vv * vv;
       return [r * cp - lat * sp, y, r * sp + lat * cp];
     };
-    this.grid(Math.max(2, Math.round(nu * q)), Math.max(3, Math.round(nv * q)), f, typeof col === 'function' ? (u, v) => col(u * 2 - 1, v * L(u * 2 - 1)) : col, true);
+    this.grid(Math.max(2, Math.round(nu * q)), Math.max(q < .4 ? 2 : 3, Math.round(nv * q)), f, typeof col === 'function' ? (u, v) => col(u * 2 - 1, v * L(u * 2 - 1)) : col, true);
   }
   tube(pts, rad, sides, col, cap = false) {
     const n = pts.length - 1, s = Math.max(3, Math.round(sides * Math.min(1, this.q + .15))), fr = [];
@@ -87,7 +87,7 @@ export class Mesh {
     }, col);
   }
   ball(p, r, col, nu = 8, nv = 6, sy = 1) {
-    this.grid(Math.max(4, Math.round(nu * this.q)), Math.max(3, Math.round(nv * this.q)), (u, v) => {
+    this.grid(Math.max(this.q < .4 ? 3 : 4, Math.round(nu * this.q)), Math.max(this.q < .4 ? 2 : 3, Math.round(nv * this.q)), (u, v) => {
       const a = -u * TAU, b = (v - .5) * Math.PI, c = Math.cos(b) * r;
       return [p[0] + Math.cos(a) * c, p[1] + Math.sin(b) * r * sy, p[2] + Math.sin(a) * c];
     }, col);
@@ -95,7 +95,7 @@ export class Mesh {
   // Stem running straight down from the head at y=0. The vertex shader bends it along its curve.
   stem(r = .035, col = [.33, .47, .22], col2 = null, L = 7) {
     this.set({ pat: PAT.stem, tr: .1, ro: .55, tint: 0 });
-    const n = 34, c2 = col2 || col;
+    const n = this.q < .4 ? 16 : 34, c2 = col2 || col;
     this.grid(Math.max(5, Math.round(9 * this.q)), n, (u, v) => {
       const a = -u * TAU, y = -L * (1 - v), k = r * (1 + .25 * (1 - v)); return [Math.cos(a) * k, y, Math.sin(a) * k];
     }, (u, v) => { const t = clamp((1 - v) * 3); return [lerp(c2[0], col[0], t), lerp(c2[1], col[1], t), lerp(c2[2], col[2], t)]; });

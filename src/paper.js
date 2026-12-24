@@ -38,6 +38,11 @@ const ICONS = {
 };
 
 // heads: 'daisy:0' -> picture of a bloom. items: id -> the tray picture of everything that can be picked up.
+// Furniture as die-cut stickers, wallpapers and floors as little cards. pieces and cards: name -> picture.
+export function homely(pieces, cards) {
+  const press = new Press(), out = {}; for (const id in pieces) out[id] = new Piece(84, 84, 6).stamp('item ' + id, pieces[id], 42, 42, 80).print(press);
+  for (const id in cards) { const p = new Piece(84, 84, 6).fill(box(9, 9, 66, 66, 15), WHITE, .42); p.clip(box(13, 13, 58, 58, 11), () => p.all[0].drawImage(cards[id], 13, 13, 58, 58)); out[id] = p.print(press); } return out;
+}
 export function paper(heads, items) {
   const press = new Press(), out = {}, put = (name, p, shade) => { out[name] = p.print(press, shade); };
   for (const id in items) { const p = new Piece(84, 84, 6), t = items[id]; if (t.className === 'glass') p.fill(box(8, 6, 68, 72, 5), WHITE, .3).clip(box(11, 9, 62, 66, 3), () => { p.all[0].drawImage(t, 11, 9, 62, 66); }); else p.stamp('item ' + id, t, 42, 42, 80); put('i-' + id, p); }
