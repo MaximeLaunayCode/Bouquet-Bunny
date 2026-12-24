@@ -7,13 +7,13 @@ import { ss, ell, cap, join, skin } from './soft.js';
 
 const { sin, cos, abs, min, max, hypot, sqrt, PI } = Math, UP = [0, 1, 0];
 // o: a neighbour from folk.js (f fur, b belly and muzzle, s scarf, e kind of ear, n nose). cell: how fine the body is, smaller for close-ups.
-// part: 'head' or 'body' alone, so that a head can turn; both without it. hold: short straight arms, paws under a vase.
-export const critter = (o, cell = .024, part = '', hold = false) => (m, r) => {
+// part: 'head', or 'body' without its arms and legs, for a neighbour who moves (see walking.js); all of it without.
+export const critter = (o, cell = .024, part = '') => (m, r) => {
   const k = kit(m, r), { f, b, s, e, n = '#6a4030' } = o, z = PAT.paint, dark = '#4a2c24', C = c => lin(c).map(v => v ** (1 / 2.2));
   const hy = .935, hx = .385, hh = .335, hz = .335, long = e === 'long', round = e === 'round', point = e === 'point', top = hy + hh;
   const head = (x, y, w) => join(ell(x, y, w, [0, hy, 0], [hx, hh, hz]), ell(x, y, w, [.17, hy - .10, .08], [.19, .175, .21]), .16);
-  const trunk = (x, y, w) => { const d = join(ell(x, y, w, [0, .27, 0], [.272, .245, .24]), ell(x, y, w, [0, .47, 0], [.20, .17, .17]), .16); return join(d, ell(x, y, w, [.135, .062, .10], [.115, .068, .155]), .045); };
-  const body = (x, y, w) => { let d = trunk(x, y, w); d = hold ? join(d, cap(x, y, w, [.168, .450, .07], [.178, .318, .375], .045, .059), .028) : join(d, cap(x, y, w, [.185, .485, .02], [.300, .275, .10], .056, .082), .028); return long ? join(d, ell(x, y, w, [0, .21, -.255], [.11, .11, .10]), .03) : d; };
+  const trunk = (x, y, w) => join(ell(x, y, w, [0, .27, 0], [.272, .245, .24]), ell(x, y, w, [0, .47, 0], [.20, .17, .17]), .16);
+  const body = (x, y, w) => { let d = trunk(x, y, w); if (!part) d = join(join(d, ell(x, y, w, [.135, .062, .10], [.115, .068, .155]), .045), cap(x, y, w, [.185, .485, .02], [.300, .275, .10], .056, .082), .028); return long ? join(d, ell(x, y, w, [0, .21, -.255], [.11, .11, .10]), .03) : d; };
   // a long ear is one leaf shape, leaning outwards: its own axes are q (across) and l (along)
   const lean = .17, EC = [.185, top + .235], leaf = (x, y) => [(x - EC[0]) * cos(lean) - (y - EC[1]) * sin(lean), (x - EC[0]) * sin(lean) + (y - EC[1]) * cos(lean)];
   const ear = (x, y, w) => long ? (([q, l]) => ell(q * (1 + .22 * clamp(-l / .3)), l, w, [0, 0, -.02], [.094, .335, .058]))(leaf(x, y)) : round ? ell(x, y, w, [hx * .70, hy + hh * .80, -.01], [.128, .128, .078]) : cap(x, y, w, [hx * .52, hy + hh * .72, -.01], [hx * .70, hy + hh * 1.32, -.02], .125, .026, 1.8);
@@ -21,7 +21,7 @@ export const critter = (o, cell = .024, part = '', hold = false) => (m, r) => {
   const fur = C(f), pale = C(b), tip = o.tip && C(o.tip), blend = (a, c, t) => a.map((v, i) => v + (c[i] - v) * t);
   const blob = (p, h, c, d = UP, w = 26, q = 18, shine) => k.ball(p, ...h, c, d, w, q, z);
   m.at([0, 0, 0], UP, PI, 1, () => {
-    if (part !== 'head') surf((x, y, w) => body(abs(x), y, w), [-.45, -.03, -.40], [.45, .70, hold ? .50 : .36], cell, p => blend(fur, pale, ss(1.08, .94, hypot(p[0] / .185, (p[1] - .30) / .215)) * ss(.02, .08, p[2])));
+    if (part !== 'head') surf((x, y, w) => body(abs(x), y, w), [-.45, -.03, -.40], [.45, .70, .36], cell, p => blend(fur, pale, ss(1.08, .94, hypot(p[0] / .185, (p[1] - .30) / .215)) * ss(.02, .08, p[2])));
     if (part !== 'body') surf((x, y, w) => { const a = abs(x); return join(head(a, y, w), ear(a, y, w), .045); }, [-.52, .48, -.42], [.52, long ? top + .60 : top + .22, .44], cell, p => tip && point ? blend(fur, tip, ss(hy + hh * 1.12, hy + hh * 1.20, p[1])) : fur);
     const front = (x, y, F = head) => { let a = 0, c = .6; for (let i = 0; i < 13; i++) { const q = (a + c) / 2; F(abs(x), y, q) < 0 ? a = q : c = q; } return a; }, facing = (x, y, F = head) => { const h = .01, p = [x, y, front(x, y, F)]; return norm(cross(sub([x + h, y, front(x + h, y, F)], p), sub([x, y + h, front(x, y + h, F)], p))); };
     if (part !== 'body') {
@@ -46,10 +46,14 @@ export const critter = (o, cell = .024, part = '', hold = false) => (m, r) => {
     const Y = .585, cream = '#fff4de', plaid = (u, v, a, c) => { const p = sin(u * a) > .72, q = sin(v * c) > .80; return p && q ? '#fffdf6' : p || q ? cream : s; };
     k.grid(96, 20, (u, v) => { const a = u * TAU, t = v * TAU, fold = 1 + .06 * sin(a * 5 + sin(t) * 1.2), R = .212 + .064 * fold * cos(t); return [[sin(a) * R, Y + .070 * fold * sin(t) + .012 * cos(a + .6), cos(a) * R * .96], plaid(a, 0, 9, 1), .90 + .10 * sin(t)]; }, PAT.burlap);
     const kx = .105; k.ball([kx, Y - .012, .262], .050, .058, .040, s, norm([.35, .2, 1]), 20, 14, PAT.burlap);
-    for (const [x0, len, sw, wd, tw] of [[kx + .012, .235, .030, .058, .10], [kx + .045, .165, .085, .050, .45]]) { const mid = t => [x0 + sw * t, Y - .035 - len * t], w = t => wd * (.72 + .34 * t), zz = (x, y) => max(.215, front(x, y, hold ? trunk : body)) + .022;
+    for (const [x0, len, sw, wd, tw] of [[kx + .012, .235, .030, .058, .10], [kx + .045, .165, .085, .050, .45]]) { const mid = t => [x0 + sw * t, Y - .035 - len * t], w = t => wd * (.72 + .34 * t), zz = (x, y) => max(.215, front(x, y, body)) + .022;
       k.grid(26, 26, (u, v) => { const a = u * TAU, [x, y] = mid(v), c = cos(a), X = x + Math.sign(c) * abs(c) ** .6 * w(v), l = sin(a) * .017; return [[X, y - tw * (X - x) * .5, zz(X, y) + l + .010 * sin((X - x) * 46) * v + (x0 > kx + .02 ? -.012 : .008)], abs(v - .80) < .055 || abs(v - .62) < .02 ? cream : s, .93 + .07 * sin(a)]; }, PAT.burlap);
       for (let i = 0; i < 7; i++) { const a = (i / 3 - 1) * .86, [x, y] = mid(1), X = x + a * w(1), q = [X, y + .006 - tw * (X - x) * .5, zz(X, y) + (x0 > kx + .02 ? -.012 : .008)]; k.rod(q, [q[0] + a * .008, q[1] - .040, q[2] - .004], .0075, i % 2 ? cream : s, .0055, 7, 1, PAT.burlap); }
     }
   });
   m.bakeAO(.45);
 };
+// An arm and a leg for everybody, in the colour of their fur. The arm runs up from its paw, the leg down from the hip.
+const limb = (F, lo, hi) => m => { m.set({ pat: PAT.paint, tr: 0, ro: 0, tint: 1 }); const q = skin(F, lo, hi, .024 / m.q), at = q.V.map((p, i) => { const v = m.vert(p, q.N[i], [0, 1, 0], 0, 0); m.U[v * 2] = .92 / 1.5; return v; }); for (const [a, c, d, g] of q.F) m.I.push(at[a], at[c], at[d], at[a], at[d], at[g]); };
+export const arm = limb((x, y, z) => cap(x, y, z, [0, 0, 0], [0, .33, 0], .059, .045), [-.10, -.10, -.10], [.10, .42, .10]);
+export const leg = limb((x, y, z) => join(cap(x, y, z, [0, .02, 0], [0, -.14, .01], .092, .080), ell(x, y, z, [0, -.188, .10], [.113, .068, .155]), .07), [-.16, -.30, -.14], [.16, .16, .30]);

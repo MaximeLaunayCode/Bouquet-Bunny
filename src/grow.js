@@ -37,7 +37,7 @@ export const OPEN = level => level < 6 ? 3 : 4, POST = [60000, 240000], HEARTS =
 
 // The tea room upstairs. Whoever buys a bouquet stays for tea if a seat is free, waits as long as it takes for a pot, and leaves a tip.
 // Three stems of one flower make a pot. Every neighbour has a favourite: it doubles the tip and counts half as much as a bouquet towards friendship.
-export const TEA = { level: 8, price: 900, stems: 3, cups: 6, drink: [2 * MIN, 5 * MIN], first: 25000, stairs: 10000, cosy: .5, cake: .25, friend: .5 };
+export const TEA = { level: 8, price: 900, stems: 3, cups: 6, drink: [2 * MIN, 5 * MIN], first: 25000, stairs: 12500, cosy: .5, cake: .25, friend: .5 };
 export const TEAS = { daisy: ['Daisy tea', 'lou'], eucalyptus: ['Eucalyptus tea'], lavender: ['Lavender tea', 'ines'], rose: ['Rose tea', 'nora'], sunflower: ['Sunflower tea', 'mina'], peony: ['Peony tea', 'papaya'], berries: ['Berry tea', 'theo'], lotus: ['Lotus tea'], blossom: ['Cherry blossom tea'] };
 export const tipOf = id => 3 + seedOf[id].value * .8;
 
