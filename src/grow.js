@@ -37,7 +37,7 @@ export const OPEN = level => level < 6 ? 3 : 4, POST = [60000, 240000], HEARTS =
 export class Garden {
   constructor(data, rnd = Math.random) {
     this.rnd = rnd; const d = data || {};
-    Object.assign(this, { coins: 10, xp: 0, level: 1, open: KINDS.pot.free, beds: KINDS.bed.free, hung: KINDS.basket.free, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0, home: null }, d); this.home = new Home(this.home, this.places > SMALL); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null);
+    Object.assign(this, { coins: 10, xp: 0, level: 1, open: KINDS.pot.free, beds: KINDS.bed.free, hung: KINDS.basket.free, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0, home: null }, d); this.home = new Home(this.home, this.places > SMALL); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null); this.shop.forEach((s, i) => { if (s && !folkById[s.who]) s.who = WHO[i % WHO.length]; });
     this.pots = Array.from({ length: PLOTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; });
     for (const id in GONE) { if (this.own.includes(id)) { this.own = this.own.filter(o => o !== id); this.coins += GONE[id]; } for (const l of this.letters) if (l.gift === id) l.gift = null; }
     delete this.orders; this.letters = this.letters.filter(l => folkById[l.who] && (l.want || []).every(w => !w.id || seedOf[w.id])); if (!this.letter(this.pin)) this.pin = 0; const now = Date.now();
@@ -87,7 +87,7 @@ export class Garden {
   price(items) { const w = this.worth(items), kinds = new Set(this.stems(items).map(i => i.id)).size; return w ? Math.round(w * (1.2 + .04 * Math.min(6, kinds - 1)) * (1 + TASTE * this.flattered(items))) + 2 : 0; }
   flattered(items) { const l = this.stems(items); return l.length ? l.filter(i => this.home.likes(i.id)).length / l.length : 0; } // the share of its flowers that suit the wallpaper
   display(k, b, now = Date.now()) {
-    if (k < 0 || k >= this.places || this.shop[k] || this.stems(b.items).length < LEAST) return null; const price = this.price(b.items), wait = this.sold || this.shop.some(Boolean) ? Math.min(25, 1.5 + price * .09) * (.7 + this.rnd() * .6) * (1 - HURRY * this.home.cosy) * MIN : FIRST_SALE, busy = this.shop.map(s => s?.who), l = WHO.filter(w => !busy.includes(w));
+    if (k < 0 || k >= this.places || this.shop[k] || this.stems(b.items).length < LEAST) return null; const price = this.price(b.items), wait = this.sold || this.shop.some(Boolean) ? Math.min(25, 1.5 + price * .09) * (.7 + this.rnd() * .6) * (1 - HURRY * this.home.cosy) * MIN : FIRST_SALE, busy = this.shop.map(s => s?.who), free = WHO.filter(w => !busy.includes(w)), l = free.length ? free : WHO; // with seven bouquets out, somebody buys two
     this.spend(b.items); return this.shop[k] = { b, price, at: now, end: now + wait, who: l[Math.floor(this.rnd() * l.length)] };
   }
   bought(k, now = Date.now()) { return !!this.shop[k] && this.shop[k].end <= now; }
