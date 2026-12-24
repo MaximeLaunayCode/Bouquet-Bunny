@@ -139,12 +139,18 @@ cv.addEventListener('pointermove', e => {
 function moveHeld(e) { const off = overBench(e); body.classList.toggle('binned', off); if (!off) B.drag(held, ray(start?.fresh || held.s.table ? lifted(e) : e), base); }
 function release(e, cancel) { if (held) { if (!cancel && overBench(e)) { shed(held, 7); B.remove(held); snd.drop(); } else { snd.place(B.items.indexOf(held)); if (!start?.fresh) { const it = held; held = null; select(it); } } held = null; settle(); commit(); } body.classList.remove('dragging', 'binned'); cv.classList.remove('held'); }
 const up = e => {
-  if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (q.piece) grow.deco.drop(q.on && overBench(e), e.type === 'pointercancel'); else if (q.on) grow.settle(); if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
+  if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (q.piece) grow.deco.drop(q.on && overBench(e), e.type === 'pointercancel'); else if (q.on) { grow.settle(); if (q.label) swept = performance.now(); } if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
   if (!pts.delete(e.pointerId)) return; body.classList.remove('turning'); const open = tray; if (mode === 'item') release(e, e.type === 'pointercancel'); else if (mode === 'pinch' && pinch.it) { snd.tick(); commit(); }
   else if (e.type === 'pointerup' && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) { if (start.hit === 'vase') { showTab('vase'); snd.tick(); } else { select(start.hit); if (start.hit) snd.pick(); if (open) setTray(false); } } else if (open) setTray(false);
   mode = pts.size ? 'idle' : null; if (performance.now() - lastTouch > 60) cam.vy = 0;
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+// A swipe may also begin on one of the labels over the greenhouse and the shop: once the finger has moved, the picture takes it over, and the label is not pressed.
+const over = $('plotLabels'); let swept = 0;
+over.addEventListener('pointerdown', e => { if (look0 || !e.isPrimary) return; lastTouch = performance.now(); look0 = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, id: e.pointerId, label: true }; });
+over.addEventListener('pointermove', e => { if (look0?.id !== e.pointerId || Math.hypot(e.clientX - look0.x, e.clientY - look0.y) <= 8) return; swept = performance.now(); look0.on = true; try { cv.setPointerCapture(e.pointerId); } catch { look0 = null; } });
+for (const n of ['pointerup', 'pointercancel']) over.addEventListener(n, e => { if (look0?.id === e.pointerId) look0 = null; });
+over.addEventListener('click', e => { if (performance.now() - swept < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 let wt; cv.addEventListener('wheel', e => { e.preventDefault(); if (titled) return; if (grow.plots()) { lastTouch = performance.now(); return grow.roll(e.deltaX || (e.shiftKey ? e.deltaY : 0)); } lastTouch = performance.now(); if (held && !held.s.table) { const [lo, hi] = limits(held.s); base = held.L = clamp(held.L - e.deltaY * .0015, lo, hi); } else if (sel) { if (e.shiftKey) sel.twist += (e.deltaX || e.deltaY) * .004; else sel.scale = clamp(sel.scale * Math.exp(-e.deltaY * .0008), .65, 1.45); clearTimeout(wt); wt = setTimeout(commit, 400); } else cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0011), .5, 1.5); }, { passive: false });
 
 // Pull a card off the bench and carry it straight into the vase.
