@@ -207,32 +207,33 @@ void main(){
 const QUAD_VS = HEAD + `out vec2 uv,uvq; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); uv=uvq=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 
 // Bloomroom's painted garden room. The wall stands upright at the back edge of the table and the wood lies flat,
-// so real shadows fall on it and the room keeps its depth when the camera tilts.
+// so real shadows fall on it and the room keeps its depth when the camera tilts. Drawn after everything that stands in the room, as WALL,
+// TABLE or, for a built SET, only the garden far behind it. None of them computes its depth, so whatever stands in front saves the work behind it.
 const ROOM_FS = HEAD + FRAME + NOISE + LIGHT + `
-in vec2 uv; out vec4 o; uniform float uDisc; uniform vec4 uSet; uniform vec3 uSpan; uniform sampler2D uPlate, uSetTex; // uSpan: world width, wall height and centre of the painting
+out vec4 o; uniform vec2 uRes; uniform float uDisc; uniform vec4 uSet; uniform vec3 uSpan; uniform sampler2D uPlate, uSetTex; // uSpan: world width, wall height and centre of the painting
+#define uv (gl_FragCoord.xy/uRes)
 const float SEAM=.6050, FRONT=.945, ZT=-5.2, ZF=7.6;
-vec3 paint(vec2 q){ q.x=1.-abs(1.-mod(q.x,2.)); return texture(uPlate,q).rgb; } // mirrored past its sides
+vec3 sated(vec3 c){ return mix(vec3(dot(c,vec3(.3,.59,.11))),c,uSat); }
+vec3 paint(vec2 q){ q.x=1.-abs(1.-mod(q.x,2.)); return sated(texture(uPlate,q).rgb); } // mirrored past its sides
+vec3 night(vec3 pw){ vec3 g=vec3(0); for(int i=0;i<14;i++){ float k=float(i); vec2 e=vec2(-5.6+k*.86,2.9+sin(k*1.3)*.62-.012*sq(k-7.)); float r=.13+.08*hash(vec2(k,3.)), d=length(pw.xy-e); g+=smoothstep(r+.04,r-.04,d)*(.6+.4*smoothstep(0.,r,d))*mix(vec3(1.,.58,.26),vec3(1.,.80,.48),hash(vec2(k,1.)))*(.55+.2*sin(uTime*.7+k*2.)); } return g; }
+vec3 weather(vec3 c, vec3 pw){ c*=uRoom; if(uNight>.01) c+=night(pw)*uNight*.55; if(uRain>.01){ float r=vn(vec2(pw.x*7.,pw.y*1.1+uTime*.7))*vn(vec2(pw.x*13.+3.,pw.y*.8+uTime*1.2)); c*=1.+uRain*(r-.25)*.35; } return c; }
 void main(){
-  vec4 a=uInvVP*vec4(uv*2.-1.,-1.,1.), b=uInvVP*vec4(uv*2.-1.,1.,1.); vec3 ro=a.xyz/a.w, rd=normalize(b.xyz/b.w-ro);
-  vec3 pw=ro+rd*(ZT-ro.z)/rd.z; float tt=rd.y<0.?-ro.y/rd.y:1e5; vec3 p=ro+rd*tt; float on=rd.y<0.&&p.z>ZT?1.:0., dep=.99999;
-  float wy=max(pw.y,0.)/uSpan.y, tz=(p.z-ZT)/(ZF-ZT); tz=1.-abs(1.-mod(tz,2.));
-  vec2 q=on>.5?vec2((p.x-uSpan.z)/uSpan.x+.5,mix(SEAM+.002,FRONT,tz)):vec2((pw.x-uSpan.z)/uSpan.x+.5,SEAM-.002-(SEAM-.004)*(1.-abs(1.-mod(wy,2.)))); 
-  vec3 c=paint(q); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uSat);
-  if(uSet.w>.5){ // a built set: only the garden far behind it. uSet: centre x, bottom y, width
-    vec3 g=ro+rd*(-9.-ro.z)/rd.z; pw=g; on=0.; dep=.99999; vec2 k=vec2((g.x-uSet.x)/uSet.z+.5,1.-(g.y-uSet.y)/(uSet.z*.594)); k.x=1.-abs(1.-mod(k.x,2.)); k.y=clamp(abs(k.y),.005,.995); c=textureLod(uSetTex,k*vec2(1.,.4639),0.).rgb; c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,uSat); }
-  if(on>.5){
-    float r=length(p.xz), sh=1.-mix(shadow(p+vec3(0,.01,0),2.4,.001,.5),shadow(p+vec3(0,.01,0),7.,.001,1.),.5);
-    c*=mix(vec3(1.),vec3(.72,.55,.45),sh*.72*(1.-.35*uRain)); // cast shadow, then the soft pool under the vase
-    float d=max(r-uDisc,0.); c*=1.-vec3(.30,.42,.50)*exp(-d*4.2)*.9; c*=1.-vec3(.07,.11,.14)*exp(-d*1.1);
-    float g=vn(vec2(p.x*3.+vn(p.xz*2.)*2.,p.z*46.)); c*=.985+.03*g; c*=uWood;
-    vec3 ld=uLampP.xyz-p; float l2=dot(ld,ld); c+=c*uLampC*1.4*(.25+clamp(normalize(ld).y,0.,1.))/(.7+l2);
-    vec4 cp=uVP*vec4(p,1.); dep=cp.z/cp.w*.5+.5;
-  } else {
-    c*=uRoom;
-    if(uNight>.01){ vec3 g=vec3(0); for(int i=0;i<14;i++){ float k=float(i); vec2 e=vec2(-5.6+k*.86,2.9+sin(k*1.3)*.62-.012*sq(k-7.)); float r=.13+.08*hash(vec2(k,3.)), d=length(pw.xy-e); g+=smoothstep(r+.04,r-.04,d)*(.6+.4*smoothstep(0.,r,d))*mix(vec3(1.,.58,.26),vec3(1.,.80,.48),hash(vec2(k,1.)))*(.55+.2*sin(uTime*.7+k*2.)); } c+=g*uNight*.55; }
-    if(uRain>.01){ float r=vn(vec2(pw.x*7.,pw.y*1.1+uTime*.7))*vn(vec2(pw.x*13.+3.,pw.y*.8+uTime*1.2)); c*=1.+uRain*(r-.25)*.35; }
-  }
-  o=vec4(pow(clamp(c,0.,1.3),vec3(2.2)),1.); gl_FragDepth=dep;
+  vec4 a=uInvVP*vec4(uv*2.-1.,-1.,1.), b=uInvVP*vec4(uv*2.-1.,1.,1.); vec3 ro=a.xyz/a.w, rd=normalize(b.xyz/b.w-ro), c;
+#ifdef SET // uSet: centre x, bottom y, width
+  vec3 g=ro+rd*(-9.-ro.z)/rd.z; vec2 k=vec2((g.x-uSet.x)/uSet.z+.5,1.-(g.y-uSet.y)/(uSet.z*.594)); k.x=1.-abs(1.-mod(k.x,2.)); k.y=clamp(abs(k.y),.005,.995); c=weather(sated(textureLod(uSetTex,k*vec2(1.,.4639),0.).rgb),g);
+#endif
+#ifdef WALL
+  vec3 p=ro+rd*(ZT-ro.z)/rd.z; float wy=max(p.y,0.)/uSpan.y; c=weather(paint(vec2((p.x-uSpan.z)/uSpan.x+.5,SEAM-.002-(SEAM-.004)*(1.-abs(1.-mod(wy,2.))))),p);
+#endif
+#ifdef TABLE
+  vec3 p=ro+rd*ro.y/max(-rd.y,1e-5); float tz=(p.z-ZT)/(ZF-ZT); tz=1.-abs(1.-mod(tz,2.)); c=paint(vec2((p.x-uSpan.z)/uSpan.x+.5,mix(SEAM+.002,FRONT,tz)));
+  float r=length(p.xz), sh=1.-mix(shadow(p+vec3(0,.01,0),2.4,.001,.5),shadow(p+vec3(0,.01,0),7.,.001,1.),.5);
+  c*=mix(vec3(1.),vec3(.72,.55,.45),sh*.72*(1.-.35*uRain)); // cast shadow, then the soft pool under the vase
+  float d=max(r-uDisc,0.); c*=1.-vec3(.30,.42,.50)*exp(-d*4.2)*.9; c*=1.-vec3(.07,.11,.14)*exp(-d*1.1);
+  float g=vn(vec2(p.x*3.+vn(p.xz*2.)*2.,p.z*46.)); c*=.985+.03*g; c*=uWood;
+  vec3 ld=uLampP.xyz-p; float l2=dot(ld,ld); c+=c*uLampC*1.4*(.25+clamp(normalize(ld).y,0.,1.))/(.7+l2);
+#endif
+  o=vec4(pow(clamp(c,0.,1.3),vec3(2.2)),1.);
 }`;
 
 const MOTE_VS = HEAD + FRAME + `out float vA; uniform float uPx; uniform vec4 uSet;
@@ -265,4 +266,7 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb; if(uHasAO>.5){ float a=texture
   vec3 k=max(c-.86,0.); c=min(c,.86)+.14*(1.-exp(-k/.14)); c=pow(max(c,0.),vec3(1./2.2)); // only the brightest whites are rolled off
   c+=(hash(gl_FragCoord.xy)-.5)*uGrain; o=vec4(c,1.); if(uAlpha>.5){ float a=1.-smoothstep(.0,.004,texture(uAO,uv).r-.995); o=vec4(c*a,a); } }`;
 
-export const SRC = { MAIN_VS, MAIN_FS, SHADOW_VS, SHADOW_FS, GLASS_FS, QUAD_VS, ROOM_FS, MOTE_VS, MOTE_FS, BEAM_FS, AO_FS, BLUR_FS, DOWN_FS, POST_FS };
+const FAR_VS = HEAD + `void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,.99998,1.); }`;
+const TABLE_VS = HEAD + FRAME + `void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1); gl_Position=uVP*vec4(p.x*70.-35.,0.,mix(-5.2,30.,p.y),1.); }`;
+
+export const SRC = { FAR_VS, TABLE_VS, MAIN_VS, MAIN_FS, SHADOW_VS, SHADOW_FS, GLASS_FS, QUAD_VS, ROOM_FS, MOTE_VS, MOTE_FS, BEAM_FS, AO_FS, BLUR_FS, DOWN_FS, POST_FS };

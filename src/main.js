@@ -258,8 +258,8 @@ function frame(now) {
   if (lookT < 1) { lookT = Math.min(1, lookT + dt / 1.6); const e = lookT * lookT * (3 - 2 * lookT); look = blend(lookFrom, LOOKS[lookId], e); }
   if (titled && !calm) cam.yaw += dt * .12; else if (mode !== 'turn') { cam.yaw += cam.vy * dt; cam.vy *= Math.exp(-dt * 3); }
   if (hold) { if ((titled || !grow.plots() || grow.prepared()) && !--hold) lift(); } else if (arrive) arrive = Math.max(0, arrive - dt / 1.5);
-  if (grow.plots() && !titled) { if (lookT >= 1 && grow.still(lookId)) return; B.t += dt; fit(); return drawPots(Math.min(.1, raw / 1000), LEVELS[quality.level][3] && (tick ^= 1)); }
-  B.step(dt, held); fit(); aim(cv.width, cv.height, false, dt); draw(dt, LEVELS[quality.level][3] && (tick ^= 1));
+  if (grow.plots() && !titled) { if (lookT >= 1 && grow.still(lookId)) return; B.t += dt; fit(); return drawPots(Math.min(.1, raw / 1000), LEVELS[quality.level][3] && ++tick % (grow.calm() && !petals.length ? 6 : 2)); } // leaves that only sway hardly move their shadows
+  B.step(dt, held); fit(); aim(cv.width, cv.height, false, dt); draw(dt, LEVELS[quality.level][3] && ++tick % 2);
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
@@ -274,25 +274,30 @@ $('mark').onclick = home; $('lvOk').onclick = () => $('levelUp').close();
 function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; }
 
 /* ---------- boot ---------- */
-function thumb(id, list, box, lean, glass) { // render one model with a transparent backdrop
+// Pictures of single things, for the letters. Each is drawn when it is first looked at.
+const later = (id, ...a) => Object.defineProperty(thumbs, id, { configurable: true, enumerable: true, get() {
+  const w = cv.width, h = cv.height; cv.width = cv.height = 264; R.size(264, 264, true); const c = thumb(...a); cv.width = w; cv.height = h; R.drawn = null; Object.defineProperty(thumbs, id, { value: c }); return c;
+} });
+function thumb(list, box, lean, glass) { // render one model with a transparent backdrop
   const c = document.createElement('canvas'), S = cv.width, h = box[1] - box[0], cy = (box[0] + box[1]) / 2, span = Math.max(h * Math.cos(lean) + box[2] * Math.sin(lean) * 1.2, box[2] * 2) * .56, D = span / Math.tan(.2) + .3; c.width = c.height = S;
-  R.camera([0, cy * Math.cos(lean) + D * .16, D + cy * Math.sin(lean)], [0, cy * Math.cos(lean), cy * Math.sin(lean)], .4, 1); R.render({ batches: list, look: LOOKS.morning, time: 1, alpha: !glass, clear: glass ? [.80, .72, .58] : [0, 0, 0], focus: [0, cy, 0], shadowR: Math.max(1.4, span * 1.5) }); c.getContext('2d').drawImage(cv, 0, 0); if (glass) c.className = 'glass'; thumbs[id] = c;
+  R.camera([0, cy * Math.cos(lean) + D * .16, D + cy * Math.sin(lean)], [0, cy * Math.cos(lean), cy * Math.sin(lean)], .4, 1); R.render({ batches: list, look: LOOKS.morning, time: 1, alpha: !glass, clear: glass ? [.80, .72, .58] : [0, 0, 0], focus: [0, cy, 0], shadowR: Math.max(1.4, span * 1.5) }); c.getContext('2d').drawImage(cv, 0, 0); if (glass) c.className = 'glass'; return c;
 }
 async function picture(src) { // as an element first, then as raw data for browsers or hosts that refuse the first way
   try { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = src; await i.decode(); return i; } catch { return createImageBitmap(await (await fetch(src)).blob()); }
 }
 async function boot() {
-  try { R = new Renderer(cv); } catch (e) { console.error(e); $('ldText').textContent = 'This game needs WebGL 2. Please try a recent version of Safari, Chrome, Firefox or Edge.'; return; }
-  const S = 264, all = [...ITEMS, ...VASES]; if (coarse) { R.opts.shn = 3; R.build(); }
+  try { R = new Renderer(cv, coarse ? 3 : 4); } catch (e) { console.error(e); $('ldText').textContent = 'This game needs WebGL 2. Please try a recent version of Safari, Chrome, Firefox or Edge.'; return; }
+  const all = [...ITEMS, ...VASES];
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); holdRender = true; }); cv.addEventListener('webglcontextrestored', () => location.reload());
   try { unpack(all); roomPic = picture('assets/room.webp'); logoPic = Promise.all(['mark', 'name'].map(n => picture(`assets/logo-${n}.webp`))); logoPic.catch(() => { }); R.setPlate(await roomPic); } catch (e) { console.error(e); $('ldText').textContent = 'The room did not load. Please check your connection and reload.'; return; }
-  cv.width = cv.height = S; R.size(S, S); buildProps(R); const one = (o, l) => { const b = new Float32Array(STRIDE); put(b, 0, o); return [{ id: l, data: b, n: 1 }]; };
+  buildProps(R); const one = (o, l) => { const b = new Float32Array(STRIDE); put(b, 0, o); return [{ id: l, data: b, n: 1 }]; };
   let done = 0, t = performance.now(); for (const s of all) {
-    if (s.rim) { buildVase(R, s); const H = s.rim[1], b = one(upright([0, 0, 0], s.pal[0].lin, { twist: s.id === 'pitcher' ? .5 : 0 }), 'v:' + s.id); b[0].glass = s.glass; thumb(s.id, b, [-.1, H + .1, 1.05], .18, s.glass); }
-    else { const bx = buildItem(R, s), ln = s.table ? 0 : s.stand ? .12 : { line: .1, green: .2, filler: .3 }[s.role] ?? .72, d = [0, Math.cos(ln), Math.sin(ln)], at = k => d.map(x => x * -k); thumb(s.id, one(s.table ? upright([0, 0, 0], s.pal[0].lin, { twist: -.45 }) : { root: at(4), c1: at(2.667), c2: at(1.333), tip: [0, 0, 0], axis: [1, 0, 0], len: 4, pal: s.pal[0].lin, wing: s.flap ? .35 : 0, seed: 1, twist: s.stand ? .2 : .4 }, s.id), bx, ln); }
+    if (s.rim) { buildVase(R, s); const H = s.rim[1], b = one(upright([0, 0, 0], s.pal[0].lin, { twist: s.id === 'pitcher' ? .5 : 0 }), 'v:' + s.id); b[0].glass = s.glass; later(s.id, b, [-.1, H + .1, 1.05], .18, s.glass); }
+    else { const bx = buildItem(R, s), ln = s.table ? 0 : s.stand ? .12 : { line: .1, green: .2, filler: .3 }[s.role] ?? .72, d = [0, Math.cos(ln), Math.sin(ln)], at = k => d.map(x => x * -k); later(s.id, one(s.table ? upright([0, 0, 0], s.pal[0].lin, { twist: -.45 }) : { root: at(4), c1: at(2.667), c2: at(1.333), tip: [0, 0, 0], axis: [1, 0, 0], len: 4, pal: s.pal[0].lin, wing: s.flap ? .35 : 0, seed: 1, twist: s.stand ? .2 : .4 }, s.id), bx, ln); }
     done++; $('ldStem').style.strokeDashoffset = 1 - Math.min(1, done / all.length * 1.5); if (done > all.length * .45) $('ldLeaf').style.transform = 'scale(1)'; if (done > all.length * .6) $('ldBloom').style.transform = `scale(${(done / all.length - .6) * 2.5})`;
     if (performance.now() - t > 30) { await new Promise(r => setTimeout(r)); t = performance.now(); }
   }
+  thumbs[VASES.find(v => v.glass).id]; // the first glass takes a moment to prepare: better now than later
   snd.on = store.get('sound', true); showSound(snd.on);
   fillNow(welcome(store)); body.classList.add('titled'); look = { ...LOOKS.morning }; lookId = 'morning'; page(lookId); drawBench(); setTray(false); marks(); titleButtons();
   fit(); aim(cv.width, cv.height); cam.dist = 13; holdRender = false; requestAnimationFrame(frame); requestAnimationFrame(() => body.classList.remove('loading'));

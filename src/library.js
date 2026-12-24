@@ -19,7 +19,7 @@ const make = (id, build, q, ao = 1) => { const m = new Mesh(q); build(m, rng(has
 
 // Returns [low, high, half width] of the visible part, used to frame thumbnails.
 export function buildItem(R, s) {
-  const m = make(s.id, s.build, 1), f = new Float32Array(m.v), lo = s.table ? -1 : s.role === 'line' || s.role === 'green' ? -1.5 : -.75, b = [0, 0, 0]; R.addModel(s.id, [m, make(s.id, s.build, .55)]);
+  const m = make(s.id, s.build, 1), f = new Float32Array(m.v), lo = s.table ? -1 : s.role === 'line' || s.role === 'green' ? -1.5 : -.75, b = [0, 0, 0]; R.addModel(s.id, [m, make(s.id, s.build, .55), make(s.id, s.build, .34)]); // on the table, a little away, and small on a shelf or as a shadow
   for (let i = 0; i < f.length; i += 7) { const y = f[i + 1]; if (y < lo) continue; b[0] = Math.min(b[0], y); b[1] = Math.max(b[1], y); b[2] = Math.max(b[2], Math.hypot(f[i], f[i + 2])); }
   s.top = b[1]; return b;
 }
@@ -31,7 +31,7 @@ export function buildVase(R, v) {
   v.wall = new Float32Array(32); for (let i = 0; i < 32; i++) v.wall[i] = i / 12 > v.rim[1] ? 0 : (out[i * 2] || 0) + .035; // what leaves outside the vase must stay clear of
   // The same outline drawn finely, for the ribbon. The heights above were widened by one step, which is taken back here, then smoothed.
   const at = y => { const k = Math.max(0, y * 24), i = Math.floor(k); return lerp(out[i] || 0, out[i + 1] || out[i] || 0, k - i); }, snug = y => Math.min(at(y - 1 / 24), at(y), at(y + 1 / 24)), outer = y => [-2, -1, 0, 1, 2].reduce((n, k) => n + snug(y + k * .025), 0) / 5;
-  R.addModel('v:' + v.id, [m.pack(), make(v.id, v.build, .6, 0)]);
+  R.addModel('v:' + v.id, [m.pack(), make(v.id, v.build, .6, 0), make(v.id, v.build, .34, v.glass ? 0 : .6)]);
   R.addModel('r:' + v.id, [make('r', (b, r) => bow(b, r, v.neck[0], v.neck[1], outer), 1, .5)]);
 }
 export function buildProps(R) {
