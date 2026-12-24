@@ -72,6 +72,12 @@ vec3 drape(vec3 p){
   if(uBow.w>.5){ for(float h=-1.;h<2.;h+=2.) p=around(p,vec3(h*.34*s,uBow.y-.52*s,uBow.z+.2*s),vec3(.36,.82,.3)*s,vec3(h*.2,0.,1.));
     p=around(p,vec3(0.,uBow.y+.08*s,uBow.z),vec3(.92,.46,.42)*s,vec3(0.,.3,1.)); }
   return p; }
+// Nothing in a wrapped bouquet goes through the paper: petals and leaves lie against its inside, and hang over its edge. The shape is that of inPaper() in attic.js.
+uniform float uWrap;
+vec3 within(vec3 p){
+  float a=atan(p.x,p.z), f=max(0.,cos(a)), g=.13*cos(a*5.+.6)+.05*sin(a*3.)-.22*f*f, x=max(p.y,0.)/2.99, v=x<.5?x:min(1.,2.*x/(1.-g+sqrt(max(0.,(1.-g)*(1.-g)+8.*g*x))));
+  float w=(mix(.42,.34,min(1.,v/.3))+1.26*pow(max(0.,(v-.3)/.7),.95))*(1.+.045*sin(a*14.)*v)-.04+1.2*max(0.,p.y-(1.+g)*2.99), r=length(p.xz);
+  if(r>w) p.xz*=w/r; return p; }
 void bend(out vec3 P, out vec3 N){
   float sc=i1.w, seed=i2.w; vec3 p=aP*sc, n=aN;
   float pat=float(aM.x);
@@ -94,6 +100,7 @@ void bend(out vec3 P, out vec3 N){
     if(pat!=3.&&pat!=20.) k*=mix(max(smoothstep(uRimY-.08,uRimY+.38,q.y),smoothstep(uRimR*.9,uRimR*1.35,r)),1.,smoothstep(.8,.93,t)); }
   P=q+(X*p.x+Z*p.z)*k+T*max(p.y,0.); if(tm>0.&&uBlooms>.5&&(airy||(aP.y<0.&&(pat==2.||pat==6.||pat==19.)))) P=mix(P,dodge(P,seed,.015),smoothstep(tm+.02,tm+.2,t)); N=normalize(X*n.x+T*n.y+Z*n.z);
   if(tm>0.&&aP.y<0.) P=mix(P,drape(P),smoothstep(tm+.02,tm+.12,t));
+  if(uWrap>.5&&tm>0.) P=within(P);
   float cy=cos(uYaw),sy=sin(uYaw); P.xz=mat2(cy,-sy,sy,cy)*P.xz; N.xz=mat2(cy,-sy,sy,cy)*N.xz; P=P*uPlace.w+uPlace.xyz;
 }
 `;

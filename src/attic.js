@@ -7,7 +7,7 @@ import { ROOM, ATTIC, EAVES, RIDGE, ROUND, half, roofAt, headroom } from './deco
 import { PAPERS } from './wrapping.js';
 import { TAU, lerp } from './math.js';
 
-const { sin, cos, PI, min, max, round, floor, hypot } = Math, UP = [0, 1, 0], { back: ZB, front: ZF, y: Y0 } = ROOM, w = half(ATTIC), f = .16, X = w + f * 2 + .52, ZC = (ZB + ZF) / 2, ZH = (ZF - ZB) / 2, LOW = .72, cream = { c: '#fff4dc', pat: PAT.board, v: .04 }, ceil = x => headroom(x, ATTIC), BEAM = '#d99b5b';
+const { sin, cos, PI, min, max, round, floor, hypot, sqrt } = Math, UP = [0, 1, 0], { back: ZB, front: ZF, y: Y0 } = ROOM, w = half(ATTIC), f = .16, X = w + f * 2 + .52, ZC = (ZB + ZF) / 2, ZH = (ZF - ZB) / 2, LOW = .72, cream = { c: '#fff4dc', pat: PAT.board, v: .04 }, ceil = x => headroom(x, ATTIC), BEAM = '#d99b5b';
 const raised = build => (m, r) => { const n = m.P.length; build(m, r); for (let i = n + 1; i < m.P.length; i += 3) m.P[i] += Y0; }; // everything below is measured from the attic's floor
 const rafters = (k, z) => { for (const s of [-1, 1]) k.beam([s * w, ceil(w) - .05, z], [0, ceil(0) - .05, z], .07, .09, k.wood(BEAM, 0)); };
 
@@ -59,10 +59,15 @@ export function rolls(k, T, papers = ['rose']) {
 
 /* ---------- paper round a bouquet ---------- */
 // It stands where a vase would, on the measure of the vase named here, so that one shape fits every bouquet.
-export const LIKE = 'flute', FOOT = .42; const H = 2.99, MOUTH = 1.60;
+export const LIKE = 'flute', FOOT = .42; const H = 2.99, MOUTH = 1.60, NECK = .34;
+const rad = v => lerp(FOOT, NECK, min(1, v / .3)) + (v > .3 ? (MOUTH - NECK) * ((v - .3) / .7) ** .95 : 0), edge = a => 1 + .13 * cos(a * 5 + .6) + .05 * sin(a * 3) - .22 * max(0, cos(a)) ** 2, fold = (a, v) => 1 + .045 * sin(a * 14) * v;
+// The edge dips in front, to show the flowers; heads stand at least SHOW high to be seen over it.
+export const SHOW = 2.75;
+// How far from the middle its inside is, in direction a at height y. Above the edge there is ever more room. within() in shaders.js does the same.
+export function inPaper(a, y) { const g = edge(a) - 1, x = max(0, y) / H, v = x < .5 ? x : min(1, 2 * x / (1 - g + sqrt(max(0, (1 - g) ** 2 + 8 * g * x)))); return rad(v) * fold(a, v) - .04 + 1.2 * max(0, y - (1 + g) * H); }
 const INK = { dots: (a, b) => (round(a * 26) + round(b * 12)) % 2 === 0 && hypot(a * 26 - round(a * 26), (b * 12 - round(b * 12)) * 1.1) < .30, stripes: a => (a * 26 + 100) % 1 < .36, checks: (a, b) => ((a * 20 + 100) % 1 < .5) !== ((b * 11) % 1 < .5) };
 export const wrapped = id => (m, r) => {
-  const { c: [c, lining, ribbon], ink, pattern } = PAPERS[id], k = shop(m, r), print = INK[pattern] || (() => false), rad = v => lerp(FOOT, .34, min(1, v / .3)) + (v > .3 ? (MOUTH - .34) * ((v - .3) / .7) ** .95 : 0), edge = a => 1 + .13 * cos(a * 5 + .6) + .05 * sin(a * 3), P = (a, v, o = 0) => { const h = v * H * (v > .5 ? lerp(1, edge(a), (v - .5) * 2) : 1), q = rad(v) * (1 + .045 * sin(a * 14) * v) + o; return [sin(a) * q, h + .01, cos(a) * q]; };
+  const { c: [c, lining, ribbon], ink, pattern } = PAPERS[id], k = shop(m, r), print = INK[pattern] || (() => false), P = (a, v, o = 0) => { const h = v * H * (v > .5 ? lerp(1, edge(a), (v - .5) * 2) : 1), q = rad(v) * fold(a, v) + o; return [sin(a) * q, h + .01, cos(a) * q]; };
   k.grid(pattern ? 156 : 90, pattern ? 72 : 26, (u, v) => { const a = u * TAU; return [P(a, v), print(u, v) ? ink : c, .93 + .07 * sin(a * 14)]; }, PAT.paint); k.grid(70, 12, (u, v) => { const a = -u * TAU; return [P(a, .45 + v * .55, -.02), lining, .9 + .06 * sin(a * 14)]; }, PAT.paint);
   k.grid(pattern ? 46 : 14, pattern ? 56 : 20, (u, v) => { const a = lerp(-.75, .55, u) * (.35 + .65 * v), b = .26 + v * .66; return [P(a, b, .035 + .02 * sin(u * PI)), u > .93 || u < .07 ? lining : print(a / TAU + 1, b) ? ink : c, 1]; }, PAT.paint); // the front flap folded over
   const y = .30 * H, z = .40; k.grid(48, 6, (u, v) => { const a = u * TAU, q = .375 + .02 * sin(v * PI); return [[sin(a) * q, y - .07 + v * .14, cos(a) * q], ribbon, .95 + .05 * sin(a * 9)]; }, PAT.burlap);

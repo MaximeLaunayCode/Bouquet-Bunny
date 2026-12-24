@@ -11,7 +11,7 @@ const SOFT = { focal: .97, accent: .96, filler: .86, line: .86, green: .62 };
 let uid = 1;
 
 export class Bouquet {
-  constructor() { this.items = []; this.leaving = []; this.vase = vaseById.flute; this.vaseCol = 0; this.ribbon = null; this.buf = new Map(); this.t = 0; this.pop = 1; }
+  constructor() { this.items = []; this.leaving = []; this.vase = vaseById.flute; this.vaseCol = 0; this.ribbon = null; this.buf = new Map(); this.t = 0; this.pop = 1; this.paper = null; this.show = 0; } // paper(a, y): how much room there is in direction a at height y, for a wrapped bouquet; show: how high its heads stand at least
   get rimY() { return this.vase.rim[1] + DISC_Y; }
   get center() { return [0, this.rimY - .25, 0]; }
   setVase(id, col = 0) { const old = this.rimY; if (this.vase.id !== id) this.pop = 0; this.vase = vaseById[id]; this.vaseCol = col; const d = this.rimY - old; for (const i of this.items) if (!i.s.table) { i.p[1] += d; } }
@@ -47,7 +47,7 @@ export class Bouquet {
     const C = st.map(i => { const c = this.curve(i); return [.4, .62, .82].map(u => { const t = c.tm + (1 - c.tm) * u, s = 1 - t; return [0, 1, 2].map(k => c.root[k] * s ** 3 + 3 * c.c1[k] * s * s * t + 3 * c.c2[k] * s * t * t + c.tip[k] * t ** 3); }); });
     for (let a = 0; a < n; a++) { if (SOFT[st[a].s.role] < .95) continue; const [c, r] = B[a][0]; for (let b = 0; b < n; b++) if (a !== b && !st[b].s.flap) for (const q of C[b]) { const d = sub(q, c), l = len(d) || .01, o = r * .85 - l; if (o > 0) { const k = 90 * o / l; F[b] = mad(F[b], d, k); F[a] = mad(F[a], d, -k * .7); } } }
     for (let i = 0; i < n; i++) {
-      const it = st[i], w = this.t; it.v = mul(mad(it.v, F[i], dt), Math.exp(-dt * 9)); it.p = mad(it.p, it.v, dt);
+      const it = st[i], w = this.t; it.v = mul(mad(it.v, F[i], dt), Math.exp(-dt * 9)); it.p = mad(it.p, it.v, dt); if (this.paper) this.tuck(it);
       const lo = DISC_Y + it.s.r * .8; if (it.p[1] < lo) it.p[1] = lo; it.grow = Math.min(1, it.grow + dt * 1.7); it.glow += ((it === held || it.sel ? 1 : 0) - it.glow) * Math.min(1, dt * 9);
       const h = Math.max(.3, it.L) * .012; it.sway = [Math.sin(w * .9 + it.p[0] * 1.3 + it.seed * .4) * h + Math.sin(w * 2.1 + it.seed) * h * .35, 0, Math.cos(w * .73 + it.p[2] * 1.1 + it.seed * .5) * h];
     }
@@ -55,6 +55,8 @@ export class Bouquet {
     const T = this.items.filter(i => i.s.table); for (const a of T) for (const b of T) if (a !== b && a !== held) { const dx = a.tab[0] - b.tab[0], dz = a.tab[1] - b.tab[1], l = Math.hypot(dx, dz) || .01, o = a.s.r + b.s.r - l; if (o > 0) { a.tab[0] += dx / l * o * .3; a.tab[1] += dz / l * o * .3; this.keepOnDisc(a); } }
     for (const it of this.leaving) it.out -= dt * 2.6; this.leaving = this.leaving.filter(i => i.out > 0);
   }
+  // Heads stay inside the paper and look out of it. One that is too wide for its place slides up along the paper to where there is room.
+  tuck(it) { if (SOFT[it.s.role] > .95) it.p[1] += Math.max(0, this.show - it.p[1]) * .3; for (const [c, r] of this.beads(it)) { const q = Math.hypot(c[0], c[2]) || .01, d = r * .9 - (this.paper(Math.atan2(c[0], c[2]), c[1]) - q) * .85; if (d > 0) { const s = Math.min(q, d * .85) / q; it.p = add(it.p, [-c[0] * s, d * .53, -c[2] * s]); } } }
   // Table things stay near the vase, clear of the vase foot.
   keepOnDisc(it) { const [x, z] = it.tab, l = Math.hypot(x, z) || .01, r = clamp(l, Math.min(DISC - .3, (this.vase.belly ?? this.vase.foot + .1) + it.s.r), DISC - it.s.r * .55); it.tab = [x / l * r, z / l * r]; }
   settle(k = 90) { for (const i of this.items) i.grow = 1; for (let i = 0; i < k; i++) this.step(1 / 40); }
