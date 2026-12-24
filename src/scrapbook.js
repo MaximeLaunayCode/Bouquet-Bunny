@@ -7,6 +7,6 @@ export const photo = (id, name, kind = 'i-') => `<div class="photo">${sticker(ki
 export const seal = (n, kind = '') => `<i class="seal ${kind}${String(n).length > 2 ? ' long' : ''}">${n}</i>`;
 // Fetch them all early, so that no tray opens half empty.
 export function unpack(items) {
-  const names = ['coin', 'sun', 'f-teapot', ...['plots', 'table', 'shop', 'letters', 'flowers', 'extras'].map(k => 't-' + k), ...items.map(s => 'i-' + s.id), ...GOODS.map(id => 'f-' + id), ...Object.keys(WALLS).map(id => 'w-' + id), ...Object.keys(FLOORS).map(id => 'g-' + id), ...Object.keys(HOUSES).map(id => 'h-' + id)];
+  const names = ['coin', 'sun', 'f-teapot', 'f-paper', ...['plots', 'table', 'shop', 'letters', 'flowers', 'extras'].map(k => 't-' + k), ...items.map(s => 'i-' + s.id), ...GOODS.map(id => 'f-' + id), ...Object.keys(WALLS).map(id => 'w-' + id), ...Object.keys(FLOORS).map(id => 'g-' + id), ...Object.keys(HOUSES).map(id => 'h-' + id)];
   for (const n of names) { const i = new Image(); i.src = `${DIR + n}.webp`; kept.push(i); }
 }

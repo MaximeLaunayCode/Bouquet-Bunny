@@ -111,9 +111,9 @@ export class Renderer {
     const gl = this.gl, by = new Map(); for (const g of groups) for (const b of g.batches) if (this.models.has(b.id) && b.n) { by.has(b.id) || by.set(b.id, []); by.get(b.id).push(b); }
     for (const [id, l] of by) { const m = this.models.get(id), n = l.reduce((s, b) => s + b.n, 0); m.far ||= gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m.far); gl.bufferData(gl.ARRAY_BUFFER, n * STRIDE * 4, gl.DYNAMIC_DRAW); let at = 0; for (const b of l) { b.at = at; gl.bufferSubData(gl.ARRAY_BUFFER, at * STRIDE * 4, b.data, 0, b.n * STRIDE); at += b.n; } }
   }
-  drawGroups(groups, lod, glass = false) {
+  drawGroups(groups, lod, glass = false, near = false) { // near: a group may ask for finer flowers
     const gl = this.gl, point = (m, buf, at) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); for (let i = 0; i < 8; i++) gl.vertexAttribPointer(5 + i, 4, gl.FLOAT, false, 128, at * 128 + i * 16); };
-    for (const g of groups) { this.use(this.cur, { uPlace: g.place, uYaw: g.yaw || 0, uRimY: g.rimY ?? -99, uRimR: g.rimR ?? 1, uBaseR: g.baseR ?? 1, 'uWallR[0]': g.wall || BARE, uBow: g.bow || [0, 0, 0, 0], uBlooms: g.blooms?.n || 0, 'uBloom[0]': g.blooms?.a, 'uBloomF[0]': g.blooms?.f }); for (const b of g.batches) { const m = this.models.get(b.id); if (!m || !b.n || !!b.glass !== glass) continue; const l = m.L[Math.min(lod, m.L.length - 1)]; gl.bindVertexArray(l.vao); point(m, m.far, b.at); gl.drawElementsInstanced(gl.TRIANGLES, l.n, l.type, 0, b.n); point(m, m.inst, 0); } }
+    for (const g of groups) { this.use(this.cur, { uPlace: g.place, uYaw: g.yaw || 0, uRimY: g.rimY ?? -99, uRimR: g.rimR ?? 1, uBaseR: g.baseR ?? 1, 'uWallR[0]': g.wall || BARE, uBow: g.bow || [0, 0, 0, 0], uBlooms: g.blooms?.n || 0, 'uBloom[0]': g.blooms?.a, 'uBloomF[0]': g.blooms?.f }); for (const b of g.batches) { const m = this.models.get(b.id); if (!m || !b.n || !!b.glass !== glass) continue; const l = m.L[Math.min(near ? g.lod ?? lod : lod, m.L.length - 1)]; gl.bindVertexArray(l.vao); point(m, m.far, b.at); gl.drawElementsInstanced(gl.TRIANGLES, l.n, l.type, 0, b.n); point(m, m.inst, 0); } }
   }
   /* scene: {batches:[{id,data,n,glass?}], look, time, yaw, rimY, disc, room:boolean, motes} ; out: framebuffer or null */
   render(sc, out = null, ow = this.canvas.width, oh = this.canvas.height) {
@@ -136,7 +136,7 @@ export class Renderer {
     }
     // 2. scene
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); gl.viewport(0, 0, this.w, this.h); gl.clearColor(...(sc.clear || [0, 0, 0]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    this.use(this.pr.main, U); this.drawList(solid, this.opts.fine ? 0 : 1); if (sc.groups) this.drawGroups(sc.groups, 2);
+    this.use(this.pr.main, U); this.drawList(solid, this.opts.fine ? 0 : 1); if (sc.groups) this.drawGroups(sc.groups, 2, false, true);
     if (sc.room) {
       gl.bindVertexArray(this.empty); if (sc.set) { this.use(this.pr.SET, U); gl.drawArrays(gl.TRIANGLES, 0, 3); }
       else { this.use(this.pr.TABLE, U); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.use(this.pr.WALL, U); gl.drawArrays(gl.TRIANGLES, 0, 3); }

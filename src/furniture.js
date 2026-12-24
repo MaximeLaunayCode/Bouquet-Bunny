@@ -3,6 +3,7 @@ import { shop, cat, bucket, pot, wreath, HONEY, AMBER } from './sets.js';
 import { PAT } from './mesh.js';
 import { PIECES, sizeOf, ROOM } from './decor.js';
 import { teabar } from './tea.js';
+import { wrapping, rolls } from './attic.js';
 import { TAU, norm } from './math.js';
 import { byId, upright } from './library.js';
 
@@ -59,14 +60,15 @@ function gift(k, [x, y, z], s, c, c2) { k.box([x, y + s * .8, z], [s, s * .8, s]
 const lamp = (k, T) => { k.turned([0, 0, 0], [[.02, 0], [.30, 0], [.31, .05], [.06, .10], [.035, .3], [.035, 1.75], [.02, 1.8]], T.wood[1]); k.turned([0, 1.62, 0], [[.44, 0], [.40, .12], [.25, .52], [.24, .53]], T.shade, { shine: .2 }); k.ball([0, 1.70, 0], .15, .15, .15, '#ffd58a', UP, 14, 10, PAT.glow); for (let i = 0; i < 26; i++) { const a = i * TAU / 26; k.ball([sin(a) * .44, 1.60, cos(a) * .44], .035, .05, .035, T.cloth, UP, 8, 6, PAT.paint); } };
 const MAKE = {
   hutch: (k, m, r, T, p) => hutch(k, [0, 0, -p.d], p.w - .08, T, { n: p.w > 1.5 ? 3 : 2, levels: [.95, 2.38], doors: p.w > 1.5 ? 3 : 2 }), counter: (k, m, r, T, p) => counter(k, [0, 0, 0], p.w - .12, T, r), stand: (k, m, r, T) => roundTable(k, [0, 0, 0], .60, .92, T),
-  teabar: (k, m, r, T) => teabar(k, T), window: (k, m, r, T, p) => windowOn(k, [0, 0, 0], p.w - .34, p.h - .34, T, 0), chair: (k, m, r, T) => chair(k, m, [0, 0, 0], 0, T, .95), table: (k, m, r, T) => roundTable(k, [0, 0, 0], .52, .84, T), rug: (k, m, r, T, p) => rug(k, [0, 0, 0], p.w - .04, p.d - .04, T), lamp: (k, m, r, T) => lamp(k, T),
+  teabar: (k, m, r, T) => teabar(k, T), wrapping: (k, m, r, T) => wrapping(k, T), rolls: (k, m, r, T, p, papers) => rolls(k, T, papers), window: (k, m, r, T, p) => windowOn(k, [0, 0, 0], p.w - .34, p.h - .34, T, 0), chair: (k, m, r, T) => chair(k, m, [0, 0, 0], 0, T, .95), table: (k, m, r, T) => roundTable(k, [0, 0, 0], .52, .84, T), rug: (k, m, r, T, p) => rug(k, [0, 0, 0], p.w - .04, p.d - .04, T), lamp: (k, m, r, T) => lamp(k, T),
   armchair: (k, m, r, T) => armchair(k, m, [0, 0, 0], 0, T, .92), sofa: (k, m, r, T) => armchair(k, m, [0, 0, 0], 0, T, .92, .42), cake: (k, m, r, T) => cakes(k, [0, 0, 0], .85, T), tea: (k, m, r, T) => k.turned([0, 0, 0], [[.02, 0], [.30, .01], [.33, .04], [.31, .045], [.02, .03]], T.wood[1], { pat: PAT.board }),
   bookcase: (k, m, r, T, p) => { const w = p.w - .10, z = -.22, b = bookcase(k, r, [0, 0, z], w, 2.2, T, 3); books(k, r, [0, b[0], z + .19], w - .12, T); books(k, r, [-.16, b[1], z + .19], w - .3, T); books(k, r, [.18, b[2], z + .19], w - .34, T); },
   picture: (k, m, r, T, p) => picture(k, [0, 0, 0], p.w - .07, p.h - .07, 0, T), wreath: (k, m, r) => wreath(k, r, [0, 0, .10], .28), cat: (k, m, r) => cat(k, m, [0, 0, 0], .52, 0),
   gifts: (k, m, r, T) => { gift(k, [-.20, 0, 0], .24, T.cloth, '#fff2e0'); gift(k, [.24, 0, .06], .18, '#f3c469', '#fff2e0'); gift(k, [-.19, .39, -.01], .15, '#fff2e0', T.cloth); },
   crate: (k, m, r, T) => crate(k, m, [0, 0, 0], .42, .34, .46, T), bucket: (k) => bucket(k, [0, 0, 0], .38), ledge: (k, m, r, T, p) => { k.box([0, -.36, .20], [p.w, .045, .20], k.wood(T.wood[0], 0)); for (const s of [-1, 1]) k.box([s * (p.w - .2), -.47, .13], [.035, .08, .12], k.wood(T.wood[2], 1)); [-.44, 0, .44].forEach((x, i) => pot(k, [x, -.31, .20], .24, i % 2 ? '#f0dcc0' : '#dd8456')); }, fern: k => pot(k, [0, 0, 0], .50), monstera: k => pot(k, [0, 0, 0], .62, '#f0dcc0'),
 };
-export const furniture = (id, tone, big) => (m, r) => MAKE[id](shop(m, r), m, r, TONE[tone] || TONE[0], sizeOf({ id }, big));
+// papers: what hangs on the pegs of the paper rolls.
+export const furniture = (id, tone, big, papers) => (m, r) => MAKE[id](shop(m, r), m, r, TONE[tone] || TONE[0], sizeOf({ id }, big), papers);
 // Flowers and leaves that live in a piece: [species, colour, where, size, stems, height, spread], for tuft() in scenes.js.
 export const GROWN = {
   fern: [['fern', 0, [0, .36, 0], .46, 5, .78, .26]], monstera: [['monstera', 0, [0, .44, 0], .48, 5, 1.12, .28]], bucket: [['tulip', 2, [0, .30, 0], .60, 7, .66, .30]], crate: [['sunflower', 0, [0, .28, 0], .42, 5, .66, .28]],
