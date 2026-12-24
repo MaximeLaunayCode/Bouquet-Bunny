@@ -62,8 +62,8 @@ export const MAILBOX = big => [half(big) - .02, 0, 2.7];
 export const doorstep = big => (m, r) => { const k = shop(m, r); mailbox(k, MAILBOX(big), .82); if (!big) return; board(k, [-3.1, 0, 2.7], .80); bucket(k, [-2.30, 0, 2.35], .42); bucket(k, [-1.72, 0, 2.62], .34); bucket(k, [2.36, 0, 2.35], .40); };
 export const STREET_PLANTS = [['peony', 0, [-2.30, .34, 2.35], .48, 6, .72, .40], ['tulip', 1, [-1.72, .28, 2.62], .60, 6, .58, .28], ['hydrangea', 0, [2.36, .32, 2.35], .48, 5, .64, .38]];
 // Pegs and a ribbon mark out the bigger shop while it can still be built. PLOT: where its label hangs.
-export const PLOT = [-2.36, 1.12, 2.1];
+export const PLOT = [-2.22, 1.12, 2.1];
 export function plotSign(m, r) {
   const k = shop(m, r), W = k.wood; for (const s of [-1, 1]) { const P = [[s * 2.75, 1.6], [s * 3.85, 1.6], [s * 3.85, -2.4]]; for (const [x, z] of P) { k.box([x, .30, z], [.05, .34, .05], W(HONEY, 1)); k.ball([x, .68, z], .07, .07, .07, '#ec8c94', UP, 12, 8, PAT.paint); } for (let i = 1; i < 3; i++) { const [a, b] = [P[i - 1], P[i]]; let q = null; for (let j = 0; j <= 10; j++) { const t = j / 10, e = [lerp(a[0], b[0], t), .56 - .14 * sin(t * PI), lerp(a[1], b[1], t)]; if (q) k.rod(q, e, .018, '#fff2e0', .018, 6, 1, PAT.paint); q = e; } } }
-  const [x, y, z] = PLOT; for (const s of [-1, 1]) k.box([x + s * .42, .62, z - .12], [.05, .62, .045], W(AMBER, 1)); k.box([x, y, z - .04], [.66, .38, .05], W(HONEY, 0), { b: .05 }); k.box([x, y, z + .01], [.57, .30, .02], { c: '#fff3dc', pat: PAT.board, v: .03 }, { b: .015 });
+  const [x, y, z] = PLOT; for (const s of [-1, 1]) k.box([x + s * .50, .62, z - .12], [.05, .62, .045], W(AMBER, 1)); k.box([x, y, z - .04], [.80, .41, .05], W(HONEY, 0), { b: .05 }); k.box([x, y, z + .01], [.71, .33, .02], { c: '#fff3dc', pat: PAT.board, v: .03 }, { b: .015 });
 }
