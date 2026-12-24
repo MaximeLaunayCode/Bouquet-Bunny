@@ -29,11 +29,16 @@ export function paintSetTexture(room, logo) {
   paintPapers(x);
   // the sign (780,1380) 820x230
   x.fillStyle = '#fff3dc'; x.fillRect(780, 1380, 820, 230); x.strokeStyle = '#d9808a'; x.lineWidth = 7; x.strokeRect(800, 1400, 780, 190); x.drawImage(logo[0], 824, 1412, 178, 178 * logo[0].height / logo[0].width); x.drawImage(logo[1], 1012, 1456, 544, 544 * logo[1].height / logo[1].width);
-  // chalkboard (780,1630) 330x410
+  // chalkboard (780,1630) 330x410: today's flower is drawn on it later, see chalk()
   x.fillStyle = '#4d5a50'; x.fillRect(780, 1630, 330, 410); type('Fresh', 74, 945, 1722, '#fff6e2'); type('today', 74, 945, 1790, '#fff6e2'); flower(945, 1890, 58, '#f6b6b6', '#ffdb72'); x.strokeStyle = '#b9d29a'; x.lineWidth = 7; x.beginPath(); x.moveTo(945, 1940); x.lineTo(945, 2015); x.stroke(); x.fillStyle = '#b9d29a'; x.beginPath(); x.ellipse(975, 1985, 30, 13, -.5, 0, TAU); x.fill();
   // envelope (1130,1630) 300x200
   x.fillStyle = '#fff7e8'; x.fillRect(1130, 1630, 300, 200); x.strokeStyle = '#e2c7a8'; x.lineWidth = 6; x.beginPath(); x.moveTo(1130, 1632); x.lineTo(1280, 1750); x.lineTo(1430, 1632); x.stroke(); x.fillStyle = '#d95c73'; x.beginPath(); x.arc(1280, 1746, 24, 0, TAU); x.fill();
   return c;
+}
+// The flower of the day, pic, on the chalkboard by the door and on the slate of the flower cart: [[place on the sheet, picture], ...].
+export function chalk(pic) {
+  const slab = ([, , w, h], f) => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h; x.fillStyle = '#4d5a50'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff6e2'; x.textAlign = 'center'; x.imageSmoothingQuality = 'high'; f(x); return c; }, type = (x, s, px, X, Y) => { x.font = `600 ${px}px Fraunces,Georgia,serif`; x.fillText(s, X, Y); };
+  return [[CHALK, slab(CHALK, x => { type(x, 'Today', 78, 165, 96); x.drawImage(pic, 45, 116, 240, 240); type(x, 'sells double', 44, 165, 388); })], [SLATE, slab(SLATE, x => { x.drawImage(pic, 0, 14, 172, 172); type(x, '×2', 92, 206, 132); })]];
 }
 
 /* ---------- carpentry ---------- */
@@ -98,7 +103,7 @@ export function bucket(k, p, s) { k.turned(p, [[.02, 0], [.62, 0], [.66, .1], [.
 
 /* ---------- before the shop ---------- */
 export const DISPLAY = .42; // the size of a displayed bouquet
-export const SIGN = [780, 1380, 820, 230], CHALK = [780, 1630, 330, 410], LETTER = [1130, 1630, 300, 200];
+export const SIGN = [780, 1380, 820, 230], CHALK = [780, 1630, 330, 410], LETTER = [1130, 1630, 300, 200], SLATE = [1130, 1840, 280, 200];
 const flat = (x0, x1, y0, y1, z) => (u, v) => [lerp(x0, x1, u), lerp(y0, y1, v), typeof z === 'function' ? z(v) : z];
 export function mailbox(k, p, s) { k.m.at(p, UP, PI, s, () => {
   k.box([0, .55, 0], [.075, .55, .075], k.wood(HONEY, 1)); k.box([0, .06, 0], [.2, .06, .2], k.wood(AMBER, 0)); const C = '#e27a86', H = '#f7ddc4', arch = (a, R) => a < 1 ? [-R, -.28 + a * .28] : a > 2 ? [R, (3 - a) * .28 - .28] : [-R * cos((a - 1) * PI), R * sin((a - 1) * PI)];
