@@ -4,7 +4,7 @@ import { paintSetTexture, DISPLAY, coins } from './sets.js';
 import { walls, floor, shell, roof, street, doorstep, plotSign, STREET_PLANTS, PLOT, MAILBOX, GABLE } from './house.js';
 import { furniture, ring, GROWN, CUPS } from './furniture.js';
 import { teaSign, POT, DOOR, SIGN } from './tea.js';
-import { atticWalls, atticShell, atticRoof, lights, wrapped, LIKE, FOOT, TOP, SPOT } from './attic.js';
+import { atticWalls, atticShell, atticRoof, lights, wrapped, inPaper, SHOW, LIKE, FOOT, TOP, SPOT } from './attic.js';
 import { PIECES, ROOM, STOREY, UP, ATTIC, floorOf, half, sizeOf, under, showSpot, way, walkway } from './decor.js';
 import { critter, arm, leg } from './neighbours.js';
 import { figure, trip, line, spotOn, leads, gap, toward, paceOf, PACE, SLOWEST, TALL } from './walking.js';
@@ -116,9 +116,9 @@ const beside = (v, tall) => v.walks ? { focus: [v.x, lerp([3.8, 5.6, 6.6][tall],
 // A displayed bouquet: arranged once, then drawn as one group at any place and size. A wrapped one stands in its paper, without its vase and what lay beside it.
 const shown = new WeakMap();
 export function showpiece(b, vase, paper) {
-  let o = shown.get(b); if (o) return o; const seen = b; const { wrap } = b; if (wrap) { paper(wrap); b = { ...b, vase: LIKE, rb: null, items: b.items.filter(i => !byId[i.id]?.table) }; } vase(b.vase); const B = new Bouquet(); B.load(b, true); const rb = RIBBONS.find(r => r[0] === b.rb && r[2]); B.ribbon = rb ? lin(rb[2]) : null; B.settle(40); B.pop = 1; let hi = B.rimY, wd = .9; for (const i of B.items) { hi = max(hi, i.p[1] + i.s.r); wd = max(wd, Math.hypot(i.p[0], i.p[2]) + i.s.r * .8); }
+  let o = shown.get(b); if (o) return o; const seen = b; const { wrap } = b; if (wrap) { paper(wrap); b = { ...b, vase: LIKE, rb: null, items: b.items.filter(i => !byId[i.id]?.table) }; } vase(b.vase); const B = new Bouquet(); B.load(b, true); const rb = RIBBONS.find(r => r[0] === b.rb && r[2]); B.ribbon = rb ? lin(rb[2]) : null; if (wrap) B.paper = inPaper, B.show = SHOW; B.settle(wrap ? 90 : 40); B.pop = 1; let hi = B.rimY, wd = .9; for (const i of B.items) { hi = max(hi, i.p[1] + i.s.r); wd = max(wd, Math.hypot(i.p[0], i.p[2]) + i.s.r * .8); }
   const girth = wrap ? FOOT : max(...B.vase.wall), batches = B.batches(), skirt = B.skirt(); if (wrap) { batches.splice(batches.findIndex(x => x.id === 'v:' + LIKE), 1, { id: 'wrap:' + wrap, data: PAPER1, n: 1 }); skirt.bow = [0, 0, 0, 0]; } // held: its size in a neighbour's arms, as wide as the hug
-  o = { size: min(DISPLAY, 2.02 / hi, .98 / wd), girth, wide: wd, held: min(.31 / girth, 1.7 / hi), g: { yaw: .2, batches, rimY: B.rimY, ...skirt, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], blooms: { ...B.blooms() } } }; shown.set(seen, o); return o;
+  o = { size: min(DISPLAY, 2.02 / hi, .98 / wd), girth, wide: wd, held: min(.31 / girth, 1.7 / hi), g: { yaw: .2, wrap: !!wrap, batches, rimY: B.rimY, ...skirt, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], blooms: { ...B.blooms() } } }; shown.set(seen, o); return o;
 }
 const PAPER1 = new Float32Array(STRIDE); put(PAPER1, 0, upright([0, 0, 0], WHITE, { glow: .2 }));
 // The papers are built when they are first needed. The bouquet on the wrapping table: where it stands.
