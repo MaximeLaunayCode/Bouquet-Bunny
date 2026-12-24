@@ -159,12 +159,12 @@ export function guest(st, g, seat, room, t, gone, dy, time) {
   const side = Math.atan2(sin(seat.face), cos(seat.face)), y = dy + ROOM.y; if (!sitter(st, g.who, route(seat, room), { at: [seat.x, y, seat.z], face: abs(side) > 1.8 ? seat.face : max(-1.1, min(1.1, side * .55)) }, t, gone, time) || !g.end || gone != null) return;
   const { table } = seat, d = Math.atan2(seat.x - table.x, seat.z - table.z) + .35; st.add('teacup', upright([table.x + sin(d) * .30, y + PIECES.table.top + .02, table.z + cos(d) * .30], byId.teacup.pal[g.seat % byId.teacup.pal.length].lin, { scale: .62, twist: g.seat }));
 }
-// Somebody walks along the line p to a chair, sits down, and goes the same way back. chair: {at, face, pace, floor(z): how high the ground is on the way, carry: they take something home in both arms}. Returns whether they are sitting.
+// Somebody walks along the line p to a chair, sits down, and goes the same way back. chair: {at, face, pace, floor(z): how high the ground is on the way, aside: how far to the side they hold what they carry}. Returns whether they are sitting.
 // done(put, up): called while they leave, to place what they carry. up: how far they have stood up.
 export function sitter(st, who, p, chair, t, gone, time, done) {
-  if (t < 0) return false; const out = gone != null, { at: [X, Y, Z], face, pace = INDOORS, floor = () => Y } = chair, go = trip(p.L, pace * paceOf(who), out ? .4 : .2, out ? 0 : .6), T = out ? gone - RISE : t; if (out && T > go.T) return false; const down = out ? 1 - smooth(0, RISE, gone) : smooth(go.T, go.T + RISE, t), hold = done ? 1 - down : 0; let put;
-  if (down > 0) { const yaw = toward(leads(p, p.L) + (out ? PI : 0), face, down); put = walk(st, who, X, Y + SIT * down, Z, { yaw, look: toward(yaw, 0, .35 * down), time, sit: down, hold, lift: sin(down * PI) * .14, bow: .05 * sin(down * PI) }); }
-  else { const at = t => out ? p.L - go.at(t) : go.at(t), aim = t => leads(p, at(t)) + (out ? PI : 0), [x, z] = spotOn(p, at(T)); put = walk(st, who, x, floor(z), z, { yaw: aim(T), look: aim(T + .25), how: go.how(T), far: go.at(T), spin: rate(aim, T), time, hold }); }
+  if (t < 0) return false; const out = gone != null, { at: [X, Y, Z], face, pace = INDOORS, floor = () => Y, aside = 0 } = chair, go = trip(p.L, pace * paceOf(who), out ? .4 : .2, out ? 0 : .6), T = out ? gone - RISE : t; if (out && T > go.T) return false; const down = out ? 1 - smooth(0, RISE, gone) : smooth(go.T, go.T + RISE, t), hold = done ? 1 - down : 0, arms = { hold, aside: aside * hold }; let put;
+  if (down > 0) { const yaw = toward(leads(p, p.L) + (out ? PI : 0), face, down); put = walk(st, who, X, Y + SIT * down, Z, { yaw, look: toward(yaw, 0, .35 * down), time, sit: down, ...arms, lift: sin(down * PI) * .14, bow: .05 * sin(down * PI) }); }
+  else { const at = t => out ? p.L - go.at(t) : go.at(t), aim = t => leads(p, at(t)) + (out ? PI : 0), [x, z] = spotOn(p, at(T)); put = walk(st, who, x, floor(z), z, { yaw: aim(T), look: aim(T + .25), how: go.how(T), far: go.at(T), spin: rate(aim, T), time, ...arms }); }
   if (out) done?.(put, 1 - down); return down === 1 && !out;
 }
 export const wayTime = (p, pace) => RISE + trip(p.L, pace * SLOWEST, .4, 0).T; // how long the slowest of them takes to leave
