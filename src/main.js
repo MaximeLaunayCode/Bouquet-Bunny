@@ -7,7 +7,7 @@ import { RECIPES, PROMPTS, RIBBONS } from './recipes.js';
 import { welcome } from './welcome.js';
 import { Sound } from './audio.js';
 import { Quality, LEVELS } from './quality.js';
-import { createPlot, TABLE } from './plot.js';
+import { createPlot } from './plot.js';
 import { sticker, photo, unpack } from './scrapbook.js';
 import { clamp, lerp, lin, norm, rotY, smooth, TAU } from './math.js';
 
@@ -66,7 +66,7 @@ function showTab(t, open = true) { const row = $('shelfRow'); if (grow.on) grow.
 $('subs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { snd.tick(); showTab(t); } };
 $('bClose').onclick = () => { snd.tick(); setTray(false); };
 function drawBench() {
-  if (grow?.on) tab = grow.tab; body.classList.toggle('arranging', table()); const sub = $('subs'), tabs = grow?.on ? TABLE : TABS; sub.hidden = !table(); sub.innerHTML = tabs.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join('');
+  if (grow?.on) tab = grow.tab; body.classList.toggle('arranging', table()); const sub = $('subs'), tabs = grow?.on ? grow.tabs() : TABS; sub.hidden = !table() && !grow?.inRoom(); sub.innerHTML = tabs.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join('');
   const row = $('shelfRow'), list = grow?.on || tab === 'ribbon' ? [] : TABS.find(t => t[0] === tab)[2], keep = row.scrollLeft; row.textContent = '';
   for (const s of list) { const b = document.createElement('button'); b.className = 'card'; b.dataset.id = s.id; b.innerHTML = photo(s.id, s.name); if (tab === 'vase') b.setAttribute('aria-pressed', s.id === B.vase.id); row.append(b); }
   if (tab === 'ribbon') row.innerHTML = RIBBONS.map(r => `<button class="card" data-rb="${r[0]}" aria-pressed="${(B.ribbonId || 'none') === r[0]}"><div class="photo">${bow(r[2])}</div><span>${r[2] ? r[1] : 'None'}</span></button>`).join('');
@@ -122,14 +122,14 @@ const two = () => { const [a, b] = [...pts.values()], x = b.clientX - a.clientX,
 function shape(it, q) { const da = Math.atan2(Math.sin(q.a - pinch.a), Math.cos(q.a - pinch.a)); it.scale = clamp(pinch.s * q.d / pinch.d, .65, 1.45); it.twist = pinch.t - da; if (!it.s.table) { const [lo, hi] = limits(it.s); it.L = clamp(pinch.L + (pinch.y - q.y) * .006, lo, hi); } }
 function grab(it) { held = it; mode = 'item'; base = it.L; body.classList.add('dragging'); cv.classList.add('held'); select(null); }
 cv.addEventListener('pointerdown', e => {
-  if (titled) return; if (grow.plots()) { lastTouch = performance.now(); snd.start(); look0 = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch { } return; } lastTouch = performance.now(); snd.start(); pts.set(e.pointerId, e); try { cv.setPointerCapture(e.pointerId); } catch { }
+  if (titled) return; if (grow.plots()) { lastTouch = performance.now(); snd.start(); if (look0 && grow.inRoom()) return; look0 = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, id: e.pointerId, piece: grow.inRoom() && grow.deco.grab(ray(e)) }; try { cv.setPointerCapture(e.pointerId); } catch { } return; } lastTouch = performance.now(); snd.start(); pts.set(e.pointerId, e); try { cv.setPointerCapture(e.pointerId); } catch { }
   showWish(false);
   if (pts.size === 2) { if (held) release(e, true); pinch = { ...two(), z: cam.zoom, it: sel, s: sel?.scale, t: sel?.twist, L: sel?.L }; mode = 'pinch'; return; }
   if (pts.size > 2) return;
   const hit = B.pick(ray(e), e.pointerType === 'touch' ? .06 : 0); start = { x: e.clientX, y: e.clientY, hit, t: performance.now() }; mode = hit && hit !== 'vase' ? 'maybe' : 'turn'; cam.vy = 0; cam.tyaw = null;
 });
 cv.addEventListener('pointermove', e => {
-  if (grow.plots() && !titled) { if (look0?.id === e.pointerId) { lastTouch = performance.now(); if (look0.on ||= Math.hypot(e.clientX - look0.x, e.clientY - look0.y) > 8) grow.turn(e.clientX - look0.px, e.clientY - look0.py); look0.px = e.clientX; look0.py = e.clientY; return; } if (e.pointerType === 'mouse') cv.classList.toggle('over', grow.over(ray(e))); return; }
+  if (grow.plots() && !titled) { if (look0?.id === e.pointerId) { lastTouch = performance.now(); if (look0.on ||= Math.hypot(e.clientX - look0.x, e.clientY - look0.y) > 8) { if (look0.piece) { grow.deco.carry(ray(e)); body.classList.toggle('binned', overBench(e)); } else grow.turn(e.clientX - look0.px, e.clientY - look0.py); } look0.px = e.clientX; look0.py = e.clientY; return; } if (e.pointerType === 'mouse') cv.classList.toggle('over', grow.over(ray(e))); return; }
   const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse' && !titled) cv.classList.toggle('over', !!B.pick(ray(e))); return; } lastTouch = performance.now();
   const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY; pts.set(e.pointerId, e);
   if (mode === 'pinch' && pts.size === 2) { const q = two(); if (pinch.it) shape(pinch.it, q); else cam.zoom = clamp(pinch.z * pinch.d / q.d, .5, 1.5); return; }
@@ -139,7 +139,7 @@ cv.addEventListener('pointermove', e => {
 function moveHeld(e) { const off = overBench(e); body.classList.toggle('binned', off); if (!off) B.drag(held, ray(start?.fresh || held.s.table ? lifted(e) : e), base); }
 function release(e, cancel) { if (held) { if (!cancel && overBench(e)) { shed(held, 7); B.remove(held); snd.drop(); } else { snd.place(B.items.indexOf(held)); if (!start?.fresh) { const it = held; held = null; select(it); } } held = null; settle(); commit(); } body.classList.remove('dragging', 'binned'); cv.classList.remove('held'); }
 const up = e => {
-  if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (q.on) grow.settle(); if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
+  if (look0?.id === e.pointerId) { const q = look0; look0 = null; if (q.piece) grow.deco.drop(q.on && overBench(e), e.type === 'pointercancel'); else if (q.on) grow.settle(); if (!q.on && e.type === 'pointerup' && grow.plots()) grow.tapRay(ray(e)); return; }
   if (!pts.delete(e.pointerId)) return; body.classList.remove('turning'); const open = tray; if (mode === 'item') release(e, e.type === 'pointercancel'); else if (mode === 'pinch' && pinch.it) { snd.tick(); commit(); }
   else if (e.type === 'pointerup' && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) { if (start.hit === 'vase') { showTab('vase'); snd.tick(); } else { select(start.hit); if (start.hit) snd.pick(); if (open) setTray(false); } } else if (open) setTray(false);
   mode = pts.size ? 'idle' : null; if (performance.now() - lastTouch > 60) cam.vy = 0;
@@ -160,7 +160,7 @@ addEventListener('pointerup', benchUp); addEventListener('pointercancel', benchU
 addEventListener('gesturestart', e => e.preventDefault());
 
 addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]') || titled) return; const k = e.key.toLowerCase(); lastTouch = performance.now(); if (grow.plots()) { if (/^arrow(left|right)$/.test(k) && !e.target.closest?.('#shelfRow')) { e.preventDefault(); grow.step(k === 'arrowleft' ? -1 : 1); } return; }
+  if (document.querySelector('dialog[open]') || titled) return; const k = e.key.toLowerCase(); lastTouch = performance.now(); if (grow.plots()) { if (grow.inRoom() && grow.deco.key(k)) { e.preventDefault(); return; } if (/^arrow(left|right)$/.test(k) && !e.target.closest?.('#shelfRow')) { e.preventDefault(); grow.step(k === 'arrowleft' ? -1 : 1); } return; }
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? travel(future, past) : travel(past, future); return; } if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return travel(future, past); }
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.closest?.('#subs,#shelfRow') && k.startsWith('arrow')) return;
   if (sel) { const m = { delete: 'del', backspace: 'del', '+': 'big', '=': 'big', '-': 'small', r: 'turn', d: 'copy', arrowup: 'up', arrowdown: 'down' }[k]; if (m) { e.preventDefault(); return act(m); } if (k === 'escape') return select(null); }
@@ -263,7 +263,7 @@ function frame(now) {
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
-const grow = createPlot({ B, snd, dissolve, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
+const grow = createPlot({ B, snd, dissolve, inset, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); B.clear(); past = []; future = []; cur = snap(); marks(); } });
 addEventListener('keydown', () => body.classList.add('keys'), true); addEventListener('pointerdown', () => body.classList.remove('keys'), true);
 addEventListener('resize', () => { if (grow.on) grow.resized(); drawBench(); });

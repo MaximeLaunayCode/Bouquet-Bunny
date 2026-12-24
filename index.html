@@ -21,6 +21,8 @@
 <header id="top">
   <button id="bHome" class="disc" aria-label="Menu" title="Menu"></button>
   <div id="hist"><button id="bUndo" class="disc" aria-label="Undo" title="Undo"></button><button id="bRedo" class="disc" aria-label="Redo" title="Redo"></button></div>
+  <button id="done" class="slip" hidden>Done</button>
+  <div id="cosy" class="slip" role="img" hidden></div>
   <div id="coins" class="slip" role="status" hidden></div>
   <button id="face" aria-expanded="false" hidden></button>
 </header>
@@ -32,7 +34,8 @@
 <section id="letters" aria-label="Letters" hidden><canvas id="blur" aria-hidden="true"></canvas><div id="mailBox"><p id="mailNote"></p><div id="mail"></div><p id="mailNext"></p></div></section>
 <section id="desk" aria-label="A card" hidden><div id="stage"></div><div class="row"><button id="swap" class="pill quiet">Not this one</button><button id="deskBack" class="pill quiet">Put it back</button></div></section>
 
-<div id="dock"><button id="main"></button><button id="give" class="pill" hidden></button></div>
+<div id="dock"><button id="main"></button><button id="give" class="pill" hidden></button><button id="decorate" hidden></button></div>
+<div id="pieceTools" role="group" hidden><button id="pTurn" class="disc" aria-label="Turn" title="Turn"></button><button id="pTone" class="disc" aria-label="Change colour" title="Change colour"></button><button id="pAway" class="disc" aria-label="Put away" title="Put away"></button></div>
 
 <section id="tools" class="paper low" aria-label="Selected stem" hidden>
   <div id="tCols" role="group" aria-label="Colour" hidden></div>
@@ -45,7 +48,7 @@
   <div id="shelfRow"></div>
   <div id="vaseOpts" role="group" aria-label="Vase colour" hidden></div>
 </section>
-<div id="bin" class="paper low" aria-hidden="true">Let go here to take it out</div>
+<div id="bin" class="paper low" aria-hidden="true"><span>Let go here to take it out</span><span>Let go here to put it away</span></div>
 <section id="ask" class="paper low" aria-label="Question" hidden><p id="askText"></p><div class="row"><button id="askYes" class="pill"></button><button id="askNo" class="pill quiet">Not now</button></div></section>
 
 <section id="title">

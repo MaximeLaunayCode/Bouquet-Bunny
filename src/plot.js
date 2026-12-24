@@ -1,7 +1,7 @@
 // The growing game: pots on the table, seeds, requests, coins. It borrows the bouquet, the bench and the camera from main.js.
-import { Garden, SEEDS, seedOf, PLOTS, KINDS, kindOf, yieldOf, timeOf, costOf, BEAMS_PER_LEVEL, COLOUR_EVERY, SPOTS, LEAST, need, clock, goodsLevel, goodsPrice } from './grow.js';
+import { Garden, SEEDS, seedOf, PLOTS, KINDS, kindOf, yieldOf, timeOf, costOf, BEAMS_PER_LEVEL, COLOUR_EVERY, SPOTS, SMALL, FREE_SPOTS, SPOT_PRICE, WIDER, LEAST, need, clock, goodsLevel, goodsPrice } from './grow.js';
 import { byId, vaseById, upright, VASES, DECOR } from './library.js';
-import { Stage, CLAY, tuft, addGreenhouse, addPlots, crop, inView, addShop, setCam, setLight, ALL, PLOTS as GROUND, GATES, BAYS, bayX, standSpot, prepare, prepareShop, isReady, showpiece, buyer, passer, COME, GO } from './scenes.js';
+import { Stage, CLAY, tuft, addGreenhouse, addPlots, crop, inView, addShop, setCam, setLight, ALL, PLOTS as GROUND, GATES, BAYS, bayX, showSpot, PLOT, MAILBOX, dress, prepare, prepareShop, isReady, showpiece, buyer, passer, COME, GO } from './scenes.js';
 import { clamp, lerp, smooth, lin, xform } from './math.js';
 
 const $ = id => document.getElementById(id), svg = (p, c = '') => `<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${p}</svg>`;
@@ -10,18 +10,19 @@ const DROP = svg('<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill
 const LOCK = svg('<path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>', 'coin'), TICK = svg('<path d="m5 12.500 4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>', 'coin');
 const GOLD = ['#ffcf57', '#ffe08a', '#fff2c0'].map(lin), BOUQUET = '<svg viewBox="0 0 64 64"><path d="M32 58 20 32M32 58l12-26M32 58V28" stroke="#7f9f63" stroke-width="3" fill="none" stroke-linecap="round"/><g stroke="#fff6" stroke-width="1"><circle cx="18" cy="24" r="10" fill="#ef9aa6"/><circle cx="46" cy="24" r="10" fill="#b9a0dc"/><circle cx="32" cy="17" r="11" fill="#f8cf6a"/></g><g fill="#fff8"><circle cx="18" cy="24" r="4"/><circle cx="46" cy="24" r="4"/><circle cx="32" cy="17" r="4"/></g><path d="M25 41h14l-2 5h-10z" fill="#d95c73"/></svg>', BOW = '<svg viewBox="0 0 64 64"><g fill="#e27a8b" stroke="#c75a6e" stroke-width="1.500" stroke-linejoin="round"><path d="M30 30 20 56l8-3 4 6 4-6 8 3-10-26z"/><path d="M32 28C20 10 6 14 8 26s14 12 24 2zM32 28c12-18 26-14 24-2s-14 12-24 2z" fill="#ee93a0"/><circle cx="32" cy="28" r="6"/></g></svg>', PALE = ['#d8bb95', '#e6c39a', '#edd0ac'].map(lin), WATER_C = ['#6fb3e8', '#8cc8f4', '#c4e6ff'].map(lin);
 import { photo, seal, sticker } from './scrapbook.js';
+import { createDecor, ROOMTABS } from './decorate.js';
 import { folkById } from './folk.js';
 import { holdCard, envelopeHTML, fetchEnvelopes, platesOf, cover, faces } from './cardview.js';
 // The places you can be in, as the menu shows them. The table's tray has its own small tabs.
 const PLACES = [['plots', 'Greenhouse'], ['table', 'Bouquet'], ['shop', 'Shop'], ['letters', 'Letters']];
 export const TABLE = [['stems', 'Flowers'], ['extras', 'Extras'], ['vase', 'Vase'], ['ribbon', 'Ribbon']];
-const onTable = t => TABLE.some(x => x[0] === t);
+const onTable = t => TABLE.some(x => x[0] === t), inRoom = t => ROOMTABS.some(x => x[0] === t), placeFor = t => onTable(t) ? 'table' : t === 'house' ? 'front' : inRoom(t) ? 'room' : t; // house colours are chosen looking at its front
 
 export function createPlot(a) { // a: what main.js lends us
   let G = null, on = false, tab = 'plots', seedCol = {}, clockT = 0, stage = new Stage(), lean = [0, 0], aimed = [0, 0], pop = Array(PLOTS).fill(1), labels = [], ask = null;
   const items = () => a.B.save().items, plots = () => on && !onTable(tab), inShop = () => tab === 'shop', reading = () => tab === 'letters', name = id => (byId[id] || vaseById[id]).name, many = (id, k) => { const n = name(id).toLowerCase(); return k + ' ' + (k === 1 || /s$|s’|grass|wheat|lavender|eucalyptus|fern|olive|breath|cotton|branch|leaf|blossom/.test(n) ? n : /y$/.test(n) ? n.replace(/y$/, /[aeiou]y$/.test(n) ? 'ys' : 'ies') : n + 's'); };
   const save = () => { if (!on) return; G.b = a.B.save(); G.look = a.look(); a.store.set('garden', G.save()); };
-  const spot = i => inShop() ? standSpot(i) : GROUND[i].at, ready = () => on && G.stems(items()).length >= LEAST;
+  const standSpot = i => showSpot(i, G.home.items, G.home.big).at, spot = i => inShop() ? standSpot(i) : GROUND[i].at, ready = () => on && G.stems(items()).length >= LEAST;
   let known = new Set(), held = null, stillFor = '', sales = [], tableTab = 'stems', bed = -1, leaving = []; // leaving: buyers still on their way out after their coins were taken
   let bay = 1, walk = 0, walkTo = 0, speed = 0, step = 0, seen = 0, up = 0, view = { x: 0, half: 3 }, drag = null; // where the visitor stands in the greenhouse, and where they are heading
   for (let i = 0; i < PLOTS; i++) { const b = document.createElement('button'); b.className = 'plot'; b.onclick = () => tap(i); $('plotLabels').append(b); labels.push(b); }
@@ -32,20 +33,24 @@ export function createPlot(a) { // a: what main.js lends us
 
   /* ---------- entering and leaving ---------- */
   function start() { G = new Garden(a.store.get('garden', null)); on = true; tab = 'plots'; document.body.classList.add('growing'); a.restore(G.b || { vase: 'flute', vc: 0, rb: 'rose', items: [] }); a.setLook(G.look, true); a.room(prepare); fetchEnvelopes(); refresh(); const n = G.readyCount(), c = G.boughtCount(), m = G.unread(); known = new Set(G.mail().map(l => l.id)); sales = G.shop.map((s, k) => G.bought(k)); a.toast(!G.given && m ? 'Nora wrote to you. Tap the house, then Letters.' : c ? (c === 1 ? 'A bouquet found a home while you were away.' : c + ' bouquets found a home while you were away.') : n ? (n === 1 ? 'Something bloomed while you were away.' : 'Your greenhouse bloomed while you were away.') : G.given || Object.keys(G.picked).length ? 'Welcome back to your greenhouse.' : 'Tap an empty pot to plant a flower in it.'); }
-  function leave() { putAway(); save(); on = false; drawBays(); document.body.classList.remove('growing', 'plots'); quiet(); $('letters').hidden = $('coins').hidden = $('face').hidden = true; document.body.classList.remove('reading'); }
+  function leave() { putAway(); save(); on = false; drawBays(); deco.leave(); $('decorate').hidden = $('done').hidden = $('cosy').hidden = true; $('bHome').hidden = false; document.body.classList.remove('growing', 'plots', 'decor'); quiet(); $('letters').hidden = $('coins').hidden = $('face').hidden = true; document.body.classList.remove('reading'); }
   const waiting = () => { const d = a.store.get('garden', null); if (!d) return null; const g = new Garden(d); return { n: g.readyCount(), sold: g.boughtCount(), mail: g.unread() }; };
 
   /* ---------- pots ---------- */
   function tapShop(i) {
-    if (i > G.places) return; const at = standSpot(i), s = G.shop[i];
+    if (i === SPOTS) return widen(); if (i > G.places) return; const at = standSpot(i), s = G.shop[i];
     if (i === G.places) { const c = G.spotPrice(); return question(`Make room for one more bouquet for ${COIN}${c}?`, G.coins >= c ? 'Make room' : `You have ${G.coins}`, () => { if (G.buySpot()) { a.snd.vase(); a.burst([at[0], at[1] + .6, at[2]], GOLD, 8); done(); } }, G.coins < c); }
     if (!s) return ready() ? display(i) : a.toast(`Make a bouquet of ${LEAST} stems or more, then put it here.`);
     if (G.bought(i)) { const r = G.collect(i), t = (Date.now() - r.end) / 1000; sales[i] = false; if (t < GO) leaving.push({ ...r, k: i }); a.burst([at[0], at[1] + .5, at[2]], GOLD, 12); a.snd.vase(); fly(i, `+${r.price}`); a.toast(`${folkById[r.who].name}: ${folkById[r.who].thanks[Math.floor(r.at / 1000) % 2]}`, 3600); return done(r.levels); }
     if ((s.end - Date.now()) / 1000 < COME) return a.toast(`${folkById[s.who].name} is on the way to this one.`);
     question(`This bouquet sells for ${COIN}${s.price}, in about ${clock(s.end - Date.now())}. Take it apart and keep the stems?`, 'Take it back', () => { if (G.takeBack(i)) { a.snd.drop(); done(); } });
   }
+  function widen() {
+    if (G.home.big) return; const left = SMALL - G.places, c = SPOT_PRICE[SMALL - FREE_SPOTS]; if (G.level < WIDER) { a.snd.tick(); return a.toast(`A bigger shop opens at level ${WIDER}. You are at level ${G.level}.`); } if (left > 0) return a.toast(`First make room for ${left === 1 ? 'one more bouquet' : left + ' more bouquets'} on your shelves.`, 3400);
+    question(`Make your shop bigger for ${COIN}${c}? You get a wider room, and a table to show one more bouquet.`, G.coins >= c ? 'Make it bigger' : `You have ${G.coins}`, () => { a.dissolve(); if (!G.buySpot()) return; dress(a.R(), G.home); a.snd.vase(); for (const x of [-2.4, 0, 2.4]) a.burst([x, 2.2, 1.8], GOLD, 12); a.toast(G.aside ? 'So much room! A few things did not fit and wait in the tray.' : 'So much room! What will you put in it?', 4200); done(); }, G.coins < c);
+  }
   function display(i = G.shop.findIndex((s, k) => !s && k < G.places)) {
-    if (i < 0) return a.toast('Every place is taken. Someone will come by soon.'); if (!ready()) return a.toast(`A bouquet needs ${LEAST} stems or more.`); const b = a.B.save(), s = G.display(i, b); if (!s) return; if (!inShop()) a.dissolve(); sales[i] = false; a.fresh(); tab = 'shop'; const at = standSpot(i); done(); a.burst([at[0], at[1] + .9, at[2]], ['#f5b1b4', '#fff2dc', '#f7c65e'].map(lin), 10); a.snd.place(3); a.toast(`On display for ${s.price} coins.`);
+    if (i < 0) return a.toast('Every place is taken. Someone will come by soon.'); if (!ready()) return a.toast(`A bouquet needs ${LEAST} stems or more.`); const b = a.B.save(), s = G.display(i, b); if (!s) return; if (!inShop()) a.dissolve(); sales[i] = false; a.fresh(); tab = 'shop'; prepareShop(a.R(), G.home); const at = standSpot(i); done(); a.burst([at[0], at[1] + .9, at[2]], ['#f5b1b4', '#fff2dc', '#f7c65e'].map(lin), 10); a.snd.place(3); a.toast(G.flattered(b.items) >= .3 ? `On display for ${s.price} coins. It suits your wallpaper.` : `On display for ${s.price} coins.`);
   }
   function tap(i) {
     if (reading()) return; if (inShop()) return tapShop(i); if (!shows(i)) return; const at = spot(i), kind = kindOf(i);
@@ -61,9 +66,15 @@ export function createPlot(a) { // a: what main.js lends us
   // What is special about a bed or a basket, said the first time.
   function tell(kind) { if (a.store.get('told-' + kind, 0)) return; a.store.set('told-' + kind, 1); a.toast(kind === 'bed' ? 'A soil bin grows many of one flower at once. It takes a little longer.' : 'So close to the sun, flowers grow faster.', 4200); }
   function fly(i, text) { const e = document.createElement('b'); e.className = 'fly'; e.textContent = text; e.style.left = labels[i].style.left; e.style.top = labels[i].style.top; $('plotLabels').append(e); setTimeout(() => e.remove(), 1500); }
-  const quiet = () => { $('ask').hidden = true; document.body.classList.remove('asking'); };
-  function question(html, yes, fn, off) { a.tray(false); a.showWish(false); document.body.classList.add('asking'); $('askText').innerHTML = html; const b = $('askYes'); b.innerHTML = yes; b.disabled = !!off; ask = fn; $('ask').hidden = false; }
-  $('askYes').onclick = () => { quiet(); ask?.(); }; $('askNo').onclick = quiet;
+  let askNo = null; const quiet = () => { $('ask').hidden = true; document.body.classList.remove('asking'); const f = askNo; askNo = null; f?.(); };
+  // no: what to do when it is turned down, or left for something else
+  function question(html, yes, fn, off, no) { a.tray(false); a.showWish(false); document.body.classList.add('asking'); $('askText').innerHTML = html; const b = $('askYes'); b.innerHTML = yes; b.disabled = !!off; ask = fn; askNo = no; $('ask').hidden = false; }
+  $('askYes').onclick = () => { askNo = null; quiet(); ask?.(); }; $('askNo').onclick = quiet;
+
+  /* ---------- decorating ---------- */
+  const deco = createDecor(a, { G: () => G, done: () => done(), question, quiet, front: () => placeFor(tab) === 'front', open: () => { if (inRoom(tab)) a.tray(true); }, coin: COIN, opens: lv => opens(lv) });
+  $('decorate').innerHTML = `${sticker('f-armchair')}<span>Decorate</span>`; const decorate = () => { a.snd.start(); a.snd.tick(); go('furn'); deco.enter(); a.tray(true); };
+  $('decorate').onclick = decorate; $('done').onclick = () => { a.snd.tick(); go('shop'); };
 
   /* ---------- progress ---------- */
   function done(levels) { save(); refresh(); if (levels?.length) levelUp(levels); }
@@ -72,7 +83,7 @@ export function createPlot(a) { // a: what main.js lends us
     for (const s of fresh) { const d = document.createElement('div'); d.className = 'card'; d.innerHTML = photo(s.id, name(s.id) + (seedOf[s.id] ? ' seeds' : '')); box.append(d); } $('lvText').innerHTML = `${BEAM} ${l.length * BEAMS_PER_LEVEL} sunbeam${l.length > 1 ? 's' : ''} for you` + (fresh.length ? ', and something new:' : '.') + ['bed', 'basket'].filter(k => l.includes(KINDS[k].level) && !G[KINDS[k].open]).map(k => `<br>You can open the ${CORNER[k]} in the greenhouse now.`).join(''); a.snd.vase(); setTimeout(() => $('levelUp').open || $('levelUp').showModal(), 500);
   }
   function refresh() {
-    if (!on) return; document.body.classList.toggle('plots', plots()); $('purse').innerHTML = `<span class="lv" style="--p:${Math.round(G.xp / need(G.level) * 100)}%" title="Level ${G.level}">${seal(G.level)}</span><span>${COIN}${G.coins}</span><span>${BEAM}${G.beams}</span>`; $('purse').setAttribute('aria-label', `Level ${G.level}, ${G.coins} coins, ${G.beams} sunbeams`);
+    if (!on) return; document.body.classList.toggle('plots', plots()); document.body.classList.toggle('decor', inRoom(tab)); $('decorate').hidden = !inShop(); $('done').hidden = $('cosy').hidden = !inRoom(tab); $('bHome').hidden = inRoom(tab); $('plotLabels').classList.toggle('small', inShop()); $('purse').innerHTML = `<span class="lv" style="--p:${Math.round(G.xp / need(G.level) * 100)}%" title="Level ${G.level}">${seal(G.level)}</span><span>${COIN}${G.coins}</span><span>${BEAM}${G.beams}</span>`; $('purse').setAttribute('aria-label', `Level ${G.level}, ${G.coins} coins, ${G.beams} sunbeams`);
     const c = $('coins'); c.hidden = onTable(tab); c.innerHTML = COIN + G.coins; c.setAttribute('aria-label', G.coins + ' coins');
     drawWish(); drawLabels(true); drawBays(); a.drawBench(); document.body.classList.toggle('reading', reading()); drawLetters(); badge();
   }
@@ -109,15 +120,15 @@ export function createPlot(a) { // a: what main.js lends us
   $('desk').onclick = e => { if (e.target.id === 'desk' || e.target.id === 'stage' || e.target.closest('#deskBack')) { a.snd.tick(); putAway(); } if (e.target.closest('#swap')) { G.decline(held.id); a.snd.drop(); putAway(); save(); refresh(); a.toast('Maybe another time. More post is on its way.'); } };
   // What waits elsewhere, counted on the house.
   const news = () => ({ plots: G.readyCount(), shop: G.boughtCount(), letters: G.unread(), table: 0 });
-  function badge() { const b = $('bHome'), w = on ? news() : {}, n = Object.keys(w).reduce((s, k) => s + (k === tab ? 0 : w[k]), 0); if (n) b.dataset.n = n; else delete b.dataset.n; }
+  function badge() { const b = $('bHome'), w = on ? news() : {}, n = Object.keys(w).reduce((s, k) => s + (k === placeFor(tab) ? 0 : w[k]), 0); if (n) b.dataset.n = n; else delete b.dataset.n; }
   function menu() {
     const w = news(), here = onTable(tab) ? 'table' : tab, busy = G.pots.filter(Boolean).length - w.plots, sell = ready() && !G.letter(G.pin), out = G.shop.filter(Boolean).length - w.shop, stems = G.stems(items()).length;
     const sub = { plots: w.plots ? `${w.plots} in bloom` : busy ? `${busy} growing` : 'Plant something', table: G.letter(G.pin) ? `For ${folkById[G.letter(G.pin).who].name}` : stems ? `${stems} stem${stems > 1 ? 's' : ''}` : 'An empty vase', shop: w.shop ? `${w.shop} sold` : sell ? `Sell yours for ${G.price(items())}` : out ? `${out} on display` : 'Nothing on display', letters: w.letters ? `${w.letters} new` : 'No new post' };
     return PLACES.map(([id, n]) => ({ id, name: n, sub: id === here ? 'You are here' : sub[id], n: id === here ? 0 : w[id], on: id === here }));
   }
   // The big button at the bottom of each place.
-  const main = () => onTable(tab) ? ['t-flowers', 'Add'] : inShop() && ready() ? ['t-table', 'Display'] : ['t-table', 'Arrange'];
-  function mainTap() { if (inShop() && ready()) return display(); go('stems'); if (!items().length) a.tray(true); }
+  const main = () => onTable(tab) ? ['t-flowers', 'Add'] : inRoom(tab) ? ['f-armchair', 'Furniture'] : inShop() && ready() ? ['t-table', 'Display'] : ['t-table', 'Arrange'];
+  function mainTap() { if (inRoom(tab)) return a.tray(true); if (inShop() && ready()) return display(); go('stems'); if (!items().length) a.tray(true); }
   // The post keeps coming while you do other things.
   setInterval(() => { if (!on || document.hidden) return; const fresh = G.mail().filter(l => !known.has(l.id)); fresh.forEach(l => known.add(l.id)); if (fresh.length) { a.snd.tick(); if (!onTable(tab)) a.toast(`${fresh[0].kind === 'thanks' ? 'A thank-you card' : 'A letter'} from ${folkById[fresh[0].who].name} has arrived.`); } badge(); if (reading() && !held) drawLetters(); }, 1500);
   // Behind the letters stands the shop, out of focus: one small picture of it, so nothing has to be drawn while you read.
@@ -128,6 +139,7 @@ export function createPlot(a) { // a: what main.js lends us
   const opens = lv => seal(`${LOCK}Level ${lv}`, 'count lock');
   function card(id, text, o = {}) { const b = document.createElement('button'); b.className = 'card' + (o.off ? ' off' : ''); b.dataset.id = id; b.innerHTML = photo(id, name(id)) + (text ? `<small>${text}</small>` : '') + (o.seal || ''); if (o.dot) { const d = document.createElement('i'); d.className = 'dot'; d.style.background = o.dot; b.append(d); } if (o.col != null) b.dataset.col = o.col; if (o.sold) b.dataset.need = 1; return b; }
   function bench(row) {
+    if (inRoom(tab)) return deco.bench(row, tab);
     const L = G.level, its = items();
     if (tab === 'plots') SEEDS.filter(s => s.level <= L + 2).forEach(s => { const cost = costOf(s, Math.max(0, bed)), col = seedCol[s.id] || 0, p = byId[s.id].pal, n = Math.min(p.length, G.colours(s.id)), lock = s.level > L; const c = card(s.id, `${cost ? '' : 'free, '}${clock(timeOf(s, Math.max(0, bed)))}`, { off: lock || cost > G.coins, seal: lock ? opens(s.level) : cost ? seal(cost) : '', dot: n > 1 && (p[col].s || p[col].c[1]) }); if (n > 1 && !lock) { const d = c.querySelector('.dot'); d.dataset.turn = s.id; d.title = 'Change colour'; } row.append(c); });
     if (tab === 'stems') { const l = Object.keys(G.have).filter(k => G.have[k] > 0); l.forEach(k => { const [id, c] = k.split(':'), n = G.stock(id, +c, its), p = byId[id].pal[+c] || byId[id].pal[0]; row.append(card(id, '', { off: n < 1, seal: seal(n, 'count'), col: +c, dot: +c ? p.s || p.c[1] : '' })); }); if (!l.length) { const n = note('No flowers yet. The ones you pick wait here, always fresh.'), b = document.createElement('button'); b.className = 'pill'; b.dataset.grow = 1; b.textContent = 'To the greenhouse'; n.append(b); row.append(n); } }
@@ -135,6 +147,7 @@ export function createPlot(a) { // a: what main.js lends us
   }
   const note = t => { const p = document.createElement('p'); p.className = 'none'; p.textContent = t; return p; };
   function benchTap(t, e) { // returns true when the garden has dealt with it
+    if (inRoom(tab)) { deco.pickCard(tab, t.dataset.id); return true; }
     const turn = e.target.dataset.turn; if (turn) { const n = Math.min(byId[turn].pal.length, G.colours(turn)); seedCol[turn] = ((seedCol[turn] || 0) + 1) % n; a.toast(name(turn) + ' in ' + byId[turn].pal[seedCol[turn]].name.toLowerCase() + '.'); a.snd.tick(); refresh(); return true; }
     if (t.dataset.grow) { a.tray(false); go('plots'); return true; }
     if (tab === 'plots') { sow(t.dataset.id); return true; } return !offer(t.dataset.id);
@@ -142,10 +155,10 @@ export function createPlot(a) { // a: what main.js lends us
   // May this vase or decoration be used? If not yet bought, ask.
   function offer(id) { if (seedOf[id] || !id || (G.owns(id) && (goodsPrice(id) || goodsLevel(id) <= G.level))) return true; const lv = goodsLevel(id), c = goodsPrice(id); if (lv > G.level) a.toast(`${name(id)} opens at level ${lv}.`); else question(`${name(id)} for ${COIN}${c}?`, G.coins >= c ? 'Buy it' : `You have ${G.coins}`, () => { if (G.buy(id)) { a.snd.vase(); vaseById[id] ? a.useVase(id) : a.add(id); done(); } }, G.coins < c); return false; }
   function take(id, col) { if (!seedOf[id]) return offer(id); if (G.stock(id, col, items()) > 0) return true; a.toast(`No ${name(id).toLowerCase()} left. Grow some more in the greenhouse.`); return false; }
-  function go(t) { if (!on || (onTable(t) ? 'table' : t) !== (onTable(tab) ? 'table' : tab)) a.dissolve(); if (onTable(t)) tableTab = t; tab = t === 'table' ? tableTab : t; putAway(); a.tray(false); stillFor = ''; if (tab === 'shop' || tab === 'letters') prepareShop(a.R()); labels.forEach(b => { delete b.dataset.h; }); quiet(); a.select(null); a.showWish(false); a.clearPetals(); refresh(); $('shelfRow').scrollLeft = 0; }
+  function go(t) { if (!on || placeFor(t) !== placeFor(tab)) { a.dissolve(); aimed = [0, 0]; if (inRoom(tab)) deco.leave(); } if (onTable(t)) tableTab = t; tab = t === 'table' ? tableTab : t; putAway(); a.tray(false); stillFor = ''; if (tab === 'shop' || tab === 'letters' || inRoom(tab)) prepareShop(a.R(), G.home); if (tab === 'shop' && !a.store.get('told-deco', 0)) { a.store.set('told-deco', 1); a.toast('This little shop is yours. Tap the room to decorate it.', 4200); } labels.forEach(b => { delete b.dataset.h; }); quiet(); a.select(null); a.showWish(false); a.clearPetals(); refresh(); $('shelfRow').scrollLeft = 0; }
 
   /* ---------- drawing ---------- */
-  function aim(w, h, R, side, bench, closer) { for (const k of [0, 1]) lean[k] += (aimed[k] - lean[k]) * (1 - Math.exp(-step * 7.7)); if (tab !== 'plots') return void setCam(R, 'shop', { w, h, wide: side, bench, top: .075, closer }, lean);
+  function aim(w, h, R, side, bench, closer) { for (const k of [0, 1]) lean[k] += (aimed[k] - lean[k]) * (1 - Math.exp(-step * 7.7)); if (inRoom(tab)) return void setCam(R, placeFor(tab) === 'front' ? 'shop' : 'room', { w, h, wide: side, bench: a.inset(), top: .10, closer, big: G.home.big }, lean); if (tab !== 'plots') return void setCam(R, 'shop', { w, h, wide: side, bench, top: .075, closer, big: G.home.big }, lean);
     const dt = step; step = 0; up += ((side || !a.trayOpen() ? 0 : .07) - up) * (1 - Math.exp(-dt * 10)); // an open tray lifts the view, so the front bed stays in sight
     if (!drag) { const t = walks() ? walkTo : clamp(walkTo, -room(), room()); const d = walk - t, c = speed + GLIDE * d, e = Math.exp(-GLIDE * dt); walk = t + (d + c * dt) * e; speed = (speed - GLIDE * c * dt) * e; if (abs(walk - t) < .002 && abs(speed) < .02) { walk = t; speed = 0; } } if (dt) pace = (walk - seen) / dt; seen = walk; view.x = walk; view.half = setCam(R, 'greenhouse', { w, h, wide: side, bench: bench + up, top: .075, closer }, lean, walk); drawBays(); }
   // Walking along the greenhouse. A phone shows one place at a time and stops at each. A wide screen shows them all.
@@ -168,6 +181,7 @@ export function createPlot(a) { // a: what main.js lends us
   const pin = (b, q) => { b.style.translate = `${((q[0] * .5 + .5) * innerWidth).toFixed(1)}px ${((.5 - q[1] * .5) * innerHeight).toFixed(1)}px`; }; // moved without a new page layout
   function drawLabels(force) {
     const box = $('plotLabels'); box.hidden = !plots() || reading(); if (box.hidden) return; const VP = a.R().cam.VP;
+    if (inRoom(tab)) { labels.forEach(b => { b.hidden = true; }); return deco.draw(VP); }
     if (inShop()) return shopLabels(VP, force);
     if (force || performance.now() - clockT >= 400) blooms = BAYS.map((_, n) => GROUND.filter((g, i) => g.bay === n && (G.ready(i) || canOpen(i))).length);
     labels.forEach((b, i) => {
@@ -178,14 +192,15 @@ export function createPlot(a) { // a: what main.js lends us
   }
   function shopLabels(VP, force) {
     const now = Date.now(), slow = !force && performance.now() - clockT < 400; labels.forEach((b, i) => {
-      b.hidden = i > G.places || i >= SPOTS; if (b.hidden) return; const s = standSpot(i), q = xform(VP, [s[0], s[1] + (G.bought(i, now) ? 1.75 : .5), s[2] + .3]); pin(b, q); if (slow) return; const d = G.shop[i], sold = G.bought(i, now), html = i === G.places ? (G.coins >= G.spotPrice() ? `+ ${COIN}${G.spotPrice()}` : '') : sold ? `${COIN}${d.price}` : '';
-      if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; } b.className = 'plot' + (sold ? ' ready sold' : html ? '' : ' bare'); b.setAttribute('aria-label', i === G.places ? 'Make room for one more bouquet' : !d ? `Place ${i + 1}, free` : sold ? `Collect ${d.price} coins` : `Bouquet for ${d.price} coins, ${clock(d.end - now)} until a buyer comes`);
+      const plot = i === SPOTS && !G.home.big, next = i === G.places; b.hidden = !plot && (i >= SPOTS || i > G.places || (next && G.widens())); if (b.hidden) return; const s = plot ? PLOT : standSpot(i), q = xform(VP, plot ? s : [s[0], s[1] + (G.bought(i, now) ? .95 : .4), s[2] + .3]); pin(b, q); if (slow) return; const d = G.shop[i], sold = G.bought(i, now), html = plot ? `Bigger shop<small>${G.level < WIDER ? 'Level ' + WIDER : COIN + SPOT_PRICE[SMALL - FREE_SPOTS]}</small>` : next ? (G.coins >= G.spotPrice() ? `+ ${COIN}${G.spotPrice()}` : '') : sold ? `${COIN}${d.price}` : '';
+      if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; } b.className = 'plot' + (sold ? ' ready sold' : plot ? ' sign' : html ? '' : ' bare'); b.setAttribute('aria-label', plot ? `Make the shop bigger${G.level < WIDER ? ', from level ' + WIDER : ''}` : next ? 'Make room for one more bouquet' : !d ? `Place ${i + 1}, free` : sold ? `Collect ${d.price} coins` : `Bouquet for ${d.price} coins, ${clock(d.end - now)} until a buyer comes`);
     }); if (!slow) clockT = performance.now();
   }
   function shopBatches(now) {
-    addShop(stage); groups = []; const busy = []; const piece = b => showpiece(b, a.needVase), show = (b, at, size = piece(b).size, yaw = piece(b).g.yaw) => groups.push({ ...piece(b).g, yaw, place: [...at, size] });
-    G.shop.forEach((s, k) => { if (!s) return; busy.push(s.who); const t = (now - s.end) / 1000, P = standSpot(k), off = buyer(stage, k, s.who, t, piece(s.b)); if (t < 0) show(s.b, P); else { if (off) show(s.b, off.at, off.size, off.yaw); stage.add('coins', upright([P[0], P[1], P[2] + .1], [0, 0, 0].map(() => [1, 1, 1]), { scale: 1.5 })); if (!sales[k]) { sales[k] = true; a.snd.vase(); a.burst([P[0], P[1] + 1.1, P[2] + .3], ['#f08a98', '#f8c0c4', '#ffd76a'].map(lin), 12); a.toast(`${folkById[s.who].name} takes it home for ${s.price} coins.`); badge(); } } });
-    leaving = leaving.filter(l => { const off = buyer(stage, l.k, l.who, (now - l.end) / 1000, piece(l.b)); if (off) { busy.push(l.who); show(l.b, off.at, off.size, off.yaw); } return !!off; }); passer(stage, now, busy); return stage.batches();
+    const deciding = inRoom(tab), room = placeFor(tab) === 'room', home = deciding ? deco.shown() : G.home; dress(a.R(), home); addShop(stage, home, { open: room, held: room ? deco.held() : null, sign: !home.big && !deciding }); groups = []; const busy = [], piece = b => showpiece(b, a.needVase), show = (b, at, size, yaw = piece(b).g.yaw) => groups.push({ ...piece(b).g, yaw, place: [...at, size] });
+    const walks = (k, who, end, b) => { const o = piece(b), s = showSpot(k, home.items, home.big).size; return deciding ? null : buyer(stage, k, who, (now - end) / 1000, { ...o, size: o.size * s }, home); };
+    G.shop.forEach((s, k) => { if (!s) return; busy.push(s.who); const t = (now - s.end) / 1000, { at: P, size } = showSpot(k, home.items, home.big), off = walks(k, s.who, s.end, s.b); if (t < 0) show(s.b, P, piece(s.b).size * size); else { if (off) show(s.b, off.at, off.size, off.yaw); stage.add('coins', upright([P[0], P[1], P[2] + .1], [0, 0, 0].map(() => [1, 1, 1]), { scale: 1.2 })); if (!sales[k]) { sales[k] = true; a.snd.vase(); a.burst([P[0], P[1] + 1.1, P[2] + .3], ['#f08a98', '#f8c0c4', '#ffd76a'].map(lin), 12); a.toast(`${folkById[s.who].name} takes it home for ${s.price} coins.`); badge(); } } });
+    leaving = leaving.filter(l => { if ((now - l.end) / 1000 > GO) return false; const off = walks(l.k, l.who, l.end, l.b); if (off) { busy.push(l.who); show(l.b, off.at, off.size, off.yaw); } return true; }); if (!deciding) passer(stage, now, busy); const out = stage.batches(); for (const b of out) if (byId[b.id]) b.lod = 1; return out;
   }
   let groups = null;
   function batches(time, dt) {
@@ -197,9 +212,10 @@ export function createPlot(a) { // a: what main.js lends us
     }
     const out = stage.batches(); if (!walks()) for (const b of out) b.lod = 1; return out; // from further away, lighter flowers will do
   }
-  const nearBox = ray => { const v = [2.42 - ray.o[0], 1.5 - ray.o[1], 3.05 - ray.o[2]], t = v[0] * ray.d[0] + v[1] * ray.d[1] + v[2] * ray.d[2]; return Math.hypot(...v.map((x, n) => x - ray.d[n] * t)) < .75; };
-  function pickShop(ray) { let best = -1, bd = .95; for (let i = 0; i <= Math.min(G.places, SPOTS - 1); i++) { const s = standSpot(i), v = [s[0] - ray.o[0], s[1] + (G.shop[i] ? .85 : .3) - ray.o[1], s[2] - ray.o[2]], t = v[0] * ray.d[0] + v[1] * ray.d[1] + v[2] * ray.d[2], d = Math.hypot(...v.map((x, n) => x - ray.d[n] * t)); if (d < bd) { bd = d; best = i; } } return best; }
+  const from = (ray, p) => { const v = p.map((x, n) => x - ray.o[n]), t = v[0] * ray.d[0] + v[1] * ray.d[1] + v[2] * ray.d[2]; return Math.hypot(...v.map((x, n) => x - ray.d[n] * t)); }; // how far a ray passes from a point
+  const nearBox = ray => { const [x, , z] = MAILBOX(G.home.big); return from(ray, [x, 1.15, z]) < .55; };
+  function pickShop(ray) { let best = -1, bd = .62; if (!G.home.big && from(ray, PLOT) < .7) return SPOTS; for (let i = 0; i <= Math.min(G.places, SPOTS - 1); i++) { if (i === G.places && G.widens()) break; const s = standSpot(i), d = from(ray, [s[0], s[1] + (G.shop[i] ? .55 : .25), s[2]]); if (d < bd) { bd = d; best = i; } } return best; }
   function pick(ray) { if (inShop()) return pickShop(ray); let best = -1, bd = 1e9; GROUND.forEach((g, i) => { if (!shows(i) || !inView(view, g.bay)) return; if (gate(i)) { const p = gate(i).tag, v = [p[0] - ray.o[0], p[1] + .3 - ray.o[1], p[2] - ray.o[2]], t = v[0] * ray.d[0] + v[1] * ray.d[1] + v[2] * ray.d[2]; if (Math.hypot(...v.map((x, n) => x - ray.d[n] * t)) < 1.1 && t < bd) { bd = t; best = i; } return; } for (const dx of g.kind === 'bed' ? [-1, -.5, 0, .5, 1] : [0]) for (const y of [.45, 1.3]) { if (y > 1 && !G.pots[i]) continue; const s = g.at, v = [s[0] + dx * (g.hw || 0) - ray.o[0], s[1] + y - ray.o[1], s[2] - ray.o[2]], t = v[0] * ray.d[0] + v[1] * ray.d[1] + v[2] * ray.d[2], d = Math.hypot(...v.map((x, n) => x - ray.d[n] * t)); if (d < (g.kind === 'bed' ? .55 : .72) && t < bd) { bd = t; best = i; } } }); return best; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on) refresh(); });
-  return { moving: () => tab === 'plots' && abs(pace) > .5, start, leave, waiting, plots, reading, take, bench, benchTap, go, menu, main, mainTap, trayClosed() { if (bed >= 0) { bed = -1; if (on && G) drawLabels(true); } }, aim, turn, settle, roll, step: d => { if (tab === 'plots') walks() ? visit(bay + d) : roll(d * 100); }, batches, drawLabels, light: (look, calm) => ({ ...setLight(tab === 'plots' ? 'greenhouse' : 'shop', look, calm, view), glide: abs(pace) > .02 ? Math.sign(pace) : 0, groups }), prepared: isReady, place: () => onTable(tab) ? 'table' : tab, onTable: () => onTable(tab), changed() { save(); drawWish(); if (tab !== 'plots') a.drawBench(); if (ready() && !G.letter(G.pin) && !a.store.get('sellhint', 0)) { a.store.set('sellhint', 1); a.toast('Lovely. Tap the house, then Shop, to sell it.', 4000); } }, tapRay(r) { if (inShop() && nearBox(r)) { a.snd.tick(); return go('letters'); } const i = pick(r); if (i >= 0) tap(i); }, over: r => reading() ? false : pick(r) >= 0 || (inShop() && nearBox(r)), still: look => reading() && isReady() && stillFor === look, after: (cv, look) => { if (reading()) backdrop(cv, look); }, resized() { stillFor = ''; }, get on() { return on; }, get tab() { return tab; }, get G() { return G; } };
+  return { moving: () => tab === 'plots' && abs(pace) > .5, start, leave, waiting, plots, reading, take, bench, benchTap, go, menu, main, mainTap, trayClosed() { if (bed >= 0) { bed = -1; if (on && G) drawLabels(true); } }, aim, turn, settle, roll, step: d => { if (tab === 'plots') walks() ? visit(bay + d) : roll(d * 100); }, batches, drawLabels, light: (look, calm) => ({ ...setLight(tab === 'plots' ? 'greenhouse' : placeFor(tab) === 'room' ? 'room' : 'shop', look, calm, view), glide: abs(pace) > .02 ? Math.sign(pace) : 0, groups }), prepared: isReady, place: () => placeFor(tab), onTable: () => onTable(tab), tabs: () => inRoom(tab) ? ROOMTABS : TABLE, inRoom: () => inRoom(tab), deco, changed() { save(); drawWish(); if (tab !== 'plots') a.drawBench(); if (ready() && !G.letter(G.pin) && !a.store.get('sellhint', 0)) { a.store.set('sellhint', 1); a.toast('Lovely. Tap the house, then Shop, to sell it.', 4000); } }, tapRay(r) { if (inRoom(tab)) return deco.tap(r); if (inShop() && nearBox(r)) { a.snd.tick(); return go('letters'); } const i = pick(r); if (i >= 0) return tap(i); if (inShop() && deco.inRoom(r)) decorate(); }, over: r => reading() ? false : inRoom(tab) ? deco.over(r) : pick(r) >= 0 || (inShop() && (nearBox(r) || deco.inRoom(r))), still: look => reading() && isReady() && stillFor === look, after: (cv, look) => { if (reading()) backdrop(cv, look); }, resized() { stillFor = ''; }, get on() { return on; }, get tab() { return tab; }, get G() { return G; } };
 }
