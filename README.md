@@ -29,7 +29,7 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 | Remove a stem | Drag it to the bottom of the screen | Same |
 | Flowers, extras, vase, ribbon | The big button | Same |
 | Other places, photo, light, sound | The house | Same |
-| Go to the greenhouse | Greenhouse, beside the big button in the shop. It counts what is in bloom | Same |
+| Go to the greenhouse | Greenhouse, beside the big button in the shop and at the bouquet table. It counts what is in bloom. Arrange leads back to your bouquet | Same |
 | Decorate the shop | Decorate, or tap the room. Drag furniture, tap it to turn, recolour or put it away | Same, or arrows, `R` and `Delete` |
 | Serve tea | Tap the teapot upstairs and choose a flower. Tap a guest’s coins to collect the tip | Same |
 | Wrap a bouquet | While arranging, tap Wrap and choose a paper, then Display to sell it or Give to make it a present | Same |
