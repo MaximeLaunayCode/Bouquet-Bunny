@@ -17,6 +17,8 @@ import { SET_TEX } from './sets.js';
 import { Stage, lively, prepare, tuft } from './scenes.js';
 import { cart, BUCKETS } from './cart.js';
 import { COATS } from './market.js';
+import { sprig } from './terrace.js';
+import { VINES } from './seating.js';
 
 // The stickers for decorating the shop: furniture, wallpapers, floors and houses.
 import { onlyPot } from './tea.js';
@@ -30,6 +32,7 @@ export async function bakeHome(R, room, logo) {
   pics['f-teapot'] = shot(() => 0, [['t:pot', onlyPot]], .16, 0); pics['f-paper'] = shot(() => 0, [['t:roll', onlyRoll]], .5, -.35);
   for (const id in HOUSES) pics['h-' + id] = shot(() => 0, [['t:s' + id, shell(id, false)], ['t:r' + id, roof(id, false)], ['t:w' + id, walls({ rose: 'rose', meadow: 'meadow', lemon: 'lemon', moon: 'moon' }[id], false)], ['t:f' + id, floor('honey', false)]], .1, 0);
   for (const id in COATS) pics['c-' + id] = shot(st => { [['daisy', 0], ['tulip', 2], ['daisy', 0], ['rose', 1], ['sunflower', 0], ['rose', 1]].forEach(([f, c], i) => tuft(st.add, f, c, [BUCKETS[i][0], BUCKETS[i][1] + .2, BUCKETS[i][2]], { size: .6, n: 6, h: .75, seed: i * 3 + 2, wide: .33 })); }, [['t:c' + id, cart(id)]], .12, 0);
+  for (const id in VINES) pics['v-' + id] = shot(() => 0, [['t:v' + id, sprig(id)]], .05, 0);
   const sheet = document.createElement('canvas'); [sheet.width, sheet.height] = SET_TEX; paintPapers(sheet.getContext('2d')); const card = draw => { const k = document.createElement('canvas'); k.width = k.height = 300; draw(k.getContext('2d')); return k; }, tiles = n => card(x => { const [a, b, w, h] = tilePx(n); for (const i of [0, 1]) for (const j of [0, 1]) x.drawImage(sheet, a, b, w, h, i * 200, j * 200, 200, 200); });
   for (const id in WALLS) cards['w-' + id] = tiles(PAPER[id][0]); for (const id in FLOORS) { const g = GROUND[id]; cards['g-' + id] = Array.isArray(g) ? card(x => { for (let i = 0; i < 5; i++) { x.fillStyle = g[i % 2]; x.fillRect(0, i * 60, 300, 60); x.fillStyle = '#6b3d1f55'; x.fillRect(0, i * 60 + 57, 300, 3); x.fillRect((i * 110 + 60) % 300, i * 60, 3, 60); } }) : tiles(g); }
   const all = homely(pics, cards); for (const n in all) out['ui/' + n + '.webp'] = all[n].toDataURL('image/webp', .9); return out;
