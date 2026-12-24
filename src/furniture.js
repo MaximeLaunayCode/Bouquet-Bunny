@@ -2,6 +2,7 @@
 import { shop, cat, bucket, pot, wreath, HONEY, AMBER } from './sets.js';
 import { PAT } from './mesh.js';
 import { PIECES, sizeOf, ROOM } from './decor.js';
+import { teabar } from './tea.js';
 import { TAU, norm } from './math.js';
 import { byId, upright } from './library.js';
 
@@ -58,7 +59,7 @@ function gift(k, [x, y, z], s, c, c2) { k.box([x, y + s * .8, z], [s, s * .8, s]
 const lamp = (k, T) => { k.turned([0, 0, 0], [[.02, 0], [.30, 0], [.31, .05], [.06, .10], [.035, .3], [.035, 1.75], [.02, 1.8]], T.wood[1]); k.turned([0, 1.62, 0], [[.44, 0], [.40, .12], [.25, .52], [.24, .53]], T.shade, { shine: .2 }); k.ball([0, 1.70, 0], .15, .15, .15, '#ffd58a', UP, 14, 10, PAT.glow); for (let i = 0; i < 26; i++) { const a = i * TAU / 26; k.ball([sin(a) * .44, 1.60, cos(a) * .44], .035, .05, .035, T.cloth, UP, 8, 6, PAT.paint); } };
 const MAKE = {
   hutch: (k, m, r, T, p) => hutch(k, [0, 0, -p.d], p.w - .08, T, { n: p.w > 1.5 ? 3 : 2, levels: [.95, 2.38], doors: p.w > 1.5 ? 3 : 2 }), counter: (k, m, r, T, p) => counter(k, [0, 0, 0], p.w - .12, T, r), stand: (k, m, r, T) => roundTable(k, [0, 0, 0], .60, .92, T),
-  window: (k, m, r, T, p) => windowOn(k, [0, 0, 0], p.w - .34, p.h - .34, T, 0), chair: (k, m, r, T) => chair(k, m, [0, 0, 0], 0, T, .95), table: (k, m, r, T) => roundTable(k, [0, 0, 0], .52, .84, T), rug: (k, m, r, T, p) => rug(k, [0, 0, 0], p.w - .04, p.d - .04, T), lamp: (k, m, r, T) => lamp(k, T),
+  teabar: (k, m, r, T) => teabar(k, T), window: (k, m, r, T, p) => windowOn(k, [0, 0, 0], p.w - .34, p.h - .34, T, 0), chair: (k, m, r, T) => chair(k, m, [0, 0, 0], 0, T, .95), table: (k, m, r, T) => roundTable(k, [0, 0, 0], .52, .84, T), rug: (k, m, r, T, p) => rug(k, [0, 0, 0], p.w - .04, p.d - .04, T), lamp: (k, m, r, T) => lamp(k, T),
   armchair: (k, m, r, T) => armchair(k, m, [0, 0, 0], 0, T, .92), sofa: (k, m, r, T) => armchair(k, m, [0, 0, 0], 0, T, .92, .42), cake: (k, m, r, T) => cakes(k, [0, 0, 0], .85, T), tea: (k, m, r, T) => k.turned([0, 0, 0], [[.02, 0], [.30, .01], [.33, .04], [.31, .045], [.02, .03]], T.wood[1], { pat: PAT.board }),
   bookcase: (k, m, r, T, p) => { const w = p.w - .10, z = -.22, b = bookcase(k, r, [0, 0, z], w, 2.2, T, 3); books(k, r, [0, b[0], z + .19], w - .12, T); books(k, r, [-.16, b[1], z + .19], w - .3, T); books(k, r, [.18, b[2], z + .19], w - .34, T); },
   picture: (k, m, r, T, p) => picture(k, [0, 0, 0], p.w - .07, p.h - .07, 0, T), wreath: (k, m, r) => wreath(k, r, [0, 0, .10], .28), cat: (k, m, r) => cat(k, m, [0, 0, 0], .52, 0),

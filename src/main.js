@@ -66,7 +66,7 @@ function showTab(t, open = true) { const row = $('shelfRow'); if (grow.on) grow.
 $('subs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { snd.tick(); showTab(t); } };
 $('bClose').onclick = () => { snd.tick(); setTray(false); };
 function drawBench() {
-  if (grow?.on) tab = grow.tab; body.classList.toggle('arranging', table()); const sub = $('subs'), tabs = grow?.on ? grow.tabs() : TABS; sub.hidden = !table() && !grow?.inRoom(); sub.innerHTML = tabs.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join('');
+  if (grow?.on) tab = grow.tab; body.classList.toggle('arranging', table()); const sub = $('subs'), tabs = grow?.on ? grow.tabs() : TABS, head = grow?.on ? grow.heading() : ''; sub.hidden = !table() && !grow?.inRoom() && !head; sub.innerHTML = head ? `<h3>${head}</h3>` : tabs.map(([id, n]) => `<button role="tab" data-t="${id}" aria-selected="${id === tab}">${n}</button>`).join('');
   const row = $('shelfRow'), list = grow?.on || tab === 'ribbon' ? [] : TABS.find(t => t[0] === tab)[2], keep = row.scrollLeft; row.textContent = '';
   for (const s of list) { const b = document.createElement('button'); b.className = 'card'; b.dataset.id = s.id; b.innerHTML = photo(s.id, s.name); if (tab === 'vase') b.setAttribute('aria-pressed', s.id === B.vase.id); row.append(b); }
   if (tab === 'ribbon') row.innerHTML = RIBBONS.map(r => `<button class="card" data-rb="${r[0]}" aria-pressed="${(B.ribbonId || 'none') === r[0]}"><div class="photo">${bow(r[2])}</div><span>${r[2] ? r[1] : 'None'}</span></button>`).join('');

@@ -1,9 +1,10 @@
 // The places of the garden game, ready to draw: their camera, their light and everything standing in them.
 import { greenhouse, shelf, firstThings, moreThings, binCorner, binsClosed, pottingCorner, cornerClosed, soilBin, basket, SPOTS as PLOTS, GATES, LEAVES, PLANTS, SEEDLINGS, BAY, BAYS, bayX } from './greenhouse.js';
 import { paintSetTexture, DISPLAY, coins } from './sets.js';
-import { walls, floor, shell, roof, street, doorstep, plotSign, STREET_PLANTS, PLOT, MAILBOX } from './house.js';
+import { walls, floor, shell, roof, street, doorstep, plotSign, STREET_PLANTS, PLOT, MAILBOX, GABLE } from './house.js';
 import { furniture, ring, GROWN, CUPS } from './furniture.js';
-import { PIECES, ROOM, half, sizeOf, under, showSpot, way } from './decor.js';
+import { teaSign, POT, DOOR, SIGN } from './tea.js';
+import { PIECES, ROOM, STOREY, UP, half, sizeOf, under, showSpot, way, walkway } from './decor.js';
 import { critter } from './neighbours.js';
 import { FOLK } from './folk.js';
 import { Bouquet } from './bouquet.js';
@@ -23,11 +24,11 @@ let hugs = null; // whose carrying arms are ready: they are built just after the
 // home: how the shop looks now, from decor.js. Whatever it needs is built the first time it is seen.
 export function prepareShop(R, home) { build(R, 'street', street, 7, 1, .45); build(R, 'coins', coins, 2); dress(R, home); for (const f of FOLK) for (const part of ['head', 'body']) build(R, part + ':' + f.id, critter(f, .036, part), 3, .62); if (!hugs) { hugs = new Set(); FOLK.forEach((f, i) => setTimeout(() => { build(R, 'hold:' + f.id, critter(f, .036, 'body', true), 3, .62); hugs.add(f.id); }, 150 + i * 90)); } }
 export const isReady = () => ready;
-const size = home => '~' + +home.big, model = (o, home) => 'f:' + o.id + (PIECES[o.id].stay ? size(home) : '') + ':' + (o.s || 0);
-export function dress(R, home) {
-  const b = home.big, z = size(home); build(R, 'doorstep' + z, doorstep(b), 7, 1, .45); if (!b) build(R, 'plotSign', plotSign, 5);
-  build(R, 'walls' + z + home.walls, walls(home.walls, b), 7, 1, .45); build(R, 'floor' + z + home.floor, floor(home.floor, b), 7, 1, .45); build(R, 'shell' + z + home.house, shell(home.house, b), 7, 1, .45); build(R, 'roof' + z + home.house, roof(home.house, b), 7, 1, .45);
-  for (const o of home.items) build(R, model(o, home), furniture(o.id, o.s || 0, b), 3, 1, .45);
+const size = home => '~' + +home.big, model = (o, home) => 'f:' + o.id + (PIECES[o.id].stay ? '~' + +!!home.big : '') + ':' + (o.s || 0);
+export function dress(R, home, house = home.house) {
+  const b = home.big, z = size(home), roofs = (id, part) => build(R, id + z + house, roof(house, b, part), 7, 1, .45); if (b !== UP) { build(R, 'doorstep' + z, doorstep(b), 7, 1, .45); if (!b) build(R, 'plotSign', plotSign, 5); if (home.up) { roofs('band', 1); roofs('gable', 2); } else { roofs('roof', 0); if (b) build(R, 'teaSign', teaSign, 5); } }
+  build(R, 'walls' + z + home.walls, walls(home.walls, b), 7, 1, .45); build(R, 'floor' + z + home.floor, floor(home.floor, b), 7, 1, .45); build(R, 'shell' + z + house, shell(house, b), 7, 1, .45);
+  for (const o of home.items) build(R, model(o, home), furniture(o.id, o.s || 0, b), 3, 1, .45); if (home.up) dress(R, home.up, house);
 }
 
 // A handful of stems growing from one spot. g: how grown, 0 to 1. out(id, stem) receives each stem.
@@ -76,27 +77,33 @@ export const placeOf = (o, items) => { const p = PIECES[o.id]; if (p.kind === 'w
 export function lively(st, piece, P, a) { for (const [id, c, [x, y, w], s, n, h, wide] of GROWN[piece] || []) tuft(st.add, id, c, [P[0] + x * cos(a) + w * sin(a), P[1] + y, P[2] - x * sin(a) + w * cos(a)], { size: s, n, h, seed: x * 9 + 4, wide }); if (piece === 'tea') for (const cup of CUPS) st.add('teacup', cup(P)); }
 // open: the roof is off and the street is cleared, to decorate. held: the piece in your hand, {o, ok: may it stand there}.
 export function addShop(st, home, { open = false, held = null, sign = false } = {}) {
-  const z = size(home), warm = (id, o = lit) => st.add(id, o); st.add('street', here); st.add('shell' + z + home.house, here); warm('walls' + z + home.walls); warm('floor' + z + home.floor);
-  if (!open) { st.add('roof' + z + home.house, here); st.add('doorstep' + z, here); if (home.big) for (const [id, o] of STEP) st.add(id, o); else if (sign) st.add('plotSign', here); }
+  const z = size(home), { house } = home; st.add('street', here); addRoom(st, home, house, held);
+  if (!open) { if (home.up) { st.add('band' + z + house, here); addRoom(st, home.up, house, null, STOREY); st.add('gable' + z + house, capped); } else { st.add('roof' + z + house, here); if (sign && home.big) st.add('teaSign', here); } st.add('doorstep' + z, here); if (home.big) for (const [id, o] of STEP) st.add(id, o); else if (sign) st.add('plotSign', here); }
+}
+const above = upright([0, STOREY, 0], WHITE), litAbove = upright([0, STOREY, 0], WHITE, WARM), capped = upright([0, GABLE, 0], WHITE);
+// One floor with everything standing in it. dy: how high it is.
+function addRoom(st, home, house, held, dy = 0) {
+  const z = size(home), warm = (id, o = dy ? litAbove : lit) => st.add(id, o); st.add('shell' + z + house, dy ? above : here); warm('walls' + z + home.walls); warm('floor' + z + home.floor);
   for (const o of home.items) {
-    const mine = held?.o === o, P = placeOf(o, home.items), a = (o.r || 0) * EIGHTH, pal = mine && !held.ok ? RED : WHITE; if (mine && held.up) P[1] += held.up; warm(model(o, home), upright(P, pal, { twist: -a, glow: mine ? .8 : .35 }));
+    const mine = held?.o === o, P = placeOf(o, home.items); P[1] += dy; const a = (o.r || 0) * EIGHTH, pal = mine && !held.ok ? RED : WHITE; if (mine && held.up) P[1] += held.up; warm(model(o, home), upright(P, pal, { twist: -a, glow: mine ? .8 : .35 }));
     lively(st, o.id, P, a);
     if (mine && PIECES[o.id].kind !== 'wall') st.add('ring:' + o.id, upright([o.x, PIECES[o.id].kind === 'top' ? P[1] - (held.up || 0) : ROOM.y, o.z], WHITE, { twist: -a, scale: 1 }));
   }
 }
 export const ringFor = (R, o, big) => { const p = sizeOf(o, big); build(R, 'ring:' + o.id, ring(p.w, p.d), 1); };
 // f: {w, h, wide: a computer's screen, bench: height taken at the bottom, top}, look: how far the visitor leans left/right and up/down.
-const FRAME = { greenhouse: [[-.25, 8, 3.02], [-.55, 8, 3.02]], shop: [[-1.1, 9.6, 3.15], [-.7, 8.5, 4]], shopBig: [[-1.1, 11.4, 3.95], [-.7, 9.3, 5]], room: [[-1.0, 5.4, 2.42], [-1.1, 5.2, 3]], roomBig: [[-1.0, 5.4, 3.60], [-1.1, 5.2, 4]] }; // [bottom, top, half width], on a phone and on a wide screen
+const FRAME = { greenhouse: [[-.25, 8, 3.02], [-.55, 8, 3.02]], shop: [[-1.1, 9.6, 3.15], [-.7, 8.5, 4]], shopBig: [[-1.1, 11.4, 3.95], [-.7, 9.3, 5]], room: [[-1.0, 5.4, 2.42], [-1.1, 5.2, 3]], roomBig: [[-1.0, 5.4, 3.60], [-1.1, 5.2, 4]], shopTall: [[-1.1, 15.2, 3.95], [-.8, 13.2, 5]] }; // [bottom, top, half width], on a phone and on a wide screen
 const LENS = { greenhouse: [.44, .15], shop: [.56, .12], room: [.56, .44] }; // how wide each view is, and how far down it looks
 // x: how far the visitor has walked along the greenhouse. Returns half the width that can be seen.
 export function setCam(R, place, f, look, x = 0) {
-  const pc = f.wide, [fov, tip] = LENS[place], asp = f.w / f.h, [y0, y1, X0] = FRAME[f.big ? place + 'Big' : place][+pc], X = place === 'greenhouse' ? min(ALL, max(X0, (y1 - y0) * .75 * asp)) : X0, H = y1 - y0, D = max(H / (1 - f.top - f.bench), 2 * X / asp) / 2 / tan(fov / 2) * (f.closer ?? 1) + 1.2, p = tip + look[1], T = [x, (y0 + y1) / 2, 0], y = look[0];
+  const pc = f.wide, [fov, tip] = LENS[place], asp = f.w / f.h, [y0, y1, X0] = FRAME[place + (f.tall && place === 'shop' ? 'Tall' : f.big ? 'Big' : '')][+pc], X = place === 'greenhouse' ? min(ALL, max(X0, (y1 - y0) * .75 * asp)) : X0, H = y1 - y0, D = max(H / (1 - f.top - f.bench), 2 * X / asp) / 2 / tan(fov / 2) * (f.closer ?? 1) + 1.2, p = tip + look[1], T = [x, (y0 + y1) / 2, 0], y = look[0];
   R.camera([x + sin(y) * cos(p) * D, T[1] + sin(p) * D, cos(y) * cos(p) * D], T, fov, asp, [0, -(f.bench - f.top)]);
   return (D - 1.2) * tan(fov / 2) * asp;
 }
 export const ALL = 10.7; // half the width of all three places together
 const near = x => smooth(.3, 1, x / BAY); // the lamp steps back from the hanging baskets
-export const setLight = (place, look, calm, view) => ({ look: { ...look, light: look.light.map((v, i) => lerp(v, [.62, .55, .72][i], look.night)) }, yaw: 0, room: true, disc: -50, set: [0, .1, 14, 1], dapple: 1 - look.night, lampP: [0, 6.9, 1.6, 1], lampC: [4.6, 3, 1.5].map(v => v * look.night), beam: .2 * (1 - look.night) * (1 - (look.rain || 0)), motes: calm ? 0 : 60, focus: [0, 3.6, .2], shadowR: 7.2, ...(place === 'greenhouse' && { set: [0, .1, 22, 1], lampP: [view.x, lerp(6.9, 7.6, near(view.x)), lerp(1.6, 3.8, near(view.x)), 1], focus: [view.x, 3.6, .2], shadowR: view.half > 5.2 ? 11.6 : 7.4 }), ...(place !== 'greenhouse' && { set: [0, -1.5, 34, 1], lampP: [0, 3.9, 1.0, 1], lampC: [6.4, 4.1, 2.0].map(v => v * look.night), beam: .14 * (1 - look.night) * (1 - (look.rain || 0)), focus: [0, place === 'room' ? 2 : 3.6, 0], shadowR: place === 'room' ? 6.2 : 7.4 }) });
+// tall: the house has its second floor.
+export const setLight = (place, look, calm, view, tall) => ({ look: { ...look, light: look.light.map((v, i) => lerp(v, [.62, .55, .72][i], look.night)) }, yaw: 0, room: true, disc: -50, set: [0, .1, 14, 1], dapple: 1 - look.night, lampP: [0, 6.9, 1.6, 1], lampC: [4.6, 3, 1.5].map(v => v * look.night), beam: .2 * (1 - look.night) * (1 - (look.rain || 0)), motes: calm ? 0 : 60, focus: [0, 3.6, .2], shadowR: 7.2, ...(place === 'greenhouse' && { set: [0, .1, 22, 1], lampP: [view.x, lerp(6.9, 7.6, near(view.x)), lerp(1.6, 3.8, near(view.x)), 1], focus: [view.x, 3.6, .2], shadowR: view.half > 5.2 ? 11.6 : 7.4 }), ...(place !== 'greenhouse' && { set: [0, -1.5, 34, 1], lampP: [0, 3.9, 1.0, 1], lampC: [6.4, 4.1, 2.0].map(v => v * look.night), beam: .14 * (1 - look.night) * (1 - (look.rain || 0)), focus: [0, place === 'room' ? 2 : 3.6, 0], shadowR: place === 'room' ? 6.2 : 7.4 }), ...(tall && place === 'shop' && { lampP: [0, 8.3, 2.6, 1], lampC: [7.6, 4.9, 2.4].map(v => v * look.night), focus: [0, 5.6, 0], shadowR: 9.6 }) });
 
 /* ---------- buyers and bouquets ---------- */
 // A displayed bouquet: arranged once, then drawn as one group at any place and size.
@@ -128,9 +135,21 @@ export function buyer(st, k, who, t, o, home) {
   // carried on both paws at chest height, beside the face, which looks out at the visitor
   const lift = smooth(0, .8, t), a = face + sway(t, going), d = .23 * TALL + o.girth * o.held; return { at: [lerp(P[0], q.x + sin(a) * d, lift), lerp(P[1], .32 + up + hop(t, going), lift) + sin(lift * PI) * .3, lerp(P[2], q.z + cos(a) * d, lift)], size: lerp(o.size, o.held, lift), yaw: o.g.yaw + a * lift };
 }
+// A guest of the tea room comes in by the door upstairs, walks round the furniture and sits down. t: seconds since then; gone: seconds since they paid, if they did. dy: how high the room is.
+const routes = new WeakMap(), WALK = 1.7, SIT = .42, RISE = .45;
+function route(seat, room) { let c = routes.get(room); const key = room.items.map(o => [o.id, o.x, o.z, o.r].join()).join(), id = seat.x + ',' + seat.z; if (c?.key !== key) routes.set(room, c = { key }); if (c[id]) return c[id]; const pts = [[DOOR[0] + .5, DOOR[1]], ...walkway(room.items, UP, [DOOR[0] - .5, DOOR[1]], [seat.x, seat.z])], at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c[id] = { pts, at }; }
+export const leaveTime = (seat, room) => { const p = route(seat, room); return RISE + p.at[p.at.length - 1] / WALK; };
+export function guest(st, g, seat, room, t, gone, dy, time) {
+  if (t < 0) return; const p = route(seat, room), all = p.at[p.at.length - 1] / WALK, out = gone != null, u = out ? 1 - (gone - RISE) / all : t / all; if (out && u < 0) return; const calm = max(-1.1, min(1.1, Math.atan2(sin(seat.face), cos(seat.face)) * .55)), back = abs(Math.atan2(sin(seat.face), cos(seat.face))) > 1.8, face = back ? seat.face : calm;
+  const down = out ? 1 - smooth(0, RISE, gone) : smooth(all, all + RISE, t), y = dy + ROOM.y; if (down > 0 || u >= 1) { const q = along(p, 1), dir = out ? q.dir + PI : q.dir, turn = toward(dir, face, down); walk(st, g.who, seat.x, seat.z, turn, toward(turn, 0, .35 * down), time, false, false, y + SIT * down + sin(down * PI) * .12); }
+  else { const q = along(p, u), dir = q.dir + (out ? PI : 0); walk(st, g.who, q.x, q.z, dir, dir, t, true, false, y); }
+  if (g.end && down === 1 && !out) { const { table } = seat, d = Math.atan2(seat.x - table.x, seat.z - table.z) + .35; st.add('teacup', upright([table.x + sin(d) * .30, y + PIECES.table.top + .02, table.z + cos(d) * .30], byId.teacup.pal[g.seat % byId.teacup.pal.length].lin, { scale: .62, twist: g.seat })); }
+}
+// Where things to tap are upstairs: the teapot, and above a guest's head.
+export const potSpot = (room, dy) => { const o = room.items.find(o => o.id === 'teabar'); return [o.x + POT[0], dy + ROOM.y + POT[1], o.z + POT[2]]; }, guestSpot = (seat, dy) => [seat.x, dy + ROOM.y + SIT + .9, seat.z];
 // Somebody strolls past now and then, stops to admire the shelves and walks on.
 export function passer(st, now, busy) {
   const L = 26, slot = Math.floor(now / 1000 / L), t = now / 1000 - slot * L, h = (slot * 7919) % 97, id = FOLK[h % 6].id, dir = h % 2 ? 1 : -1; if (busy.includes(id) || t > 19) return; const stop = (h % 5 - 2) * .9, a = 6.5, b = 12, Z = 4.8, going = t < a || t > b;
   const x = t < a ? lerp(-dir * 9.5, stop, t / a) : t < b ? stop : lerp(stop, dir * 9.5, (t - b) / 7); const face = going ? dir * 1.15 : PI * dir * .82; walk(st, id, x, Z, face, going ? dir * .8 : face, t, going);
 }
-export { showSpot, PLOT, MAILBOX, PLOTS, GATES, BAY, BAYS, bayX };
+export { SIGN as TEASIGN, showSpot, PLOT, MAILBOX, PLOTS, GATES, BAY, BAYS, bayX };
