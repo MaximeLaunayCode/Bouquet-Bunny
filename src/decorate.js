@@ -1,5 +1,5 @@
 // Decorating the shop: choosing, placing and moving furniture, wallpapers, floors and house colours. The rules are in decor.js, the models in furniture.js and house.js.
-import { PIECES, GOODS, SETS, TONES, WALLS, ROOM, half, inside, fits, freePlace, riders, sizeOf } from './decor.js';
+import { PIECES, GOODS, SETS, TONES, WALLS, ROOM, STOREY, UP, half, tall, inside, fits, freePlace, riders, sizeOf } from './decor.js';
 import { placeOf, ringFor, EIGHTH } from './scenes.js';
 import { byId } from './library.js';
 import { photo, seal } from './scrapbook.js';
@@ -12,9 +12,9 @@ export const ROOMTABS = [['furn', 'Furniture'], ['walls', 'Walls'], ['floor', 'F
 const PIC = { furn: 'f-', walls: 'w-', floor: 'g-', house: 'h-' }, PLAIN = ['wreath', 'cat', 'fern', 'monstera', 'bucket'], WORDS = { walls: ' wallpaper', floor: '', house: '' };
 const list = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
 
-// a: what main.js lends us. p: what plot.js lends us: {G, done, question, quiet, coin, opens, open: bring the tray back}.
+// a: what main.js lends us. p: what plot.js lends us: {G, home: the floor being decorated, done, question, quiet, coin, opens, open: bring the tray back}.
 export function createDecor(a, p) {
-  let sel = null, held = null, trying = null; const home = () => p.G().home, big = () => home().big;
+  let sel = null, held = null, trying = null; const home = () => p.home(), big = () => home().big;
   // The home as it is drawn: with the wallpaper, floor or colours that are being tried on.
   const shown = () => trying ? Object.assign(Object.create(home()), { [trying.set]: trying.id }) : home();
 
@@ -53,16 +53,16 @@ export function createDecor(a, p) {
     if (tab === 'furn') [...GOODS].sort((x, y) => !!H.spare[y] - !!H.spare[x]).forEach(id => add(id, PIECES[id].name, PIECES[id].level, PIECES[id].price, !!H.spare[id], H.spare[id])); else for (const id in SETS[tab]) { const [name, price, level] = SETS[tab][id]; add(id, name.replace(' house', ''), level, price, H.has(tab, id)); }
   }
   const tableFirst = id => PIECES[id].kind === 'top' && !home().items.some(o => PIECES[o.id].top);
-  function arrived(o) { choose(o); const P = placeOf(o, home().items); a.burst([P[0], P[1] + .6, P[2] + .3], GOLD, 10); a.snd.vase(); settled(); if (!a.store.get('told-cosy', 0)) { a.store.set('told-cosy', 1); a.toast('Cosier already. The cosier your shop, the sooner buyers come.', 4400); } }
+  function arrived(o) { choose(o); const up = home().big === UP, n = up && home().seats.length; const P = placeOf(o, home().items); a.burst([P[0], P[1] + .6, P[2] + .3], GOLD, 10); a.snd.vase(); settled(); if (up && PIECES[o.id].seats && !a.store.get('told-seat', 0)) { a.store.set('told-seat', 1); a.toast(`Every seat at a table is room for a guest. You can welcome ${n} now.`, 4400); } else if (!a.store.get('told-cosy', 0)) { a.store.set('told-cosy', 1); a.toast(home().big === UP ? 'Cosier already. The cosier your tea room, the bigger the tips.' : 'Cosier already. The cosier your shop, the sooner buyers come.', 4400); } }
   function pickCard(tab, id) {
     const G = p.G(), H = home(); if (tab === 'furn') {
       const q = PIECES[id], none = () => a.toast(tableFirst(id) ? 'It needs a tea table or a bookcase to stand on.' : q.kind === 'wall' ? 'The wall is full. Move something first.' : 'The room is full. Move or put something away first.', 3600); if (!H.spare[id] && q.level > G.level) return a.toast(`${q.name} opens at level ${q.level}.`);
       if (!freePlace(id, H.items, H.big)) return none(); if (H.spare[id]) return arrived(H.takeOut(id));
-      return p.question(`${q.name} for ${p.coin}${q.price}?`, G.coins >= q.price ? 'Buy it' : `You have ${G.coins}`, () => { const o = G.buyPiece(id); p.open(); if (o) arrived(o); }, G.coins < q.price, p.open);
+      return p.question(`${q.name} for ${p.coin}${q.price}?`, G.coins >= q.price ? 'Buy it' : `You have ${G.coins}`, () => { const o = G.buyPiece(id, H); p.open(); if (o) arrived(o); }, G.coins < q.price, p.open);
     }
-    const [name, price, level] = SETS[tab][id], likes = tab === 'walls' ? list(WALLS[id][3].map(f => byId[f].name.toLowerCase())) : ''; if (!H.has(tab, id) && level > G.level) return a.toast(`${name} opens at level ${level}.`); choose(null);
+    const [name, price, level] = SETS[tab][id], likes = tab === 'walls' && H.big !== UP ? list(WALLS[id][3].map(f => byId[f].name.toLowerCase())) : ''; if (!H.has(tab, id) && level > G.level) return a.toast(`${name} opens at level ${level}.`); choose(null);
     if (H.has(tab, id)) { if (H[tab] === id) return; H[tab] = id; a.snd.place(3); settled(); if (likes) a.toast(`These flowers sell for more here: ${likes}.`, 4200); return; }
-    trying = { set: tab, id }; p.question(`${name}${WORDS[tab]} for ${p.coin}${price}?${likes ? `<small>With it, these sell for more: ${likes}.</small>` : ''}`, G.coins >= price ? 'Buy it' : `You have ${G.coins}`, () => { trying = null; if (G.buyLook(tab, id)) { H[tab] = id; a.snd.vase(); settled(); } p.open(); }, G.coins < price, () => { trying = null; p.open(); });
+    trying = { set: tab, id }; p.question(`${name}${WORDS[tab]} for ${p.coin}${price}?${likes ? `<small>With it, these sell for more: ${likes}.</small>` : ''}`, G.coins >= price ? 'Buy it' : `You have ${G.coins}`, () => { trying = null; if (G.buyLook(tab, id, H)) { H[tab] = id; a.snd.vase(); settled(); } p.open(); }, G.coins < price, () => { trying = null; p.open(); });
   }
 
   /* ---------- on screen ---------- */
@@ -72,6 +72,6 @@ export function createDecor(a, p) {
     const z = sizeOf(sel, big()), P = placeOf(sel, home().items), q = xform(VP, [P[0], P[1] + Math.min(z.h, 2.6) + .1, P[2]]), W = t.offsetWidth / 2 + 12; t.style.translate = `${clamp((q[0] * .5 + .5) * innerWidth, W, innerWidth - W).toFixed(1)}px ${Math.max(100, (.5 - q[1] * .5) * innerHeight - 34).toFixed(1)}px`;
   }
   function key(k) { const d = { arrowleft: [-.1, 0], arrowright: [.1, 0], arrowup: [0, -.1], arrowdown: [0, .1] }[k]; if (!sel) return false; if (k === 'escape') { choose(null); return true; } if (k === 'r' && !$('pTurn').hidden) { turnIt(); return true; } if (k === 'delete' || k === 'backspace') { away(); return true; } if (!d) return false; const w = PIECES[sel.id].kind === 'wall', kids = riders(sel, home().items).map(c => [c, c.x - sel.x, c.z - sel.z]), o = inside(w ? { ...sel, x: sel.x + d[0], y: sel.y - d[1] } : { ...sel, x: sel.x + d[0], z: sel.z + d[1] }, big()); if (fits(o, home().items.filter(i => i !== sel), big())) { Object.assign(sel, o); for (const [c, x, z] of kids) { c.x = sel.x + x; c.z = sel.z + z; } settled(); } return true; }
-  const inRoom = ray => { const q = hit(ray, 2, ROOM.front); return abs(q[0]) < half(big()) && q[1] > ROOM.y && q[1] < ROOM.y + ROOM.h; };
+  const inRoom = (ray, room) => { const q = hit(ray, 2, ROOM.front), y = q[1] - (room.big === UP ? STOREY : 0); return abs(q[0]) < half(room.big) && y > ROOM.y && y < ROOM.y + tall(room.big); };
   return { shown, bench, pickCard, grab, carry, drop, tap, draw, key, hearts, inRoom, over: r => !!find(r), held: () => sel && { o: sel, ok: !held?.on || held.ok, up: held?.on ? held.up : 0 }, enter() { hearts(); choose(null); }, leave() { if (held) drop(false, true); trying = null; choose(null); }  };
 }

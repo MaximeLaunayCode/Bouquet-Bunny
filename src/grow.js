@@ -5,7 +5,7 @@ const MIN = 60000;
 // species, level that unlocks it, minutes to bloom
 const LIST = [['daisy', 1, .5], ['eucalyptus', 1, 1], ['tulip', 1, 1.5], ['lavender', 2, 3], ['gypsophila', 2, 4], ['ranunculus', 3, 6], ['fern', 3, 5], ['cosmos', 4, 9], ['aster', 4, 12], ['rose', 5, 20], ['olive', 5, 12], ['sunflower', 6, 30], ['forgetmenot', 6, 18], ['poppy', 7, 28], ['gerbera', 7, 36], ['ruscus', 7, 20], ['peony', 8, 60], ['berries', 8, 45], ['anemone', 9, 75], ['willow', 9, 40], ['lily', 10, 90], ['delphinium', 10, 100], ['dahlia', 11, 120], ['wheat', 11, 60], ['hydrangea', 12, 180], ['bunnytail', 12, 90], ['pampas', 13, 150], ['zantedeschia', 13, 240], ['cotton', 14, 200], ['protea', 14, 300], ['monstera', 15, 240], ['lotus', 15, 300], ['blossom', 16, 420], ['orchid', 17, 480]];
 import { FOLK, folkById } from './folk.js';
-import { Home, PIECES, SETS, TASTE, HURRY, freePlace } from './decor.js';
+import { Home, PIECES, SETS, TASTE, HURRY, freePlace, drawnUp } from './decor.js';
 export const SEEDS = LIST.map(([id, level, min]) => { const value = Math.round(2 + 1.3 * Math.sqrt(min)); return { id, level, time: min * MIN, value, cost: id === 'daisy' ? 0 : value }; });
 export const seedOf = Object.fromEntries(SEEDS.map(s => [s.id, s]));
 
@@ -34,14 +34,20 @@ export const need = level => Math.round(14 + 12 * level ** 1.75);  // experience
 // Letters. How many requests can wait at once, how long the post takes, and how many bouquets make a friend.
 export const OPEN = level => level < 6 ? 3 : 4, POST = [60000, 240000], HEARTS = [1, 3, 6, 10, 15], TIP = .15;
 
+// The tea room upstairs. Whoever buys a bouquet stays for tea if a seat is free, waits as long as it takes for a pot, and leaves a tip.
+// Three stems of one flower make a pot. Every neighbour has a favourite: it doubles the tip and counts half as much as a bouquet towards friendship.
+export const TEA = { level: 8, price: 900, stems: 3, cups: 6, drink: [2 * MIN, 5 * MIN], first: 25000, stairs: 10000, cosy: .5, cake: .25, friend: .5 };
+export const TEAS = { daisy: ['Daisy tea', 'lou'], eucalyptus: ['Eucalyptus tea'], lavender: ['Lavender tea', 'ines'], rose: ['Rose tea', 'nora'], sunflower: ['Sunflower tea', 'mina'], peony: ['Peony tea', 'papaya'], berries: ['Berry tea', 'theo'], lotus: ['Lotus tea'], blossom: ['Cherry blossom tea'] };
+export const tipOf = id => 3 + seedOf[id].value * .8;
+
 export class Garden {
   constructor(data, rnd = Math.random) {
     this.rnd = rnd; const d = data || {};
-    Object.assign(this, { coins: 10, xp: 0, level: 1, open: KINDS.pot.free, beds: KINDS.bed.free, hung: KINDS.basket.free, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0, home: null }, d); this.home = new Home(this.home, this.places > SMALL); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null); this.shop.forEach((s, i) => { if (s && !folkById[s.who]) s.who = WHO[i % WHO.length]; });
+    Object.assign(this, { coins: 10, xp: 0, level: 1, open: KINDS.pot.free, beds: KINDS.bed.free, hung: KINDS.basket.free, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0, home: null, tea: { pot: null, guests: [] } }, d); this.home = new Home(this.home, this.places > SMALL); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null); this.shop.forEach((s, i) => { if (s && !folkById[s.who]) s.who = WHO[i % WHO.length]; });
     this.pots = Array.from({ length: PLOTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; });
     for (const id in GONE) { if (this.own.includes(id)) { this.own = this.own.filter(o => o !== id); this.coins += GONE[id]; } for (const l of this.letters) if (l.gift === id) l.gift = null; }
     delete this.orders; this.letters = this.letters.filter(l => folkById[l.who] && (l.want || []).every(w => !w.id || seedOf[w.id])); if (!this.letter(this.pin)) this.pin = 0; const now = Date.now();
-    if (!this.letters.length && !this.given) { this.send({ kind: 'ask', who: 'nora', text: folkById.nora.asks[0], want: [{ id: 'daisy', k: 3 }], base: 6, pay: 14, at: now }); this.restock(now, [25000, 80000]); } this.restock(now);
+    if (!this.letters.length && !this.given) { this.send({ kind: 'ask', who: 'nora', text: folkById.nora.asks[0], want: [{ id: 'daisy', k: 3 }], base: 6, pay: 14, at: now }); this.restock(now, [25000, 80000]); } this.restock(now); this.tea.guests = this.tea.guests.filter(g => folkById[g.who]); if (this.tea.pot && !TEAS[this.tea.pot.id]) this.tea.pot = null; this.seat(); this.host(now);
   }
   save() { const { rnd, aside, ...d } = this; return d; }
 
@@ -87,19 +93,47 @@ export class Garden {
   price(items) { const w = this.worth(items), kinds = new Set(this.stems(items).map(i => i.id)).size; return w ? Math.round(w * (1.2 + .04 * Math.min(6, kinds - 1)) * (1 + TASTE * this.flattered(items))) + 2 : 0; }
   flattered(items) { const l = this.stems(items); return l.length ? l.filter(i => this.home.likes(i.id)).length / l.length : 0; } // the share of its flowers that suit the wallpaper
   display(k, b, now = Date.now()) {
-    if (k < 0 || k >= this.places || this.shop[k] || this.stems(b.items).length < LEAST) return null; const price = this.price(b.items), wait = this.sold || this.shop.some(Boolean) ? Math.min(25, 1.5 + price * .09) * (.7 + this.rnd() * .6) * (1 - HURRY * this.home.cosy) * MIN : FIRST_SALE, busy = this.shop.map(s => s?.who), free = WHO.filter(w => !busy.includes(w)), l = free.length ? free : WHO; // with seven bouquets out, somebody buys two
+    if (k < 0 || k >= this.places || this.shop[k] || this.stems(b.items).length < LEAST) return null; const price = this.price(b.items), wait = this.sold || this.shop.some(Boolean) ? Math.min(25, 1.5 + price * .09) * (.7 + this.rnd() * .6) * (1 - HURRY * this.home.cosy) * MIN : FIRST_SALE, busy = this.shop.map(s => s?.who), free = WHO.filter(w => !busy.includes(w)), calm = free.filter(w => !this.tea.guests.some(g => g.who === w)), l = calm.length ? calm : free.length ? free : WHO; // with seven bouquets out, somebody buys two
     this.spend(b.items); return this.shop[k] = { b, price, at: now, end: now + wait, who: l[Math.floor(this.rnd() * l.length)] };
   }
   bought(k, now = Date.now()) { return !!this.shop[k] && this.shop[k].end <= now; }
   boughtCount(now) { return this.shop.filter((s, k) => this.bought(k, now)).length; }
-  collect(k, now) { if (!this.bought(k, now)) return null; const s = this.shop[k]; this.shop[k] = null; this.sold++; this.coins += s.price; return { ...s, levels: this.learn(Math.ceil(s.price / 3)) }; }
+  collect(k, now) { this.host(now); if (!this.bought(k, now)) return null; const s = this.shop[k]; this.shop[k] = null; this.sold++; this.coins += s.price; return { ...s, levels: this.learn(Math.ceil(s.price / 3)) }; }
   takeBack(k, now) { const s = this.shop[k]; if (!s || this.bought(k, now)) return null; this.shop[k] = null; for (const i of this.stems(s.b.items)) this.have[i.id + ':' + i.c] = (this.have[i.id + ':' + i.c] || 0) + 1; return s; }
   spotPrice() { return this.places < SPOTS ? SPOT_PRICE[this.places - FREE_SPOTS] : null; }
   widens() { return this.places >= SMALL && !this.home.big; } // the small shelves are all in use: the next place needs a bigger shop
   buySpot() { const c = this.spotPrice(); if (c == null || this.coins < c || (this.widens() && this.level < WIDER)) return false; if (this.widens()) this.aside = this.home.widen(); this.coins -= c; this.places++; return true; }
   // Furniture is bought piece by piece, wallpapers, floors and house colours once. Returns the piece in its new place.
-  buyPiece(id) { const p = PIECES[id]; if (!p || p.stay || p.level > this.level || this.coins < p.price) return null; const o = freePlace(id, this.home.items, this.home.big); if (!o) return null; this.coins -= p.price; return this.home.add(o); }
-  buyLook(set, id) { const [, price, level] = SETS[set][id]; if (this.home.has(set, id) || level > this.level || this.coins < price) return false; this.coins -= price; this.home.own.push(set + ':' + id); return true; }
+  buyPiece(id, home = this.home) { const p = PIECES[id]; if (!p || p.stay || p.level > this.level || this.coins < p.price) return null; const o = drawnUp(id, home.items, home.big) || freePlace(id, home.items, home.big); if (!o) return null; this.coins -= p.price; return home.add(o); }
+  buyLook(set, id, home = this.home) { const [, price, level] = SETS[set][id]; if (home.has(set, id) || level > this.level || this.coins < price) return false; this.coins -= price; home.own.push(set + ':' + id); return true; }
+  /* the tea room. A guest: {who, at, end: when the cup is empty, 0 while waiting for tea, tip, tea, fan}. Guests sit in the order of the seats, and their tips wait there. */
+  upstairs() { return !!this.home.up; }
+  openTea(now = Date.now()) {
+    if (this.upstairs() || !this.home.big || this.level < TEA.level || this.coins < TEA.price) return false; this.coins -= TEA.price; this.home.build();
+    this.shop.forEach((s, k) => { if (this.bought(k, now)) s.tea = true; }); this.tea.guests.push({ who: 'lou', at: now, end: 0, seat: 0, first: true }); return true; // Lou is the first guest
+  }
+  // Everything that happened up to now: buyers who came up, and those who got their tea.
+  host(now = Date.now()) {
+    if (!this.upstairs()) return; const seats = this.home.up.seats.length, sales = this.shop.filter((s, k) => this.bought(k, now) && !s.tea).sort((a, b) => a.end - b.end), { guests } = this.tea;
+    for (const s of sales) { s.tea = true; const seat = [...Array(seats).keys()].find(i => !guests.some(g => g.seat === i)); if (seat == null || guests.some(g => g.who === s.who)) continue; const g = { who: s.who, at: s.end + TEA.stairs, end: 0, seat }; guests.push(g); this.pour(g, g.at); }
+  }
+  pour(g, now) { // tea that was ready is poured on arrival
+    const { pot } = this.tea; if (g.end || !pot) return false; const fan = TEAS[pot.id][1] === g.who, room = this.home.up, cake = room.seats[g.seat]?.cake;
+    Object.assign(g, { tea: pot.id, fan, tip: Math.round(tipOf(pot.id) * (fan ? 2 : 1) * (1 + TEA.cosy * room.cosy + (cake ? TEA.cake : 0))), end: Math.max(g.at, now) + (g.first ? TEA.first : TEA.drink[0] + this.rnd() * (TEA.drink[1] - TEA.drink[0])) }); if (!--pot.cups) this.tea.pot = null; return true;
+  }
+  free(id, items = []) { return Object.keys(this.have).filter(k => k.split(':')[0] === id).reduce((n, k) => n + Math.max(0, this.stock(id, +k.split(':')[1], items)), 0); } // how many stems of a flower are free, in any colour. items: the bouquet being made
+  brew(id, items = [], now = Date.now()) {
+    if (!this.upstairs() || !TEAS[id] || this.free(id, items) < TEA.stems) return false; this.host(now);
+    for (let n = 0; n < TEA.stems; n++) { const k = Object.keys(this.have).filter(k => k.split(':')[0] === id).sort((a, b) => this.stock(id, +b.split(':')[1], items) - this.stock(id, +a.split(':')[1], items))[0]; if (!--this.have[k]) delete this.have[k]; }
+    this.tea.pot = { id, cups: TEA.cups }; for (const g of [...this.tea.guests].sort((a, b) => a.at - b.at)) this.pour(g, now); return true;
+  }
+  thirsty() { return this.tea.guests.filter(g => !g.end).length; }
+  tipped(g, now = Date.now()) { return !!g.end && g.end <= now; }
+  tipCount(now) { return this.tea.guests.filter(g => this.tipped(g, now)).length; }
+  takeTip(g, now) { if (!this.tea.guests.includes(g) || !this.tipped(g, now)) return null; this.tea.guests.splice(this.tea.guests.indexOf(g), 1); return this.thankful(g); }
+  thankful(g) { const before = this.hearts(g.who); this.coins += g.tip; if (g.fan) this.friends[g.who] = (this.friends[g.who] || 0) + TEA.friend; const heart = this.hearts(g.who) > before; if (heart) this.beams++; return { ...g, heart, levels: this.learn(Math.ceil(g.tip / 3)) }; }
+  // The furniture moved: guests take the seats that are there. Whoever has none left goes home, and pays for the tea they had.
+  seat() { if (!this.upstairs()) return; const n = this.home.up.seats.length, l = this.tea.guests; for (const g of [...l].filter(g => !(g.seat < n))) { const i = [...Array(n).keys()].find(i => !l.some(o => o.seat === i)); if (i != null) g.seat = i; else { l.splice(l.indexOf(g), 1); if (g.end) this.thankful(g); } } }
   spend(items) { for (const i of this.stems(items)) { const k = i.id + ':' + i.c; this.have[k] = Math.max(0, (this.have[k] || 0) - 1); if (!this.have[k]) delete this.have[k]; } }
   learn(xp) { const up = []; this.xp += xp; while (this.xp >= need(this.level)) { this.xp -= need(this.level); this.level++; this.beams += BEAMS_PER_LEVEL; up.push(this.level); } return up; }
 

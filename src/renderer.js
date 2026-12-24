@@ -98,7 +98,7 @@ export class Renderer {
   }
   free(T) { const gl = this.gl; T.tex.forEach(t => gl.deleteTexture(t)); T.fb.forEach(t => gl.deleteFramebuffer(t)); T.rb.forEach(t => gl.deleteRenderbuffer(t)); }
   camera(eye, at, fov, asp, shift = [0, 0]) {
-    const P = perspective(fov, asp, 1, 40); P[8] = shift[0]; P[9] = shift[1]; const V = lookAt(eye, at), VP = mmul(P, V);
+    const D = Math.hypot(...sub(eye, at)), P = perspective(fov, asp, Math.max(1, D - 38), Math.max(40, D + 14)); P[8] = shift[0]; P[9] = shift[1]; const V = lookAt(eye, at), VP = mmul(P, V);
     this.cam = { P, V, VP, IP: invert(P), IVP: invert(VP), eye };
   }
   ray(nx, ny) { const a = xform(this.cam.IVP, [nx, ny, -1]), b = xform(this.cam.IVP, [nx, ny, 1]); return { o: a, d: norm(sub(b, a)) }; }
