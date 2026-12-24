@@ -32,7 +32,7 @@ export function buildVase(R, v) {
   // The same outline drawn finely, for the ribbon. The heights above were widened by one step, which is taken back here, then smoothed.
   const at = y => { const k = Math.max(0, y * 24), i = Math.floor(k); return lerp(out[i] || 0, out[i + 1] || out[i] || 0, k - i); }, snug = y => Math.min(at(y - 1 / 24), at(y), at(y + 1 / 24)), outer = y => [-2, -1, 0, 1, 2].reduce((n, k) => n + snug(y + k * .025), 0) / 5;
   R.addModel('v:' + v.id, [m.pack(), make(v.id, v.build, .6, 0), make(v.id, v.build, .34, v.glass ? 0 : .6)]);
-  R.addModel('r:' + v.id, [make('r', (b, r) => bow(b, r, v.neck[0], v.neck[1], outer), 1, .5)]);
+  const tie = q => make('r', (b, r) => bow(b, r, v.neck[0], v.neck[1], outer), q, .5), near = tie(1); R.addModel('r:' + v.id, [near, near, tie(.5)]);
 }
 export function buildProps(R) {
   R.addModel('planter', [make('planter', planter, 1, .5), make('planter', planter, .6, 0)]);

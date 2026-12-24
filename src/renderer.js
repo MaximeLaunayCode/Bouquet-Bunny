@@ -45,7 +45,8 @@ export class Renderer {
   // lods: packed meshes from fine to coarse
   addModel(id, lods) {
     const gl = this.gl; this.dropModel(id);
-    const inst = gl.createBuffer(), L = lods.map(m => {
+    const inst = gl.createBuffer(), L = []; lods.forEach((m, j) => {
+      if (j && m === lods[j - 1]) return L.push(L[j - 1]); // the same mesh twice needs no second copy
       const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 28, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 16);
@@ -54,7 +55,7 @@ export class Renderer {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, inst);
       for (let i = 0; i < 8; i++) { gl.enableVertexAttribArray(5 + i); gl.vertexAttribPointer(5 + i, 4, gl.FLOAT, false, 128, i * 16); gl.vertexAttribDivisor(5 + i, 1); }
-      gl.bindVertexArray(null); return { vao, vb, ib, n: m.n, type: m.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+      gl.bindVertexArray(null); L.push({ vao, vb, ib, n: m.n, type: m.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     });
     this.models.set(id, { inst, L, cap: 0 });
   }

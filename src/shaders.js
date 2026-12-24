@@ -177,7 +177,8 @@ void main(){
   c+=pow(1.-NV,3.)*vec3(.19,.132,.102)*(.6+sky); c*=mix(vec3(1.),mix(vec3(.79,.705,.766),vec3(.87,.785,.755),uDapple),shade); c+=vec3(.074,.042,.032)*(1.-sky);
   if(uDapple>.01){ vec2 q=vP.xz-uSun.xz/uSun.y*vP.y+vP.xy*.12; float d=vn(q*.9+uTime*.02)*.62+vn(q*2.6-uTime*.03)*.38; d=smoothstep(.47,.60,d)*(1.-shade)*(.35+.65*clamp(nl*1.6,0.,1.)); c*=mix(vec3(1.),mix(vec3(.93,.895,.90),vec3(1.15,1.09,.95),d),uDapple); } // sun through leaves
   c*=mix(vec3(.74,.62,.68),vec3(1.),mix(ao,1.,.25)); c-=max(c-.9,0.)*.44; c*=uLight;
-  if(pat==27&&tr>.5) c=mix(c,al*vec3(1.08,1.03,.96),.62+.3*uNight); // a lit room behind glass
+  if(pat==27&&tr>.5) c=mix(c,al*vec3(1.08,1.03,.96),.62-.42*uNight); // wallpaper stays bright inside a room, and leaves the evening to the lamps
+  else if(pat==27&&tr>.2) c=mix(al,al*uRoom,.9)*1.04; // the garden seen through a window
   vec3 ld=uLampP.xyz-vP; float l2=dot(ld,ld); c+=al*uLampC*(clamp(dot(N,normalize(ld))*.7+.4,0.,1.))/(.9+l2)*mix(ao,1.,.3);
   c+=vI.x*(vec3(.09,.072,.054)+vec3(.30,.24,.18)*pow(1.-NV,2.6));
   c=pow(clamp(c,0.,1.4),vec3(2.2))+em; if(!(c.r>=0.&&c.g>=0.&&c.b>=0.)) c=al*al*.6;
@@ -249,7 +250,7 @@ void main(){ vec2 q=(uv-vec2(.02,1.1))*vec2(uRes.x/uRes.y,1.); float a=atan(q.x,
 
 const AO_FS = HEAD + `in vec2 uvq; out vec4 o; uniform sampler2D uDepth; uniform mat4 uP,uIP; uniform vec2 uPix;
 vec3 pos(vec2 q){ q=(floor(q/uPix+.001)+.5)*uPix; q=clamp(q,uPix*.5,1.-uPix*.5); float d=textureLod(uDepth,q,0.).r; vec4 p=uIP*vec4(vec3(q,d)*2.-1.,1.); return p.xyz/p.w; }
-void main(){ vec2 uv=(floor(uvq/uPix+.001)+.5)*uPix; vec3 p=pos(uv); if(p.z<-30.){ o=vec4(1); return; }
+void main(){ vec2 uv=(floor(uvq/uPix+.001)+.5)*uPix; vec3 p=pos(uv); if(p.z<-38.){ o=vec4(1); return; }
   vec3 r=pos(uv+vec2(uPix.x,0)),l=pos(uv-vec2(uPix.x,0)),t=pos(uv+vec2(0,uPix.y)),b=pos(uv-vec2(0,uPix.y));
   vec3 dx=abs(r.z-p.z)<abs(l.z-p.z)?r-p:p-l, dy=abs(t.z-p.z)<abs(b.z-p.z)?t-p:p-b; vec3 n=normalize(cross(dx,dy));
   float a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), s=0.; const float R=.42; vec2 pr=vec2(uP[0][0],uP[1][1])*.5*R/-p.z;

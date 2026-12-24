@@ -19,7 +19,7 @@ export function kit(m, r) {
   const rand = () => r();
   // point(u, v) -> [position, colour, brightness]. shine: 0 petals and leaves, .39 ribbon, .85 ceramic
   function grid(w, h, point, pat = PAT.paint, shine = 0) {
-    const first = point(.5, .5)[1], start = m.P.length / 3, q = m.q, nu = max(4, Math.round(w * q)), nv = max(h > 1 ? 3 : 1, Math.round(h * q)), k = [];
+    const first = point(.5, .5)[1], start = m.P.length / 3, q = m.q, far = q < .4, nu = max(!far || w > 7 ? 4 : w > 4 ? 3 : 2, Math.round(w * q)), nv = max(h < 2 ? 1 : far && h <= 5 ? 2 : 3, Math.round(h * q)), k = [];
     m.set({ pat, tr: 0, ro: shine, tint: first.w ? 1 : 0 });
     m.grid(nu, nv, (u, v) => point(u, v)[0], (u, v) => { const [, c, b = 1] = point(u, v); k.push(b); return c.w || raw(c); });
     k.forEach((b, i) => { m.U[(start + i) * 2] = b / 1.5; });
