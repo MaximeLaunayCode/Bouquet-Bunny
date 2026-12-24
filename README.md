@@ -58,6 +58,7 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 | `src/greenhouse.js` | The greenhouse: its three places, the bins and baskets, and where everything grows |
 | `src/sets.js`, `scenes.js` | Garden things, and how all places and the neighbours are framed, lit and moved |
 | `src/neighbours.js` | The neighbours' bodies, faces and scarves |
+| `src/walking.js` | How the neighbours walk, turn, carry and sit, each in their own way |
 | `src/extras.js` | The candle, tea, picks and other extras |
 | `src/soft.js` | Smooth rounded shapes, shared by the neighbours and the extras |
 | `src/folk.js` | Who the neighbours are and what they write |

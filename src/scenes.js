@@ -6,7 +6,8 @@ import { furniture, ring, GROWN, CUPS } from './furniture.js';
 import { teaSign, POT, DOOR, SIGN } from './tea.js';
 import { atticWalls, atticShell, atticRoof, lights, wrapped, LIKE, FOOT, TOP, SPOT } from './attic.js';
 import { PIECES, ROOM, STOREY, UP, ATTIC, floorOf, half, sizeOf, under, showSpot, way, walkway } from './decor.js';
-import { critter } from './neighbours.js';
+import { critter, arm, leg } from './neighbours.js';
+import { figure, trip, line, spotOn, leads, gap, toward, paceOf, PACE, SLOWEST, TALL } from './walking.js';
 import { FOLK } from './folk.js';
 import { Bouquet } from './bouquet.js';
 import { RIBBONS } from './recipes.js';
@@ -21,9 +22,8 @@ let ready = false;
 // Paint the walls' pictures and build the big models, once, on the first visit.
 export async function prepare(R, room, logo) { if (ready) return; await document.fonts?.load('600 40px Fraunces').catch(() => { }); if (ready) return; ready = true; R.setTex = R.picture(paintSetTexture(room, logo)); build(R, 'greenhouse', greenhouse, 7); Object.entries({ firstThings, moreThings, binCorner, binsClosed, pottingCorner, cornerClosed }).forEach(([id, f], i) => build(R, id, f, 7 + i)); for (const pale of ['', '~']) { [0, 1, 2].forEach(n => { build(R, 'bin' + n + pale, soilBin(n, !!pale), 4 + n); build(R, 'shelf' + n + pale, shelf(n, !!pale), 8); }); build(R, 'basket' + pale, basket(!!pale), 6); } }
 const build = (R, id, f, seed, q = 1, dim = 0) => { if (R.models.has(id)) return; const make = q => { const m = new Mesh(q); f(m, rng(seed)); return m.pack(); }, m = make(q); R.addModel(id, dim ? [m, m, make(dim)] : [m]); }; // dim: the detail its shadow is drawn with
-let hugs = null; // whose carrying arms are ready: they are built just after the shop opens, one neighbour at a time
 // home: how the shop looks now, from decor.js. Whatever it needs is built the first time it is seen.
-export function prepareShop(R, home) { build(R, 'street', street, 7, 1, .45); build(R, 'coins', coins, 2); dress(R, home); for (const f of FOLK) for (const part of ['head', 'body']) build(R, part + ':' + f.id, critter(f, .036, part), 3, .62); if (!hugs) { hugs = new Set(); FOLK.forEach((f, i) => setTimeout(() => { build(R, 'hold:' + f.id, critter(f, .036, 'body', true), 3, .62); hugs.add(f.id); }, 150 + i * 90)); } }
+export function prepareShop(R, home) { build(R, 'street', street, 7, 1, .45); build(R, 'coins', coins, 2); dress(R, home); for (const f of FOLK) for (const part of ['head', 'body']) build(R, part + ':' + f.id, critter(f, .036, part), 3, .62); build(R, 'arm', arm, 3, .62); build(R, 'leg', leg, 3, .62); }
 export const isReady = () => ready;
 const size = home => '~' + +home.big, model = (o, home) => 'f:' + o.id + (PIECES[o.id].stay ? '~' + +!!home.big : '') + (o.id === 'rolls' ? home.papers.join('+') : '') + ':' + (o.s || 0);
 export function dress(R, home, house = home.house) {
@@ -113,51 +113,58 @@ const shown = new WeakMap();
 export function showpiece(b, vase, paper) {
   let o = shown.get(b); if (o) return o; const seen = b; const { wrap } = b; if (wrap) { paper(wrap); b = { ...b, vase: LIKE, rb: null, items: b.items.filter(i => !byId[i.id]?.table) }; } vase(b.vase); const B = new Bouquet(); B.load(b, true); const rb = RIBBONS.find(r => r[0] === b.rb && r[2]); B.ribbon = rb ? lin(rb[2]) : null; B.settle(40); B.pop = 1; let hi = B.rimY, wd = .9; for (const i of B.items) { hi = max(hi, i.p[1] + i.s.r); wd = max(wd, Math.hypot(i.p[0], i.p[2]) + i.s.r * .8); }
   const girth = wrap ? FOOT : max(...B.vase.wall), batches = B.batches(), skirt = B.skirt(); if (wrap) { batches.splice(batches.findIndex(x => x.id === 'v:' + LIKE), 1, { id: 'wrap:' + wrap, data: PAPER1, n: 1 }); skirt.bow = [0, 0, 0, 0]; } // held: its size in a neighbour's arms, as wide as the hug
-  o = { size: min(DISPLAY, 2.02 / hi, .98 / wd), girth, held: min(.31 / girth, 1.7 / hi), g: { yaw: .2, batches, rimY: B.rimY, ...skirt, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], blooms: { ...B.blooms() } } }; shown.set(seen, o); return o;
+  o = { size: min(DISPLAY, 2.02 / hi, .98 / wd), girth, wide: wd, held: min(.31 / girth, 1.7 / hi), g: { yaw: .2, batches, rimY: B.rimY, ...skirt, rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], blooms: { ...B.blooms() } } }; shown.set(seen, o); return o;
 }
 const PAPER1 = new Float32Array(STRIDE); put(PAPER1, 0, upright([0, 0, 0], WHITE, { glow: .2 }));
 // The papers are built when they are first needed. The bouquet on the wrapping table: where it stands.
 export const needPaper = (R, id) => build(R, 'wrap:' + id, wrapped(id), 3, 1, .5);
 export const benchSpot = (room, dy) => { const o = room.items.find(o => o.id === 'wrapping'); return [o.x + SPOT[0], dy + ROOM.y + TOP, o.z + SPOT[1]]; };
-export const COME = 9, GO = 10; // seconds a buyer takes to walk up, and to leave
-const TALL = 1.12, turned = (x, y, z, twist) => upright([x, y, z], WHITE, { twist: -twist, scale: TALL }), sway = (t, going) => going ? sin(t * 7) * .07 : sin(t * 1.3) * .05, hop = (t, going) => going ? abs(sin(t * 7)) * .09 : 0;
-// face: where the feet point; look: where the head turns.
-const walk = (st, id, x, z, face, look, t, going, hold, up = 0) => { const y = up + hop(t, going), s = sway(t, going); st.add((hold && hugs?.has(id) ? 'hold:' : 'body:') + id, turned(x, y, z, face + s)); st.add('head:' + id, turned(x, y, z, look + s * .6)); };
-// The way in from the street to the shelf: past the buckets, over the doorstep, and as near as the furniture allows. Points on the floor, and how far along each lies.
+export const COME = 12, GO = 12.5; // the most seconds a buyer takes to walk up, and to leave
+const FUR = Object.fromEntries(FOLK.map(f => [f.id, lin(f.f)])), STOP = 1.5, OFF = 1.7; // STOP: how long before the sale they stand at the shelf, OFF: how long after it they set off
+const walk = (st, id, x, y, z, o) => figure(st, id, FUR[id], { at: [x, y, z], ...o });
+const rate = (f, t) => gap(f(t - .05), f(t + .05)) / .1;
+// The way in from the street to the shelf: past the buckets, over the doorstep, and as near as the furniture allows. A line on the floor.
 const paths = new WeakMap();
 function pathTo(k, home) {
   let c = paths.get(home); const key = home.big + home.items.map(o => [o.id, o.x, o.z, o.r].join()).join(); if (c?.key !== key) paths.set(home, c = { key }); if (c[k]) return c[k];
   const P = showSpot(k, home.items, home.big).at, from = P[0] > 0 || (P[0] === 0 && k > 2) ? 1 : -1, door = max(-1.1, min(1.1, P[0] * .6)), A = [door, 1.35], goal = [P[0], max(P[2] + 1.02, ROOM.back + 1.3)], u = goal[1] < A[1] ? way(home.items, home.big, A, goal) : 0, end = [lerp(A[0], goal[0], u), lerp(A[1], goal[1], u)];
-  const line = [[from * 10.5, 3.7], [door + from * .9, 3.45], [door, 2.7], A, end], pts = []; for (let i = 0; i < line.length - 1; i++) for (let j = 0; j < 12; j++) { const t = j / 12, [a, b, d, e] = [line[max(0, i - 1)], line[i], line[i + 1], line[min(line.length - 1, i + 2)]]; pts.push([0, 1].map(n => .5 * (2 * b[n] + (d[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * d[n] - e[n]) * t * t + (3 * b[n] - a[n] - 3 * d[n] + e[n]) * t ** 3))); } pts.push(end);
-  const at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c[k] = { pts, at, P, look: Math.atan2(P[0] - end[0], P[2] - end[1]) };
+  const via = [[from * 10.5, 3.7], [door + from * .9, 3.45], [door, 2.7], A, end], pts = []; for (let i = 0; i < via.length - 1; i++) for (let j = 0; j < 12; j++) { const t = j / 12, [a, b, d, e] = [via[max(0, i - 1)], via[i], via[i + 1], via[min(via.length - 1, i + 2)]]; pts.push([0, 1].map(n => .5 * (2 * b[n] + (d[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * d[n] - e[n]) * t * t + (3 * b[n] - a[n] - 3 * d[n] + e[n]) * t ** 3))); } pts.push(end);
+  return c[k] = { ...line(pts), P, from, look: Math.atan2(P[0] - end[0], P[2] - end[1]) };
 }
-function along(p, u) { const d = u * p.at[p.at.length - 1]; let i = 1; while (i < p.at.length - 1 && p.at[i] < d) i++; const a = p.pts[i - 1], b = p.pts[i], t = min(1, max(0, (d - p.at[i - 1]) / (p.at[i] - p.at[i - 1] || 1))), n = p.pts[max(0, i - 2)], z = p.pts[min(p.pts.length - 1, i + 1)]; return { x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), dir: Math.atan2(z[0] - n[0], z[1] - n[1]) }; }
-const toward = (a, b, t) => a + Math.atan2(sin(b - a), cos(b - a)) * t, step = z => ROOM.y * smooth(1.95, 1.55, z); // turning the short way round, and up over the doorstep
+const step = z => ROOM.y * smooth(1.95, 1.55, z), skip = z => .09 * sin(PI * max(0, min(1, (2.05 - z) / .6))); // up over the doorstep, with a little hop
 // The buyer of place k, t seconds after the sale (negative: on the way), and o, the bouquet from showpiece(). Returns the bouquet's place, size and turn while it is carried off.
 export function buyer(st, k, who, t, o, home) {
-  if (t < -COME || t > GO) return null; const path = pathTo(k, home), P = path.P;
-  if (t < 0) { const u = min(1, (t + COME) / (COME - 1.6)), q = along(path, 1 - (1 - u) * (1 - u * .35)), face = toward(q.dir, path.look, smooth(-1.9, -1.2, t)); walk(st, who, q.x, q.z, face, face, t, u < 1, false, step(q.z)); return null; }
-  const wait = 1.3, u = max(0, (t - wait) / (GO - wait)), going = u > 0, q = along(path, 1 - (u * u * .4 + u * .6)), about = smooth(.5, 1.5, t), away = q.dir + PI, face = toward(toward(path.look, 0, about), away, smooth(0, .06, u)), up = step(q.z); walk(st, who, q.x, q.z, face, toward(face, 0, .55 * smooth(.1, .3, u)), t, going, true, up);
-  // carried on both paws at chest height, beside the face, which looks out at the visitor
-  const lift = smooth(0, .8, t), a = face + sway(t, going), d = .23 * TALL + o.girth * o.held; return { at: [lerp(P[0], q.x + sin(a) * d, lift), lerp(P[1], .32 + up + hop(t, going), lift) + sin(lift * PI) * .3, lerp(P[2], q.z + cos(a) * d, lift)], size: lerp(o.size, o.held, lift), yaw: o.g.yaw + a * lift };
+  const path = pathTo(k, home), { P, L } = path, v = PACE * paceOf(who);
+  if (t < 0) {
+    const go = trip(L, v, 0, .9), T = t + STOP + go.T; if (T < 0) return null; const d = go.at(T), [x, z] = spotOn(path, d), aim = t => toward(leads(path, go.at(t + STOP + go.T)), path.look, smooth(-2.1, -1.2, t)), how = go.how(T), end = leads(path, L);
+    // They come to a halt, look the bouquet over and reach out for it.
+    walk(st, who, x, step(z), z, { yaw: aim(t), look: aim(t + .25), how, far: d, turns: abs(gap(end, path.look)) * smooth(-2.1, -1.2, t), spin: rate(aim, t), time: t, lift: skip(z) * how, reach: smooth(-.45, 0, t), bow: .10 * smooth(-1.2, -.7, t) + .08 * smooth(-.45, 0, t) }); return null;
+  }
+  const go = trip(L, v * .92, .7, 0), T = t - OFF; if (T > go.T) return null; const d = go.at(T), [x, z] = spotOn(path, L - d), how = go.how(T), lift = smooth(0, .8, t), first = leads(path, L) + PI;
+  // With the bouquet in both paws they turn to the visitor, hop for joy, and walk home beside it, still glancing back now and then.
+  const aim = t => toward(toward(path.look, 0, smooth(.55, 1.35, t)), leads(path, L - go.at(t - OFF)) + PI, smooth(OFF - .1, OFF + .7, t)), yaw = aim(t), up = step(z), joy = max(0, sin(PI * (t - 1.2) / .36)) * +(t > 1.2 && t < 1.56) * .10;
+  const aside = min(.42, .5 * o.wide * o.held) * path.from * smooth(.8, 1.6, t), put = walk(st, who, x, up, z, { yaw, look: toward(aim(t + .25), 0, .45 * smooth(OFF + .4, OFF + 1.2, t)), how, far: d, turns: abs(gap(path.look, 0)) * smooth(.55, 1.35, t) + abs(gap(0, first)) * smooth(OFF - .1, OFF + .7, t), spin: rate(aim, t), time: t, lift: skip(z) * how + joy, hold: 1, aside, reach: 1 - smooth(0, .7, t), bow: .18 * (1 - smooth(0, .6, t)) });
+  const at = put([aside, .286, .23 + o.girth * o.held / TALL]); return { at: [lerp(P[0], at[0], lift), lerp(P[1], at[1], lift) + sin(lift * PI) * .3, lerp(P[2], at[2], lift)], size: lerp(o.size, o.held, lift), yaw: o.g.yaw + yaw * lift };
 }
 // A guest of the tea room comes in by the door upstairs, walks round the furniture and sits down. t: seconds since then; gone: seconds since they paid, if they did. dy: how high the room is.
-const routes = new WeakMap(), WALK = 1.7, SIT = .42, RISE = .45;
-function route(seat, room) { let c = routes.get(room); const key = room.items.map(o => [o.id, o.x, o.z, o.r].join()).join(), id = seat.x + ',' + seat.z; if (c?.key !== key) routes.set(room, c = { key }); if (c[id]) return c[id]; const pts = [[DOOR[0] + .5, DOOR[1]], ...walkway(room.items, UP, [DOOR[0] - .5, DOOR[1]], [seat.x, seat.z])], at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c[id] = { pts, at }; }
-export const leaveTime = (seat, room) => { const p = route(seat, room); return RISE + p.at[p.at.length - 1] / WALK; };
+const routes = new WeakMap(), INDOORS = 1.35, SIT = .42, RISE = .6;
+function route(seat, room) { let c = routes.get(room); const key = room.items.map(o => [o.id, o.x, o.z, o.r].join()).join(), id = seat.x + ',' + seat.z; if (c?.key !== key) routes.set(room, c = { key }); return c[id] ||= line([[DOOR[0] + .5, DOOR[1]], ...walkway(room.items, UP, [DOOR[0] - .5, DOOR[1]], [seat.x, seat.z])]); }
+export const leaveTime = (seat, room) => RISE + trip(route(seat, room).L, INDOORS * SLOWEST, .4, 0).T; // for the slowest of them
 export function guest(st, g, seat, room, t, gone, dy, time) {
-  if (t < 0) return; const p = route(seat, room), all = p.at[p.at.length - 1] / WALK, out = gone != null, u = out ? 1 - (gone - RISE) / all : t / all; if (out && u < 0) return; const calm = max(-1.1, min(1.1, Math.atan2(sin(seat.face), cos(seat.face)) * .55)), back = abs(Math.atan2(sin(seat.face), cos(seat.face))) > 1.8, face = back ? seat.face : calm;
-  const down = out ? 1 - smooth(0, RISE, gone) : smooth(all, all + RISE, t), y = dy + ROOM.y; if (down > 0 || u >= 1) { const q = along(p, 1), dir = out ? q.dir + PI : q.dir, turn = toward(dir, face, down); walk(st, g.who, seat.x, seat.z, turn, toward(turn, 0, .35 * down), time, false, false, y + SIT * down + sin(down * PI) * .12); }
-  else { const q = along(p, u), dir = q.dir + (out ? PI : 0); walk(st, g.who, q.x, q.z, dir, dir, t, true, false, y); }
+  if (t < 0) return; const p = route(seat, room), out = gone != null, go = trip(p.L, INDOORS * paceOf(g.who), out ? .4 : .2, out ? 0 : .6), T = out ? gone - RISE : t; if (out && T > go.T) return; const side = Math.atan2(sin(seat.face), cos(seat.face)), face = abs(side) > 1.8 ? seat.face : max(-1.1, min(1.1, side * .55));
+  const y = dy + ROOM.y, down = out ? 1 - smooth(0, RISE, gone) : smooth(go.T, go.T + RISE, t);
+  if (down > 0) { const yaw = toward(leads(p, p.L) + (out ? PI : 0), face, down); walk(st, g.who, seat.x, y + SIT * down, seat.z, { yaw, look: toward(yaw, 0, .35 * down), time, sit: down, lift: sin(down * PI) * .14, bow: .05 * sin(down * PI) }); }
+  else { const at = t => out ? p.L - go.at(t) : go.at(t), aim = t => leads(p, at(t)) + (out ? PI : 0), [x, z] = spotOn(p, at(T)); walk(st, g.who, x, y, z, { yaw: aim(T), look: aim(T + .25), how: go.how(T), far: go.at(T), spin: rate(aim, T), time }); }
   if (g.end && down === 1 && !out) { const { table } = seat, d = Math.atan2(seat.x - table.x, seat.z - table.z) + .35; st.add('teacup', upright([table.x + sin(d) * .30, y + PIECES.table.top + .02, table.z + cos(d) * .30], byId.teacup.pal[g.seat % byId.teacup.pal.length].lin, { scale: .62, twist: g.seat })); }
 }
 // Where things to tap are upstairs: the teapot, and above a guest's head.
 export const potSpot = (room, dy) => { const o = room.items.find(o => o.id === 'teabar'); return [o.x + POT[0], dy + ROOM.y + POT[1], o.z + POT[2]]; }, guestSpot = (seat, dy) => [seat.x, dy + ROOM.y + SIT + .9, seat.z];
 // Somebody standing about in a room, turned a little towards what they look at.
-export const visitor = (st, id, [x, z], dy, time) => walk(st, id, x, z, x > 0 ? -.3 : .3, x > 0 ? -.05 : .05, time, false, false, dy + ROOM.y);
+export const visitor = (st, id, [x, z], dy, time) => walk(st, id, x, dy + ROOM.y, z, { yaw: x > 0 ? -.3 : .3, look: x > 0 ? -.05 : .05, time });
 // Somebody strolls past now and then, stops to admire the shelves and walks on.
 export function passer(st, now, busy) {
-  const L = 26, slot = Math.floor(now / 1000 / L), t = now / 1000 - slot * L, h = (slot * 7919) % 97, id = FOLK[h % 6].id, dir = h % 2 ? 1 : -1; if (busy.includes(id) || t > 19) return; const stop = (h % 5 - 2) * .9, a = 6.5, b = 12, Z = 4.8, going = t < a || t > b;
-  const x = t < a ? lerp(-dir * 9.5, stop, t / a) : t < b ? stop : lerp(stop, dir * 9.5, (t - b) / 7); const face = going ? dir * 1.15 : PI * dir * .82; walk(st, id, x, Z, face, going ? dir * .8 : face, t, going);
+  const all = 26, slot = Math.floor(now / 1000 / all), t = now / 1000 - slot * all, h = (slot * 7919) % 97, id = FOLK[h % 6].id, dir = h % 2 ? 1 : -1; if (busy.includes(id)) return; const stop = (h % 5 - 2) * .9, v = PACE * .95 * paceOf(id), a = trip(10 + dir * stop, v, 0, .8), b = trip(10 - dir * stop, v, .7, 0), off = a.T + 4.8; if (t > off + b.T) return;
+  const along = dir * 1.38, shelf = dir * 2.5, turn = t => smooth(a.T - .5, a.T + .5, t) * (1 - smooth(off - .5, off + .5, t)), aim = t => lerp(along, shelf, turn(t)), x = t < off ? a.at(t) - 10 : stop * dir + b.at(t - off), how = t < off ? a.how(t) : b.how(t - off);
+  walk(st, id, x * dir, 0, 4.8, { yaw: aim(t), look: aim(t + .25) - dir * .45 * (1 - turn(t)), how, far: a.at(t) + b.at(t - off), turns: abs(shelf - along) * (t < off - .5 ? turn(t) : 2 - turn(t)), spin: rate(aim, t), time: t });
 }
 export { SIGN as TEASIGN, GABLE, showSpot, PLOT, MAILBOX, PLOTS, GATES, BAY, BAYS, bayX };
