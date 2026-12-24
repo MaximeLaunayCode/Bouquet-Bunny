@@ -79,7 +79,7 @@ export class Bouquet {
   }
   // The vase's outside and the bow tied around it, for leaves to drape over. bow: size, height, how far its knot stands out, tied or not.
   knot() { const [R, y] = this.vase.neck, s = bowSize(R); return [s, y + DISC_Y, R + s * .19, this.ribbon ? 1 : 0]; }
-  skirt() { return { wall: this.vase.wall, bow: this.knot() }; }
+  skirt() { return { wall: this.vase.wall, bow: this.knot(), relief: this.vase.bow }; }
   // The solid heads that everything else has to bend around (largest first, 32 at most).
   blooms() {
     const l = this.items.filter(i => !i.s.table && !i.s.flap && SOFT[i.s.role] > .95).sort((a, b) => b.s.r * b.scale - a.s.r * a.scale).slice(0, 32); this.bl ||= { a: new Float32Array(128), f: new Float32Array(128) };

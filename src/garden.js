@@ -157,6 +157,7 @@ export const planter = inUnits(1, k => {
 
 // A satin bow for any vase. outer(y) is the vase's radius at a height, so nothing sinks into the glaze.
 export const bowSize = R => POT * clamp((R + .02) / (.66 * POT), .72, 1.25);
+export const RELIEF = { turn: 1.9, low: 1.45, high: .6 }; // the part around the bow that leaves lie over: angle from the front, below and above the knot in bow sizes
 export function bow(m, r, R, y0, outer) {
   const s = bowSize(R), k = kit(m, r), Z = R / s - .66, put = (x, y, z, wrap) => { let q = [x * s, y0 + (y - 2.12) * s, z * s]; const lim = outer(q[1]) + .02, l = Math.hypot(q[0], q[2]); if (l < lim) { if (wrap) q = [q[0] * lim / l, q[1], q[2] * lim / l]; else q[2] = sqrt(max(0, lim * lim - q[0] * q[0])); } return q; }, S = .39;
   // The band: one straight, snug strip around the neck. It keeps off a flaring shoulder or rim, and has two soft folds.
