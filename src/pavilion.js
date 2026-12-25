@@ -60,7 +60,7 @@ export function createPavilion(a, p) {
 
   /* ---------- drawing ---------- */
   function prepare() {
-    const S = a.R(), g = G(); if (!p.long()) return; build(S, 'dome', house, 7, 1, .5); if (!W()) return build(S, 'cartSign', place, 5); build(S, 'ivy', ivy, 7, 1, .5); build(S, 'urn', urn, 7, 1, .5); build(S, 'domeLamps', lamps, 7); for (const id of g.trees()) build(S, 'tree:' + id, tree(id), 7, 1, .5);
+    const S = a.R(), g = G(); if (!p.long()) return; build(S, 'dome', house, 7, 1, .5); if (!W()) return build(S, 'cartSign', place, 5); build(S, 'ivy', ivy, 7, 1, .5); build(S, 'urn', urn, 7, .8, .5); build(S, 'domeLamps', lamps, 7); for (const id of g.trees()) build(S, 'tree:' + id, tree(id), 7, .72, .45);
   }
   // Every flower on its place. When some are added the others make room, and the new ones open up.
   function flowers(now) {
@@ -82,10 +82,10 @@ export function createPavilion(a, p) {
   }
   // away: who is somewhere else just now, or null when nobody should come. Returns who is here.
   function add(st, now, away) {
-    const v = p.view(), w = W(); if (!p.long()) return []; tick(now); if (v.x + v.half * 1.12 < X - 3.2) { since = 0; folk = []; return []; } since ||= now; prepare(); st.add('dome', here); if (!w) { st.add('cartSign', sign); return []; }
-    st.add('ivy', here); st.add('urn', here); st.add('domeLamps', lit); G().trees().forEach((id, i) => st.add('tree:' + id, TREES[i])); flowers(now); if (!away) return []; company(now, away); folk = folk.filter(f => stand(st, f, now)); return folk.map(f => f.who);
+    const v = p.view(), w = W(); if (!p.long()) return []; tick(now); if (v.x + v.half * 1.12 < X - 2.5) { since = 0; folk = []; return []; } since ||= now; prepare(); st.add('dome', here); if (!w) { st.add('cartSign', sign); return []; }
+    st.add('ivy', here); st.add('urn', here); st.add('domeLamps', lit); G().trees().forEach((id, i) => { if (abs(TREES[i].tip[0] - v.x) < v.half * 1.12 + .6) st.add('tree:' + id, TREES[i]); }); flowers(now); if (!away) return []; company(now, away); folk = folk.filter(f => stand(st, f, now)); return folk.map(f => f.who);
   }
-  const bouquet = () => since && W() && full ? { ...full, lod: p.view().half < 6 ? 1 : 2 } : null; // drawn on its own, lighter from far away
+  const bouquet = () => since && W() && full ? { ...full, lod: p.view().half < 6 && !(p.view().past < .5) ? 1 : 2 } : null; // drawn on its own, lighter from far away
   // A gift that arrived, or a new week. Also asked for while the visitor is somewhere else.
   function tick(now = Date.now()) { if (!W()) return; const was = W().done; if (!G().bloom(now)) return; p.save(); if (W().done !== was && since) { folk = []; a.toast(`A new week, a new grand bouquet: ${name()}.`, 4200); p.refresh(); } }
 

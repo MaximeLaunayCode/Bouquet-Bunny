@@ -60,7 +60,7 @@ export function createPatio(a, p) {
   // away: who is somewhere else just now, or null when nobody should come. show(b, at, size, yaw): draws a bouquet, held(b): how it is carried. Returns who is here, or once the terrace is out of sight, who is on the way past the visitor.
   function add(st, now, away, show, held) {
     const g = G(), v = p.view(), t = T(); if (!g.home.big) return []; const right = v.x + v.half * 1.12; tick(now); if (right < 4) { since = 0; went = []; return []; } since ||= now; prepare(); const gone = v.x - v.half * 1.12 > X + HALF + .3; if (gone && !t) return []; if (!gone) st.add('deck', here); if (!t) { st.add('cartSign', sign); return []; }
-    if (!gone) { st.add('vine:' + (trying || t.look), here); st.add('vineBox', here); st.add('patioLamps', lit); for (const o of plants) tuft(st.add, ...o); } if (away) g.greet(now, away, since); const seen = [];
+    if (!gone) { st.add('vine:' + (trying || t.look), here); st.add('vineBox', here); st.add('patioLamps', lit); for (const o of plants) if (Math.abs(o[2][0] - v.x) < v.half * 1.12 + .3) tuft(st.add, ...o); } if (away) g.greet(now, away, since); const seen = [];
     for (let i = 0; i < t.tables; i++) {
       if (!gone) { st.add('f:table:0', stand[i]); for (const c of SEATS[i]) st.add('f:chair:0', c.stool); } const s = t.set[i], P = at(i); if (!s) continue; show(s.b, [P[0], P[1] + top + .01, P[2]], SIZE);
       if (away) s.guests.forEach((q, n) => { const c = SEATS[i][n % 2]; if (!q.who || q.came > now || now >= q.end || (gone && now - q.came > c.gone * 1500)) return; seen.push(q.who); if (sitter(st, q.who, c.way, c, (now - q.came) / 1000, null, now / 1000)) st.add('teacup', upright(c.cup, byId.teacup.pal[n % byId.teacup.pal.length].lin, { scale: .6, twist: n })); });
