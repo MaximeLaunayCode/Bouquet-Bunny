@@ -7,6 +7,8 @@ export const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * 
 export const ell = (x, y, z, c, r) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k = sqrt(a * a + b * b + d * d), e = a / r[0], g = b / r[1], h = d / r[2]; return k * (k - 1) / (sqrt(e * e + g * g + h * h) + 1e-9); };
 export const cap = (x, y, z, a, b, ra, rb, f = 1) => { const d = [b[0] - a[0], b[1] - a[1], (b[2] - a[2]) * f], p = [x - a[0], y - a[1], (z - a[2]) * f], t = clamp((p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)); return hypot(p[0] - d[0] * t, p[1] - d[1] * t, p[2] - d[2] * t) - ra - (rb - ra) * t; };
 export const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
+// n directions spread evenly over a ball.
+export const spread = n => [...Array(n)].map((_, i) => { const y = 1 - (i + .5) * 2 / n, r = sqrt(1 - y * y), a = i * 2.399963; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
 
 // Naive surface nets: one vertex per crossed cell, then settled onto the exact surface.
 export function skin(f, lo, hi, h) {
