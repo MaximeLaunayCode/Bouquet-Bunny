@@ -1,7 +1,7 @@
 // The wrapping room's rules: its papers, which flowers they suit, and what they cost. No drawing and no page access, like grow.js.
 // The colour family of every flower, one letter for each of its colours in order: p pink, r red, o orange, y yellow, w white, l lilac, b blue, g green.
-const HUE = { peony: 'pwlo', daisy: 'wpy', tulip: 'oyplw', sunflower: 'yoy', rose: 'rpwol', lavender: 'lwp', cosmos: 'pwl', lily: 'opy', aster: 'lbp', poppy: 'row', ranunculus: 'ypwr', gerbera: 'rpy', forgetmenot: 'bp', gypsophila: 'wpb', zantedeschia: 'wpl', anemone: 'wlrr', dahlia: 'wrlw', hydrangea: 'bpgl', orchid: 'wpy', delphinium: 'bbwp', protea: 'pwr', blossom: 'pwp', berries: 'rby', wheat: 'yw', bunnytail: 'wpl', pampas: 'wpw', cotton: 'w', lotus: 'ogy' };
-const LEAVES = ['eucalyptus', 'fern', 'olive', 'ruscus', 'willow', 'monstera'];
+export const HUE = { peony: 'pwlo', daisy: 'wpy', tulip: 'oyplw', sunflower: 'yoy', rose: 'rpwol', lavender: 'lwp', cosmos: 'pwl', lily: 'opy', aster: 'lbp', poppy: 'row', ranunculus: 'ypwr', gerbera: 'rpy', forgetmenot: 'bp', gypsophila: 'wpb', zantedeschia: 'wpl', anemone: 'wlrr', dahlia: 'wrlw', hydrangea: 'bpgl', orchid: 'wpy', delphinium: 'bbwp', protea: 'pwr', blossom: 'pwp', berries: 'rby', wheat: 'yw', bunnytail: 'wpl', pampas: 'wpw', cotton: 'w', lotus: 'ogy' };
+export const LEAVES = ['eucalyptus', 'fern', 'olive', 'ruscus', 'willow', 'monstera'];
 export const WRAP = { level: 12, price: 2000, more: .25, suit: .25, share: .4, rest: 3600000 }; // more: what any paper adds to a price, suit: what a fitting one adds on top, share: how many of the flowers it must flatter, rest: how long a neighbour enjoys a present before the next
 // suits: the colour families it flatters. c: outside, lining, ribbon. ink and pattern: what is printed on it. The first one comes with the room, the others are bought once.
 export const PAPERS = {
@@ -18,4 +18,4 @@ export const PAPERS = {
 export function suits(paper, stems) { const bloom = stems.filter(i => !LEAVES.includes(i.id)), l = bloom.length ? bloom : stems; return l.length > 0 && l.filter(i => PAPERS[paper].suits.includes(HUE[i.id]?.[i.c] || 'g')).length / l.length >= WRAP.share; }
 // The colours it flatters, in words.
 const NAMES = { p: 'pink', r: 'red', o: 'orange', y: 'yellow', w: 'white', l: 'lilac', b: 'blue', g: 'green' };
-export const flatters = paper => [...PAPERS[paper].suits].map(h => NAMES[h]).join(', ').replace(/, (\w+)$/, ' and $1');
+export const inWords = hues => [...hues].map(h => NAMES[h]).join(', ').replace(/, (\w+)$/, ' and $1'), flatters = paper => inWords(PAPERS[paper].suits);

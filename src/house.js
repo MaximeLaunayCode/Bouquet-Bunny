@@ -54,8 +54,8 @@ export const roof = (id, big, part = 0) => (m, r) => {
 /* ---------- the street ---------- */
 export function street(m, r) {
   const k = shop(m, r); k.grid(2, 2, (u, v) => [[(u - .5) * 64, 0, -9 + v * 46], '#f3cda4', 1], PAT.stones, .03);
-  for (const s of [-1, 1]) { for (let i = 0; i < 34; i++) { const x = s * (2.7 + i * .42); k.box([x, .8, -3.6], [.12, .8, .04], { ...cream, ax: 1 }); k.box([x, 1.6, -3.6], [.085, .085, .038], { ...cream, ax: 1 }, { dir: [1, 1, 0] }); } for (const y of [.45, 1.1]) k.box([s * (2.7 + 7.1), y, -3.67], [7.1, .07, .03], { ...cream, ax: 0 }); }
-  for (let i = 0; i < 46; i++) { const x = (i / 45 - .5) * 38 + r() * .5, R = 1.1 + r() * .7, g = ['#a9c26a', '#b9cf78', '#96b45e', '#c6d885'][i % 4]; k.grid(22, 12, (u, v) => { const a = u * TAU, b = (v - .5) * PI, q = R * (1 + .05 * sin(a * 5 + b * 6 + i) + .035 * sin(a * 9 - b * 8)); return [[x + sin(a) * cos(b) * q, .9 + sin(b) * q * 1.05, -5.4 + cos(a) * cos(b) * q * .7], g, .80 + .2 * v]; }); }
+  for (const s of [-1, 1]) { for (let i = 0; i < (s < 0 ? 54 : 72); i++) { const x = s * (2.7 + i * .42); k.box([x, .8, -3.6], [.12, .8, .04], { ...cream, ax: 1 }); k.box([x, 1.6, -3.6], [.085, .085, .038], { ...cream, ax: 1 }, { dir: [1, 1, 0] }); } for (const y of [.45, 1.1]) k.box([s < 0 ? -14 : 17.8, y, -3.67], [s < 0 ? 11.3 : 15.1, .07, .03], { ...cream, ax: 0 }); }
+  for (let i = 0; i < 76; i++) { const x = (i / 75 - .5) * 63 + 4.5 + r() * .5, R = 1.1 + r() * .7, g = ['#a9c26a', '#b9cf78', '#96b45e', '#c6d885'][i % 4]; k.grid(22, 12, (u, v) => { const a = u * TAU, b = (v - .5) * PI, q = R * (1 + .05 * sin(a * 5 + b * 6 + i) + .035 * sin(a * 9 - b * 8)); return [[x + sin(a) * cos(b) * q, .9 + sin(b) * q * 1.05, -5.4 + cos(a) * cos(b) * q * .7], g, .80 + .2 * v]; }); }
 }
 // By the door: the letter box, and for the bigger shop a chalkboard and buckets of flowers.
 export const MAILBOX = big => [half(big) - .02, 0, 2.7];

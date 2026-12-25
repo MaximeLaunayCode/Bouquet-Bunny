@@ -9,6 +9,7 @@ import { Home, PIECES, SETS, TASTE, HURRY, freePlace, drawnUp } from './decor.js
 import { WRAP, PAPERS, suits } from './wrapping.js';
 import { CART, COATS, wanted } from './market.js';
 import { TERRACE, VINES, guestList } from './seating.js';
+import { WINTER, KEEPSAKES, themeOf, fits, isLeaf, nextWeek } from './weekly.js';
 export const SEEDS = LIST.map(([id, level, min]) => { const value = Math.round(2 + 1.3 * Math.sqrt(min)); return { id, level, time: min * MIN, value, cost: id === 'daisy' ? 0 : value }; });
 export const seedOf = Object.fromEntries(SEEDS.map(s => [s.id, s]));
 
@@ -46,13 +47,14 @@ export const tipOf = id => 3 + seedOf[id].value * .8;
 export class Garden {
   constructor(data, rnd = Math.random) {
     this.rnd = rnd; const d = data || {};
-    Object.assign(this, { coins: 10, xp: 0, level: 1, open: KINDS.pot.free, beds: KINDS.bed.free, hung: KINDS.basket.free, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0, home: null, tea: { pot: null, guests: [] }, wrap: null, gifts: {}, cart: null, terrace: null }, d); this.home = new Home(this.home, this.places > SMALL); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null); this.shop.forEach((s, i) => { if (s && !folkById[s.who]) s.who = WHO[i % WHO.length]; });
+    Object.assign(this, { coins: 10, xp: 0, level: 1, open: KINDS.pot.free, beds: KINDS.bed.free, hung: KINDS.basket.free, beams: BEAMS, have: {}, picked: {}, pots: [], letters: [], friends: {}, next: 1, given: 0, own: [], b: null, look: 'morning', pin: 0, shop: [], places: FREE_SPOTS, sold: 0, home: null, tea: { pot: null, guests: [] }, wrap: null, gifts: {}, cart: null, terrace: null, winter: null }, d); this.home = new Home(this.home, this.places > SMALL); this.shop = Array.from({ length: SPOTS }, (_, i) => this.shop[i] || null); this.shop.forEach((s, i) => { if (s && !folkById[s.who]) s.who = WHO[i % WHO.length]; });
     this.pots = Array.from({ length: PLOTS }, (_, i) => { const p = this.pots[i]; return p && seedOf[p.id] ? p : null; });
     for (const id in GONE) { if (this.own.includes(id)) { this.own = this.own.filter(o => o !== id); this.coins += GONE[id]; } for (const l of this.letters) if (l.gift === id) l.gift = null; }
     if (!this.home.attic?.papers.includes(this.wrap)) this.wrap = null; delete this.orders; this.letters = this.letters.filter(l => folkById[l.who] && (l.want || []).every(w => !w.id || seedOf[w.id])); if (!this.letter(this.pin)) this.pin = 0; const now = Date.now();
     if (!this.letters.length && !this.given) { this.send({ kind: 'ask', who: 'nora', text: folkById.nora.asks[0], want: [{ id: 'daisy', k: 3 }], base: 6, pay: 14, at: now }); this.restock(now, [25000, 80000]); } this.restock(now); this.tea.guests = this.tea.guests.filter(g => folkById[g.who]); if (this.tea.pot && !TEAS[this.tea.pot.id]) this.tea.pot = null; this.seat(); this.host(now);
     if (this.cart) { const c = this.cart = { look: 'rose', own: [], pails: CART.pails, sold: 0, ...this.cart }; if (!COATS[c.look]) c.look = 'rose'; c.buckets = Array.from({ length: CART.all }, (_, i) => { const b = c.buckets?.[i]; return b && seedOf[b.id] ? b : null; }); this.vend(now); }
     if (this.terrace) { const t = this.terrace = { look: 'wisteria', own: [], tables: TERRACE.tables, served: 0, ...this.terrace }; if (!VINES[t.look]) t.look = 'wisteria'; t.set = Array.from({ length: TERRACE.all }, (_, i) => t.set?.[i] || null); t.till = Array.from({ length: TERRACE.all }, (_, i) => t.till?.[i] || 0); this.tend(now); }
+    if (this.winter) { const w = this.winter = { done: 0, full: 0, paid: 0, given: 0, next: 0, gift: null, ...this.winter }; w.stems = (w.stems || []).filter(k => seedOf[k.split(':')[0]]).slice(0, WINTER.size); if (w.gift && !seedOf[w.gift.id]) w.gift = null; if (w.stems.length < WINTER.size) w.full = w.paid = 0; this.bloom(now); }
   }
   save() { const { rnd, aside, ...d } = this; return d; }
 
@@ -196,6 +198,25 @@ export class Garden {
   }
   tips() { return this.terrace ? this.terrace.till.reduce((a, b) => a + b, 0) : 0; }
   takeTips(i, now) { const left = this.tend(now), t = this.terrace, got = t?.till[i] || 0; if (!got) return { got, left }; t.till[i] = 0; this.coins += got; return { got, left, levels: this.learn(Math.ceil(got / 3)) }; }
+  /* the winter garden. stems: the flowers of the grand bouquet as 'species:colour', full and paid: when it was completed and when its coins were taken, or 0. gift: the stems a neighbour has brought, given: how often, next: when somebody comes again. done: how many bouquets were finished before. */
+  openWinter() { if (this.winter || !this.terrace || this.level < WINTER.level || this.coins < WINTER.price) return false; this.coins -= WINTER.price; this.winter = { done: 0, stems: [], full: 0, paid: 0, given: 0, next: 0, gift: null }; return true; }
+  theme() { return themeOf(this.winter.done); }
+  // How many more stems of this flower it takes.
+  wants(id, c) { const w = this.winter, l = w.stems.map(k => k.split(':')[0]); return w.full || !fits(this.theme(), id, c) ? 0 : Math.max(0, Math.min(WINTER.size - l.length, isLeaf(id) ? WINTER.leaves - l.filter(isLeaf).length : WINTER.most - l.filter(k => k === id).length)); }
+  // Add a handful to the grand bouquet. items: the bouquet being made. Returns how many went in.
+  join(id, c, items = [], now = Date.now()) { const k = id + ':' + c, n = Math.min(WINTER.hand, this.wants(id, c), this.stock(id, c, items)); if (n <= 0) return 0; if (!(this.have[k] -= n)) delete this.have[k]; this.insert(k, n, now); return n; }
+  insert(k, n, now) { const w = this.winter; if (!w.stems.length && !w.next) w.next = now + (w.done ? this.later() : WINTER.first); for (let i = 0; i < n; i++) w.stems.push(k); if (w.stems.length >= WINTER.size) { w.full = now; w.gift = null; } }
+  later() { return WINTER.every[0] + this.rnd() * (WINTER.every[1] - WINTER.every[0]); }
+  // Everything that happened up to now: a neighbour brought flowers, or a new week began. Returns whether something changed.
+  bloom(now = Date.now()) {
+    const w = this.winter; if (!w) return false; if (w.full) { if (!w.paid || now < nextWeek(Math.max(w.full, w.paid))) return false; Object.assign(w, { done: w.done + 1, stems: [], full: 0, paid: 0, given: 0, next: 0, gift: null }); return true; }
+    if (w.gift) { if (this.wants(w.gift.id, w.gift.c)) return false; w.gift = null; } if (!w.next || now < w.next || w.given >= WINTER.gifts) return false; const all = SEEDS.filter(s => s.level <= this.level && !isLeaf(s.id)).flatMap(s => [0, 1].map(c => ({ id: s.id, c }))).filter(o => this.wants(o.id, o.c) >= WINTER.gift), fresh = all.filter(o => !w.stems.some(k => k.startsWith(o.id + ':'))), l = fresh.length ? fresh : all; if (!l.length) return false;
+    w.gift = { ...l[Math.floor(this.rnd() * l.length)] }; return true;
+  }
+  takeGift(now = Date.now()) { const w = this.winter, o = w?.gift; if (!o) return null; const n = Math.min(WINTER.gift, this.wants(o.id, o.c)); w.gift = null; w.given++; w.next = now + this.later(); this.insert(o.id + ':' + o.c, n, now); return { ...o, n }; }
+  // The bouquet is full: coins, and a keepsake for the first few.
+  crown(now = Date.now()) { const w = this.winter; if (!w?.full || w.paid) return null; w.paid = now; this.coins += WINTER.pays; return { got: WINTER.pays, tree: KEEPSAKES[w.done]?.[1], levels: this.learn(Math.ceil(WINTER.pays / 3)) }; }
+  trees() { const w = this.winter; return w ? KEEPSAKES.slice(0, w.done + +!!w.paid).map(k => k[0]) : []; }
   spend(items) { for (const i of this.stems(items)) { const k = i.id + ':' + i.c; this.have[k] = Math.max(0, (this.have[k] || 0) - 1); if (!this.have[k]) delete this.have[k]; } }
   learn(xp) { const up = []; this.xp += xp; while (this.xp >= need(this.level)) { this.xp -= need(this.level); this.level++; this.beams += BEAMS_PER_LEVEL; up.push(this.level); } return up; }
 
