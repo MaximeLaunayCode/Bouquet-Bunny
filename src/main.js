@@ -5,6 +5,7 @@ import { Bouquet, limits } from './bouquet.js';
 import { LOOKS, blend } from './looks.js';
 import { RECIPES, PROMPTS, RIBBONS } from './recipes.js';
 import { welcome } from './welcome.js';
+import { picture } from './load.js';
 import { Sound } from './audio.js';
 import { Quality, LEVELS } from './quality.js';
 import { createPlot } from './plot.js';
@@ -288,9 +289,6 @@ const later = (id, ...a) => Object.defineProperty(thumbs, id, { configurable: tr
 function thumb(list, box, lean, glass) { // render one model with a transparent backdrop
   const c = document.createElement('canvas'), S = cv.width, h = box[1] - box[0], cy = (box[0] + box[1]) / 2, span = Math.max(h * Math.cos(lean) + box[2] * Math.sin(lean) * 1.2, box[2] * 2) * .56, D = span / Math.tan(.2) + .3; c.width = c.height = S;
   R.camera([0, cy * Math.cos(lean) + D * .16, D + cy * Math.sin(lean)], [0, cy * Math.cos(lean), cy * Math.sin(lean)], .4, 1); R.render({ batches: list, look: LOOKS.morning, time: 1, alpha: !glass, clear: glass ? [.80, .72, .58] : [0, 0, 0], focus: [0, cy, 0], shadowR: Math.max(1.4, span * 1.5) }); c.getContext('2d').drawImage(cv, 0, 0); if (glass) c.className = 'glass'; return c;
-}
-async function picture(src) { // as an element first, then as raw data for browsers or hosts that refuse the first way
-  try { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = src; await i.decode(); return i; } catch { return createImageBitmap(await (await fetch(src)).blob()); }
 }
 async function boot() {
   try { R = new Renderer(cv, coarse ? 3 : 4); } catch (e) { console.error(e); $('ldText').textContent = 'This game needs WebGL 2. Please try a recent version of Safari, Chrome, Firefox or Edge.'; return; }

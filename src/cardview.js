@@ -1,5 +1,6 @@
 // A card you can hold: it leans with your finger, its foil glints, and a tap opens it upwards like a real one.
-import { Press, SW, SH, CW, CH, PAD } from './cards.js';
+import { Press, heart, SW, SH, CW, CH, PAD } from './cards.js';
+import { picture } from './load.js';
 import { folkById } from './folk.js';
 const esc = s => s.replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`);
 const HEART = '<path d="M12 20C5 15 3 11.500 3 8.500A4.800 4.800 0 0 1 12 6.500 4.800 4.800 0 0 1 21 8.500C21 11.500 19 15 12 20z"/>';
@@ -13,11 +14,19 @@ const envelopes = {}; export const fetchEnvelopes = () => { for (const id in fol
 export const envelopeHTML = who => `<button class="envelope" data-open="${who}" aria-label="Letter from ${folkById[who].name}"><img src="${DIR + who}-envelope.webp" alt="" draggable="false"></button>`;
 // Cards are pressed ahead of time (see bake.js) and fetched when first needed.
 const plates = new Map(), DIR = 'assets/cards/'; export const faces = Object.fromEntries(Object.keys(folkById).map(id => [id, DIR + id + '-face.webp']));
-const image = async n => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = DIR + n + '.webp'; await i.decode(); return i; };
-export const plate = n => { if (!plates.has(n)) { const p = Promise.all([image(n), image(n + '-map')]).then(([col, map]) => ({ col, map })); p.catch(() => plates.delete(n)); plates.set(n, p); } return plates.get(n); };
-export const platesOf = async l => { const [front, back] = await Promise.all([plate(l.who + (l.kind === 'thanks' ? '-thanks' : '')), plate(l.who + '-inside')]); return { front, back }; };
+export const plate = n => { if (!plates.has(n)) { const p = Promise.all([n, n + '-map'].map(k => picture(`${DIR + k}.webp`))).then(([col, map]) => ({ col, map })); p.catch(() => plates.delete(n)); plates.set(n, p); } return plates.get(n); };
+const frontOf = l => l.who + (l.kind === 'thanks' ? '-thanks' : '');
+// A letter always opens: when its pressed card is not here within a few seconds, it comes as a plain one with a foil heart.
+export const platesOf = async (l, wait = 5000) => { const soon = (n, inside) => Promise.race([plate(n), new Promise((_, no) => setTimeout(no, wait))]).catch(() => plain(l.who, inside)); const [front, back] = await Promise.all([soon(frontOf(l)), soon(l.who + '-inside', true)]); return { front, back }; };
+function plain(who, inside) {
+  const [col, map] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = SW; c.height = SH; return c; }), c = col.getContext('2d'), m = map.getContext('2d'), board = (x, a) => { x.fillStyle = a; x.beginPath(); x.roundRect(PAD, PAD, CW, CH, 12); x.fill(); };
+  board(c, inside ? '#fbeedb' : folkById[who].bg); m.fillStyle = '#000'; m.fillRect(0, 0, SW, SH); board(m, '#2a0000'); if (inside) return { col, map };
+  c.lineWidth = 9; c.strokeStyle = '#fff6e6'; c.beginPath(); c.roundRect(PAD + 4.5, PAD + 4.5, CW - 9, CH - 9, 9); c.stroke(); for (const [x, a] of [[c, '#e6bd66'], [m, '#70ff00']]) { x.fillStyle = a; heart(x, SW / 2, SH / 2, 110); x.fill(); } return { col, map };
+}
+// Bring every card in quietly, the ones on the table first, so that a tap opens a letter at once, also after the connection is gone.
+export async function fetchCards(letters) { for (const n of new Set([...letters.flatMap(l => [frontOf(l), l.who + '-inside']), ...Object.keys(folkById).flatMap(id => [id, id + '-inside', id + '-thanks'])])) await plate(n).catch(() => { }); for (const id in folkById) document.fonts?.load(`20px '${folkById[id].hand[0]}'`).catch(() => { }); }
 // A small picture of a card's cover.
-export async function cover(l, w = 260) { const f = await plate(l.who + (l.kind === 'thanks' ? '-thanks' : '')), k = document.createElement('canvas'), c = document.createElement('canvas'); press ||= new Press(); k.width = SW; k.height = SH; press.print(f, k, .1, .1); c.width = w; c.height = Math.round(w * SH / SW); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(k, 0, 0, c.width, c.height); return c; }
+export async function cover(l, w = 260) { const f = await plate(frontOf(l)), k = document.createElement('canvas'), c = document.createElement('canvas'); press ||= new Press(); k.width = SW; k.height = SH; press.print(f, k, .1, .1); c.width = w; c.height = Math.round(w * SH / SW); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(k, 0, 0, c.width, c.height); return c; }
 let press;
 // plates: {front, back} from paintCover and paintInside. Returns {el, open(), close(), toggle(), stop()}.
 export function holdCard(l, plates, { onOpen } = {}) {
