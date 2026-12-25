@@ -60,7 +60,7 @@ export function createStall(a, p) {
   function invite(now, busy) {
     SPOTS.forEach((_, s) => {
       if (visits.some(v => v.s === s)) return; const l = C().buckets.map((b, i) => ({ b, i })).filter(({ b }) => b?.n && !visits.some(v => v.b === b && abs(v.at - b.next) < 2000)).sort((x, y) => x.b.next - y.b.next); if (!l.length) return;
-      const free = FOLK.filter(f => !busy.includes(f.id) && !visits.some(v => v.who === f.id)); if (!free.length) return; const { b, i } = l[0], who = free[Math.floor(b.next / 7) % free.length].id, lead = (trip(WAYS[s].L, PACE * paceOf(who), 0, BACK).T + STOP) * 1000, wait = b.next - now; if (wait > lead - 800 && wait < lead + 1500) visits.push({ s, i, b, at: b.next, id: b.id, c: b.c, who, got: false });
+      const free = G().people().filter(f => !busy.includes(f.id) && !visits.some(v => v.who === f.id)); if (!free.length) return; const { b, i } = l[0], who = free[Math.floor(b.next / 7) % free.length].id, lead = (trip(WAYS[s].L, PACE * paceOf(who), 0, BACK).T + STOP) * 1000, wait = b.next - now; if (wait > lead - 800 && wait < lead + 1500) visits.push({ s, i, b, at: b.next, id: b.id, c: b.c, who, got: false });
     });
   }
   const rate = (f, t) => gap(f(t - .05), f(t + .05)) / .1;

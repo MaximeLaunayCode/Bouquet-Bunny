@@ -13,9 +13,6 @@ const WAY = {
   theo: { step: .41, pace: .92, bob: .042, roll: .065, turn: .07, swing: .38, lean: .02, tilt: .07 }, // dreamy, with a nodding head
   ines: { step: .33, pace: .98, bob: .046, roll: .050, turn: .09, swing: .48, lean: .03, tilt: .04 }, // neat small steps
   papaya: { step: .38, pace: .94, bob: .044, roll: .085, turn: .17, swing: .62, lean: -.03, tilt: .02 }, // proud
-};
-  // new ones
-Object.assign(WAY, {
   colette: { step: .36, pace: 1.00, bob: .036, roll: .040, turn: .15, swing: .50, lean: .02, tilt: .03 }, // glides, with a sway of the hips
   basile: { step: .33, pace: .95, bob: .075, roll: .060, turn: .07, swing: .45, lean: .05, tilt: .04 }, // bouncy
   gus: { step: .44, pace: 1.00, bob: .110, roll: .030, turn: .05, swing: .55, lean: .06, tilt: .02 }, // springs along
@@ -23,8 +20,8 @@ Object.assign(WAY, {
   elio: { step: .42, pace: 1.06, bob: .070, roll: .035, turn: .06, swing: .55, lean: .03, tilt: .03 }, // light on their feet
   hazel: { step: .29, pace: .90, bob: .040, roll: .090, turn: .10, swing: .40, lean: .08, tilt: .05 }, // shuffles
   dot: { step: .28, pace: 1.12, bob: .050, roll: .045, turn: .08, swing: .75, lean: .08, tilt: .02 }, // scurries
-  bao: { step: .36, pace: .84, bob: .034, roll: .125, turn: .13, swing: .36, lean: .04, tilt: .04 }, // rolls along
-});
+  bao: { step: .36, pace: .87, bob: .034, roll: .125, turn: .13, swing: .36, lean: .04, tilt: .04 }, // rolls along
+};
 // Arms and legs of another colour than the fur.
 const LIMBS = Object.fromEntries(FOLK.map(f => [f.id, [f.arm, f.leg].map(c => c && Array(3).fill(lin(c)))]));
 export const paceOf = id => WAY[id].pace, SLOWEST = min(...Object.values(WAY).map(w => w.pace));

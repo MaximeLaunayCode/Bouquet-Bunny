@@ -10,7 +10,7 @@ const words = t => t.split(' ').map((w, i) => `<span style="--i:${i};--dy:${((i 
 // What is written inside. wants: chips of the flowers asked for, pay: coins, shown as a foil seal on the paper tag that is the button.
 export const pageHTML = l => { const p = folkById[l.who]; return `<div class="sheetlet${l.wants ? '' : ' note'}" style="--scarf:${p.s};--hand:'${p.hand[0]}';--z:${p.hand[1]};--ink2:${p.hand[2]}"><p class="hand">${words(l.text)}</p><p class="sign"><span style="--i:${l.text.split(' ').length + 2};--dy:-2">${p.name}</span>${hearts(l.hearts || 0)}</p>${l.gift ? `<div class="wants gifted"><li>${l.gift}</li></div>` : ''}${l.wants ? `<ul class="wants${l.wants.length > 3 ? ' four' : ''}">${l.wants.map(w => `<li>${w}</li>`).join('')}</ul>` : ''}<footer>${l.pay ? `<button class="tag"${l.wants ? '' : ' data-thanks="1"'}><span>${l.wants ? 'Make this bouquet' : 'Thank you!'}</span><i class="foil" aria-label="${l.pay} coins">${l.pay}</i></button>` : l.foot || ''}</footer></div>`; };
 // The envelope a card arrives in, pressed like the cards (see bake.js).
-const envelopes = {}; export const fetchEnvelopes = () => { for (const id in folkById) (envelopes[id] ||= new Image()).src = `${DIR + id}-envelope.webp`; };
+const envelopes = {}; export const fetchEnvelopes = people => { for (const { id } of people) (envelopes[id] ||= new Image()).src = `${DIR + id}-envelope.webp`; };
 export const envelopeHTML = who => `<button class="envelope" data-open="${who}" aria-label="Letter from ${folkById[who].name}"><img src="${DIR + who}-envelope.webp" alt="" draggable="false"></button>`;
 // Cards are pressed ahead of time (see bake.js) and fetched when first needed.
 const plates = new Map(), DIR = 'assets/cards/'; export const faces = Object.fromEntries(Object.keys(folkById).map(id => [id, DIR + id + '-face.webp']));
@@ -23,8 +23,8 @@ function plain(who, inside) {
   board(c, inside ? '#fbeedb' : folkById[who].bg); m.fillStyle = '#000'; m.fillRect(0, 0, SW, SH); board(m, '#2a0000'); if (inside) return { col, map };
   c.lineWidth = 9; c.strokeStyle = '#fff6e6'; c.beginPath(); c.roundRect(PAD + 4.5, PAD + 4.5, CW - 9, CH - 9, 9); c.stroke(); for (const [x, a] of [[c, '#e6bd66'], [m, '#70ff00']]) { x.fillStyle = a; heart(x, SW / 2, SH / 2, 110); x.fill(); } return { col, map };
 }
-// Bring every card in quietly, the ones on the table first, so that a tap opens a letter at once, also after the connection is gone.
-export async function fetchCards(letters) { for (const n of new Set([...letters.flatMap(l => [frontOf(l), l.who + '-inside']), ...Object.keys(folkById).flatMap(id => [id, id + '-inside', id + '-thanks'])])) await plate(n).catch(() => { }); for (const id in folkById) document.fonts?.load(`20px '${folkById[id].hand[0]}'`).catch(() => { }); }
+// Bring every card of those who live here in quietly, the ones on the table first, so that a tap opens a letter at once, also after the connection is gone.
+export async function fetchCards(letters, people) { for (const n of new Set([...letters.flatMap(l => [frontOf(l), l.who + '-inside']), ...people.flatMap(({ id }) => [id, id + '-inside', id + '-thanks'])])) await plate(n).catch(() => { }); for (const f of people) document.fonts?.load(`20px '${f.hand[0]}'`).catch(() => { }); }
 // A small picture of a card's cover.
 export async function cover(l, w = 260) { const f = await plate(frontOf(l)), k = document.createElement('canvas'), c = document.createElement('canvas'); press ||= new Press(); k.width = SW; k.height = SH; press.print(f, k, .1, .1); c.width = w; c.height = Math.round(w * SH / SW); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(k, 0, 0, c.width, c.height); return c; }
 let press;

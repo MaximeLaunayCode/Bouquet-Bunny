@@ -135,6 +135,14 @@ dialog,dialog::backdrop{opacity:0;transition:opacity .22s,display .22s allow-dis
 @font-face{font-family:'Hand Theo';src:url(assets/hand-nothing-you-could-do.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'Hand Ines';src:url(assets/hand-la-belle-aurore.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'Hand Papaya';src:url(assets/hand-cedarville-cursive.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Hand Pip';src:url(assets/hand-short-stack.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Hand Colette';src:url(assets/hand-dancing-script.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Hand Gus';src:url(assets/hand-kalam.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Hand Basile';src:url(assets/hand-indie-flower.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Hand Dot';src:url(assets/hand-sue-ellen-francisco.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Hand Elio';src:url(assets/hand-coming-soon.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Hand Hazel';src:url(assets/hand-architects-daughter.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Hand Bao';src:url(assets/hand-shadows-into-light-two.woff2) format('woff2');font-display:swap}
 
 /* greeting cards */
 .gift{--w:min(350px,calc(100vw - 64px),calc((100dvh - 176px - var(--safe-b))*.505));position:relative;width:var(--w);aspect-ratio:640/620;perspective:1100px;touch-action:none;container-type:inline-size}
