@@ -23,7 +23,9 @@ let ready = false;
 export async function prepare(R, room, logo) { if (ready) return; await document.fonts?.load('600 40px Fraunces').catch(() => { }); if (ready) return; ready = true; R.setTex = R.picture(paintSetTexture(room, logo)); build(R, 'greenhouse', greenhouse, 7); Object.entries({ firstThings, moreThings, binCorner, binsClosed, pottingCorner, cornerClosed }).forEach(([id, f], i) => build(R, id, f, 7 + i)); for (const pale of ['', '~']) { [0, 1, 2].forEach(n => { build(R, 'bin' + n + pale, soilBin(n, !!pale), 4 + n); build(R, 'shelf' + n + pale, shelf(n, !!pale), 8); }); build(R, 'basket' + pale, basket(!!pale), 6); } }
 export const build = (R, id, f, seed, q = 1, dim = 0) => { if (R.models.has(id)) return; const make = q => { const m = new Mesh(q); f(m, rng(seed)); return m.pack(); }, m = make(q); R.addModel(id, dim ? [m, m, make(dim)] : [m]); }; // dim: the detail its shadow is drawn with
 // home: how the shop looks now, from decor.js. Whatever it needs is built the first time it is seen.
-export function prepareShop(R, home) { build(R, 'street', street, 7, 1, .45); build(R, 'coins', coins, 2); dress(R, home); for (const f of FOLK) for (const part of ['head', 'body']) build(R, part + ':' + f.id, critter(f, .036, part), 3, .62); build(R, 'arm', arm, 3, .62); build(R, 'leg', leg, 3, .62); }
+export function prepareShop(R, home, people) { build(R, 'street', street, 7, 1, .45); build(R, 'coins', coins, 2); dress(R, home); people.forEach(f => needFolk(R, f)); build(R, 'arm', arm, 3, .62); build(R, 'leg', leg, 3, .62); }
+// f: a neighbour from folk.js, built when they first live here.
+export const needFolk = (R, f) => { for (const part of ['head', 'body']) build(R, part + ':' + f.id, critter(f, .036, part), 3, .62); };
 export const isReady = () => ready;
 const size = home => '~' + +home.big, model = (o, home) => 'f:' + o.id + (PIECES[o.id].stay ? '~' + +!!home.big : '') + (o.id === 'rolls' ? home.papers.join('+') : '') + ':' + (o.s || 0);
 export function dress(R, home, house = home.house) {
@@ -176,10 +178,11 @@ export const potSpot = (room, dy) => { const o = room.items.find(o => o.id === '
 // Somebody standing about in a room, turned a little towards what they look at.
 export const visitor = (st, id, [x, z], dy, time) => walk(st, id, x, dy + ROOM.y, z, { yaw: x > 0 ? -.3 : .3, look: x > 0 ? -.05 : .05, time });
 // Somebody strolls past now and then, stops to admire the shelves and walks on.
-const END = 10, stroll = now => { const all = long ? 38 : 26, slot = Math.floor(now / 1000 / all), t = now / 1000 - slot * all, h = (slot * 7919) % 97, id = FOLK[h % 6].id, dir = h % 2 ? 1 : -1, stop = (h % 5 - 2) * .9, v = PACE * .95 * paceOf(id), [A, B] = long ? dir > 0 ? [END, 23] : [23, END] : [END, END], a = trip(A + dir * stop, v, 0, .8), b = trip(B - dir * stop, v, .7, 0), off = a.T + 4.8; return { id, t, dir, stop, A, a, b, off, gone: t > off + b.T }; };
-export const passing = now => { const { id, gone } = stroll(now); return gone ? [] : [id]; }; // who that is just now
-export function passer(st, now, busy) {
-  const { id, t, dir, stop, A, a, b, off, gone } = stroll(now); if (gone || busy.includes(id)) return;
+// people: who lives here, newest: somebody who has just moved in comes by first.
+let walks = null; const END = 10, stroll = (now, people, newest) => { const all = long ? 38 : 26, slot = Math.floor(now / 1000 / all), t = now / 1000 - slot * all, h = (slot * 7919) % 97, id = (walks?.slot === slot ? walks : walks = { slot, id: newest || people[h % people.length].id }).id, dir = h % 2 ? 1 : -1, stop = (h % 5 - 2) * .9, v = PACE * .95 * paceOf(id), [A, B] = long ? dir > 0 ? [END, 23] : [23, END] : [END, END], a = trip(A + dir * stop, v, 0, .8), b = trip(B - dir * stop, v, .7, 0), off = a.T + 4.8; return { id, t, dir, stop, A, a, b, off, gone: t > off + b.T }; };
+export const passing = (now, people, newest) => { const { id, gone } = stroll(now, people, newest); return gone ? [] : [id]; }; // who that is just now
+export function passer(st, now, busy, people, newest) {
+  const { id, t, dir, stop, A, a, b, off, gone } = stroll(now, people, newest); if (gone || busy.includes(id)) return;
   const along = dir * 1.38, shelf = dir * 2.5, turn = t => smooth(a.T - .5, a.T + .5, t) * (1 - smooth(off - .5, off + .5, t)), aim = t => lerp(along, shelf, turn(t)), x = t < off ? a.at(t) - A : stop * dir + b.at(t - off), how = t < off ? a.how(t) : b.how(t - off);
   walk(st, id, x * dir, 0, 4.8, { yaw: aim(t), look: aim(t + .25) - dir * .45 * (1 - turn(t)), how, far: a.at(t) + b.at(t - off), turns: abs(shelf - along) * (t < off - .5 ? turn(t) : 2 - turn(t)), spin: rate(aim, t), time: t });
 }

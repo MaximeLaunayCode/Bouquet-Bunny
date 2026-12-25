@@ -72,7 +72,7 @@ export function createPavilion(a, p) {
   function wanted(now) { const w = W(); if (w.full) return !w.paid || now < w.paid + WINTER.party ? [0, 1, 2, 3] : [0]; return w.gift ? [GIVER] : []; }
   function company(now, away) {
     const g = G(), on = wanted(now), buys = id => g.shop.some(s => s?.who === id && s.end > now - SOON && s.end < now + SOON); for (const f of folk) if (!f.gone && (!on.includes(f.s) || away.includes(f.who) || buys(f.who))) f.gone = now;
-    for (const s of on) { if (folk.some(f => f.s === s)) continue; const l = FOLK.map(f => f.id).filter(id => !away.includes(id) && !buys(id) && !folk.some(f => f.who === id)); if (!l.length) break; folk.push({ s, who: l[Math.floor(Math.random() * l.length)], at: now - since < 400 ? now - LONG : now }); }
+    for (const s of on) { if (folk.some(f => f.s === s)) continue; const l = g.people().map(f => f.id).filter(id => !away.includes(id) && !buys(id) && !folk.some(f => f.who === id)); if (!l.length) break; folk.push({ s, who: l[Math.floor(Math.random() * l.length)], at: now - since < 400 ? now - LONG : now }); }
   }
   function stand(st, f, now) { // Returns false once they are out of sight.
     const { way, face } = SPOTS[f.s], v = PACE * paceOf(f.who), out = f.gone, go = trip(way.L, v, out ? .6 : 0, out ? 0 : .8), t = (now - (out || f.at)) / 1000, T = min(t, go.T); if (out && t > go.T) return false; const time = now / 1000 % 3600;
