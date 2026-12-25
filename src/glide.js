@@ -15,7 +15,7 @@ export class Glide {
     if (dt) this.pace = (this.x - this.seen) / dt; this.seen = this.x; return this.x;
   }
   visit(b) { this.at = clamp(b, 0, this.stops.length - 1); this.to = this.stops[this.at]; }
-  jump(b) { this.visit(b); this.x = this.seen = this.to; this.speed = this.pace = 0; this.drag = null; }
+  jump(b) { this.visit(b); this.x = this.seen = this.walks ? this.to : clamp(this.to, this.lo, this.hi); this.speed = this.pace = 0; this.drag = null; }
   // The finger moves the view by m. dx, dy: the same in pixels, to tell a walk from a look up or down. Returns whether it is one.
   pull(m, dx, dy) {
     const now = performance.now(), d = this.drag ||= { at: this.at, t: now, v: 0, x: 0, y: 0 }; d.x += abs(dx); d.y += abs(dy); const x = this.x + m, dt = max(1, now - d.t); this.x += m * (x > this.hi || x < this.lo ? .3 : 1); d.v = d.v * .5 + m / dt * .5; d.t = now; return d.x > d.y;

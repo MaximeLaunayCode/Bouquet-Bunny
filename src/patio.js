@@ -16,7 +16,7 @@ const here = upright(TERRACE_AT, WHITE, { glow: .12 }), lit = upright(TERRACE_AT
 const at = i => [X + TABLES[i][0], DECK, Z + TABLES[i][1]], top = PIECES.table.top, stand = TABLES.map((_, i) => upright(at(i), WHITE, { glow: .2 })), SIZE = .8, ASIDE = .36; // SIZE: of a bouquet out here, beside one in the shop. ASIDE: how far to the side it is carried, so that a face looks past the flowers
 // The way to every chair, from the street round the tables. floor: up onto the deck.
 const WAYS = [[[-1.5, 2.95], [-2.0, 2.0]], [[.35, 2.95], [.1, 1.9]], [[.95, 2.95], [.58, 1.4], [.16, -.1]], [[1.75, 2.95], [1.62, 1.4], [1.98, .35]]], floor = z => DECK * smooth(Z + FRONT + .16, Z + FRONT - .10, z);
-const SEATS = TABLES.map(([a, b], i) => CHAIRS[i].map(([x, z, face], n) => { const P = [X + a + x, DECK, Z + b + z], way = line([[20, 3.7], ...WAYS[i * 2 + n].map(([x, z]) => [X + x, z]), [P[0], P[2]]]), d = atan2(x, z) + (x > 0 ? -.5 : .5); return { at: P, face: face * .7, floor, aside: ASIDE, pace: PACE * .92, way, gone: wayTime(way, PACE * .92), stool: upright(P, WHITE, { twist: -face, glow: .2 }), cup: [X + a + sin(d) * .37, DECK + top + .02, Z + b + cos(d) * .37] }; }));
+const SEATS = TABLES.map(([a, b], i) => CHAIRS[i].map(([x, z, face], n) => { const P = [X + a + x, DECK, Z + b + z], way = line([[23, 4.45], [X + 3.8, 4.2], ...WAYS[i * 2 + n].map(([x, z]) => [X + x, z]), [P[0], P[2]]]), d = atan2(x, z) + (x > 0 ? -.5 : .5); return { at: P, face: face * .7, floor, aside: ASIDE, pace: PACE * .92, way, gone: wayTime(way, PACE * .92), stool: upright(P, WHITE, { twist: -face, glow: .2 }), cup: [X + a + sin(d) * .37, DECK + top + .02, Z + b + cos(d) * .37] }; }));
 export const isPatio = t => t === 'vines'; // choosing its climbing flowers, seen from close by
 
 // a: what main.js lends us. p: what plot.js lends us, as in stall.js, and {ready: is there a bouquet to put down, free: not promised to somebody, spent: it has been used, show: draws a bouquet}.
@@ -57,16 +57,16 @@ export function createPatio(a, p) {
     build(R, 'vine:' + look, climber(look), 7, 1, .5); build(R, 'vineBox', box, 7); build(R, 'patioLamps', lamps, 7); for (const id of ['table', 'chair']) build(R, `f:${id}:0`, furniture(id, 0, true, g.home.papers), 3, 1, .45);
   }
   const plants = BOXES.flatMap((x, b) => [['ranunculus', 1], ['daisy', 0], ['ranunculus', 2]].map(([id, c], i) => [id, c, [X + x + (i - 1) * .55, .98, Z + POSTS[0] + .19], { size: .42, n: 4, h: .36, seed: i * 4 + b * 7, wide: .16 }]));
-  // away: who is somewhere else just now, or null when nobody should come. show(b, at, size, yaw): draws a bouquet, held(b): how it is carried. Returns who is here.
+  // away: who is somewhere else just now, or null when nobody should come. show(b, at, size, yaw): draws a bouquet, held(b): how it is carried. Returns who is here, or once the terrace is out of sight, who is on the way past the visitor.
   function add(st, now, away, show, held) {
-    const g = G(), v = p.view(), t = T(); if (!g.home.big) return []; const right = v.x + v.half * 1.12; tick(now); if (right < 4) { since = 0; went = []; return []; } since ||= now; prepare(); st.add('deck', here); if (!t) { st.add('cartSign', sign); return []; }
-    st.add('vine:' + (trying || t.look), here); st.add('vineBox', here); st.add('patioLamps', lit); for (const o of plants) tuft(st.add, ...o); if (away) g.greet(now, away, since);
+    const g = G(), v = p.view(), t = T(); if (!g.home.big) return []; const right = v.x + v.half * 1.12; tick(now); if (right < 4) { since = 0; went = []; return []; } since ||= now; prepare(); const gone = v.x - v.half * 1.12 > X + HALF + .3; if (gone && !t) return []; if (!gone) st.add('deck', here); if (!t) { st.add('cartSign', sign); return []; }
+    if (!gone) { st.add('vine:' + (trying || t.look), here); st.add('vineBox', here); st.add('patioLamps', lit); for (const o of plants) if (Math.abs(o[2][0] - v.x) < v.half * 1.12 + .3) tuft(st.add, ...o); } if (away) g.greet(now, away, since); const seen = [];
     for (let i = 0; i < t.tables; i++) {
-      st.add('f:table:0', stand[i]); for (const c of SEATS[i]) st.add('f:chair:0', c.stool); const s = t.set[i], P = at(i); if (!s) continue; show(s.b, [P[0], P[1] + top + .01, P[2]], SIZE);
-      if (away) s.guests.forEach((q, n) => { const c = SEATS[i][n % 2]; if (q.who && q.came <= now && now < q.end && sitter(st, q.who, c.way, c, (now - q.came) / 1000, null, now / 1000)) st.add('teacup', upright(c.cup, byId.teacup.pal[n % byId.teacup.pal.length].lin, { scale: .6, twist: n })); });
+      if (!gone) { st.add('f:table:0', stand[i]); for (const c of SEATS[i]) st.add('f:chair:0', c.stool); } const s = t.set[i], P = at(i); if (!s) continue; show(s.b, [P[0], P[1] + top + .01, P[2]], SIZE);
+      if (away) s.guests.forEach((q, n) => { const c = SEATS[i][n % 2]; if (!q.who || q.came > now || now >= q.end || (gone && now - q.came > c.gone * 1500)) return; seen.push(q.who); if (sitter(st, q.who, c.way, c, (now - q.came) / 1000, null, now / 1000)) st.add('teacup', upright(c.cup, byId.teacup.pal[n % byId.teacup.pal.length].lin, { scale: .6, twist: n })); });
     }
     if (!away) return []; went = went.filter(w => { const s = (now - w.at) / 1000, c = SEATS[w.i][w.n % 2]; if (s > c.gone) return false; sitter(st, w.who, c.way, c, 99, s, now / 1000, w.last ? (put, up) => carry(w, put, up, show, held) : null); return true; });
-    return [...g.sitting(now).map(q => q.who), ...went.map(w => w.who)].filter(Boolean);
+    return [...(gone ? seen : g.sitting(now).map(q => q.who)), ...went.map(w => w.who)].filter(Boolean);
   }
   // The last guest takes the bouquet home, from the table into both arms.
   function carry(w, put, up, show, held) { const o = held(w.b), P = at(w.i), q = put([ASIDE * up, .286, .23 + o.girth * o.held / TALL]), e = smooth(0, 1, up); show(w.b, [lerp(P[0], q[0], e), lerp(P[1] + top, q[1], e) + sin(e * PI) * .25, lerp(P[2], q[2], e)], lerp(o.size * SIZE, o.held, e), true); }
@@ -77,7 +77,7 @@ export function createPatio(a, p) {
   /* ---------- labels, and what lies under a finger ---------- */
   const make = f => { const b = document.createElement('button'); b.className = 'plot'; b.hidden = true; b.onclick = f; document.getElementById('plotLabels').append(b); return b; }, board = make(open), tags = TABLES.map((_, i) => make(() => table(i)));
   const tiny = () => p.view().half * 52 > innerWidth; // so small on the screen that one label speaks for both tables
-  const near = () => { const v = p.view(); return !(v.walks && !(v.east && v.off > .4)); };
+  const near = () => { const v = p.view(); return !(v.walks && !(v.east && v.off > .4 && v.past < .6)); };
   function labels(VP, shown) {
     const g = G(), t = T(); shown = shown && g.home.big && near(); board.hidden = !shown || !!t; if (!board.hidden) { p.sign(board, VP, LETTERS, 1.80, 'Tea terrace', p.cost(TERRACE.level, TERRACE.price)); board.setAttribute('aria-label', `Open a tea terrace${g.level < TERRACE.level ? ', from level ' + TERRACE.level : ''}`); }
     const buys = t && g.coins >= (g.tablePrice() ?? 1 / 0); tags.forEach((b, i) => {
