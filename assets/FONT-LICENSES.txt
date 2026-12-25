@@ -547,3 +547,83 @@ The full text of the SIL Open Font License is copied above.
 -----------------------------------------------------------
 @fontsource/homemade-apple (assets/hand-homemade-apple.woff2)
 Homemade Apple, by Font Diner. Licensed under the Apache License, Version 2.0, copied above.
+
+-----------------------------------------------------------
+@fontsource/short-stack (assets/hand-short-stack.woff2)
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/dancing-script (assets/hand-dancing-script.woff2)
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/kalam (assets/hand-kalam.woff2)
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/indie-flower (assets/hand-indie-flower.woff2)
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/sue-ellen-francisco (assets/hand-sue-ellen-francisco.woff2)
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/coming-soon (assets/hand-coming-soon.woff2)
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/architects-daughter (assets/hand-architects-daughter.woff2)
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+The full text of the SIL Open Font License is copied above.
+
+-----------------------------------------------------------
+@fontsource/shadows-into-light-two (assets/hand-shadows-into-light-two.woff2)
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+The full text of the SIL Open Font License is copied above.

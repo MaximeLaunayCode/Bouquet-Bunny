@@ -1,6 +1,7 @@
 // How the neighbours move: small quick steps that carry them, a bounce and a waddle, arms that swing against the legs, and time to start, turn and stop.
 // Everything follows from the moment asked for, so a neighbour looks the same whenever the picture is drawn.
-import { lerp, smooth, clamp, add, sub, mul, norm, cross, TAU } from './math.js';
+import { lerp, smooth, clamp, add, sub, mul, norm, cross, lin, TAU } from './math.js';
+import { FOLK } from './folk.js';
 
 const { sin, cos, atan2, sqrt, hypot, PI, max, min, abs } = Math;
 export const TALL = 1.12, PACE = 1.5; // how large they stand, and how far they get in a second
@@ -12,7 +13,17 @@ const WAY = {
   theo: { step: .41, pace: .92, bob: .042, roll: .065, turn: .07, swing: .38, lean: .02, tilt: .07 }, // dreamy, with a nodding head
   ines: { step: .33, pace: .98, bob: .046, roll: .050, turn: .09, swing: .48, lean: .03, tilt: .04 }, // neat small steps
   papaya: { step: .38, pace: .94, bob: .044, roll: .085, turn: .17, swing: .62, lean: -.03, tilt: .02 }, // proud
+  colette: { step: .36, pace: 1.00, bob: .036, roll: .040, turn: .15, swing: .50, lean: .02, tilt: .03 }, // glides, with a sway of the hips
+  basile: { step: .33, pace: .95, bob: .075, roll: .060, turn: .07, swing: .45, lean: .05, tilt: .04 }, // bouncy
+  gus: { step: .44, pace: 1.00, bob: .110, roll: .030, turn: .05, swing: .55, lean: .06, tilt: .02 }, // springs along
+  pip: { step: .27, pace: .92, bob: .036, roll: .150, turn: .18, swing: .30, lean: -.02, tilt: .05 }, // waddles
+  elio: { step: .42, pace: 1.06, bob: .070, roll: .035, turn: .06, swing: .55, lean: .03, tilt: .03 }, // light on their feet
+  hazel: { step: .29, pace: .90, bob: .040, roll: .090, turn: .10, swing: .40, lean: .08, tilt: .05 }, // shuffles
+  dot: { step: .28, pace: 1.12, bob: .050, roll: .045, turn: .08, swing: .75, lean: .08, tilt: .02 }, // scurries
+  bao: { step: .36, pace: .87, bob: .034, roll: .125, turn: .13, swing: .36, lean: .04, tilt: .04 }, // rolls along
 };
+// Arms and legs of another colour than the fur.
+const LIMBS = Object.fromEntries(FOLK.map(f => [f.id, [f.arm, f.leg].map(c => c && Array(3).fill(lin(c)))]));
 export const paceOf = id => WAY[id].pace, SLOWEST = min(...Object.values(WAY).map(w => w.pace));
 
 /* ---------- getting from here to there ---------- */
@@ -60,11 +71,11 @@ export function figure(st, id, pal, o) {
     const c = (ph / TAU + (s > 0 ? 0 : .5)) % 1, u = c < 0 ? c + 1 : c, down = u < .55, v = (u - .55) / .45, z = reachOut * (down ? 1 - 2 * u / .55 : -1 + 2 * smooth(0, 1, v)), up = down ? 0 : sin(v * PI) * (.085 + w.bob * .5) * pace;
     const a = lerp(Math.asin(clamp(z * .55 / SOLE[0], -.8, .8)) + (down ? 0 : -.35 * sin(v * PI) * (1 - v) * pace), 1.25 + .10 * sin(time * 1.7 + s + seed), sit), [ca, sa] = [cos(a), sin(a)];
     const sole = -SOLE[0] * ca + SOLE[1] * sa - sqrt((SOLE[2] * ca) ** 2 + (SOLE[3] * sa) ** 2), F = turned(yaw, -a, 0), G = turned(yaw, 0, 0), hip = G.of([s * lerp(HIP[0], HIP[0] * .85, sit), lerp(up - sole, HIP[1], sit), lerp(z * .45, .06, sit)]);
-    st.add('leg', part(add([at[0], at[1] + lift, at[2]], mul(hip, TALL)), F.X, F.Y, TALL, fur));
+    st.add('leg', part(add([at[0], at[1] + lift, at[2]], mul(hip, TALL)), F.X, F.Y, TALL, LIMBS[id][1] || fur));
     // An arm swings against the leg on its side. For a vase both reach forwards.
     const swing = -pace * w.swing * cos(ph - .25) * s + rest * .05 * sin(still + s), [sc, sn] = [cos(swing), sin(swing)], [x, y, q] = sub(REST.hand, REST.arm), loose = add(REST.arm, [x + .03 * pace, y * sc + q * sn, q * sc - y * sn]);
     const flip = p => [p[0] * s, p[1], p[2]], hand = put(add(flip(mix(mix(loose, HOLD.hand, hold), REACH, reach)), [clamp(aside, -.31, .31), 0, .2 * abs(aside)])), arm = put(flip(mix(REST.arm, HOLD.arm, max(hold, reach)))), Y = norm(sub(arm, hand)), X = norm(cross(Y, B.of([0, 0, 1])));
-    st.add('arm', part(hand, X, Y, TALL * lerp(REST.size, HOLD.size, max(hold, reach)), fur));
+    st.add('arm', part(hand, X, Y, TALL * lerp(REST.size, HOLD.size, max(hold, reach)), LIMBS[id][0] || fur));
   }
   return put;
 }
