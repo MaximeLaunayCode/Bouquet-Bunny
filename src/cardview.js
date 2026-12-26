@@ -2,13 +2,13 @@
 import { Press, heart, SW, SH, CW, CH, PAD } from './cards.js';
 import { picture } from './load.js';
 import { folkById } from './folk.js';
-const esc = s => s.replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`);
+export const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const HEART = '<path d="M12 20C5 15 3 11.500 3 8.500A4.800 4.800 0 0 1 12 6.500 4.800 4.800 0 0 1 21 8.500C21 11.500 19 15 12 20z"/>';
 export const hearts = n => `<span class="hearts" role="img" aria-label="Friendship ${n} of 5">${[0, 1, 2, 3, 4].map(i => `<svg viewBox="0 0 24 24" class="${i < n ? 'on' : ''}">${HEART}</svg>`).join('')}</span>`;
 // Each word leans a little its own way and is written in turn when the card opens.
 const words = t => t.split(' ').map((w, i) => `<span style="--i:${i};--dy:${((i * 37 + w.length * 13) % 7 / 3 - 1).toFixed(2)}">${esc(w)}</span>`).join(' ');
 // What is written inside. wants: chips of the flowers asked for, pay: coins, shown as a foil seal on the paper tag that is the button.
-export const pageHTML = l => { const p = folkById[l.who]; return `<div class="sheetlet${l.wants ? '' : ' note'}" style="--scarf:${p.s};--hand:'${p.hand[0]}';--z:${p.hand[1]};--ink2:${p.hand[2]}"><p class="hand">${words(l.text)}</p><p class="sign"><span style="--i:${l.text.split(' ').length + 2};--dy:-2">${p.name}</span>${hearts(l.hearts || 0)}</p>${l.gift ? `<div class="wants gifted"><li>${l.gift}</li></div>` : ''}${l.wants ? `<ul class="wants${l.wants.length > 3 ? ' four' : ''}">${l.wants.map(w => `<li>${w}</li>`).join('')}</ul>` : ''}<footer>${l.pay ? `<button class="tag"${l.wants ? '' : ' data-thanks="1"'}><span>${l.wants ? 'Make this bouquet' : 'Thank you!'}</span><i class="foil" aria-label="${l.pay} coins">${l.pay}</i></button>` : l.foot || ''}</footer></div>`; };
+export const pageHTML = l => { const p = folkById[l.who]; return `<div class="sheetlet${l.wants ? '' : ' note'}${l.from ? ' friend' : ''}" style="--scarf:${p.s};--hand:'${p.hand[0]}';--z:${p.hand[1]};--ink2:${p.hand[2]}"><p class="hand">${words(l.text)}</p><p class="sign"><span style="--i:${l.text.split(' ').length + 2};--dy:-2">${l.from ? esc(l.from) : p.name}</span>${l.from ? '' : hearts(l.hearts || 0)}</p>${l.gift ? `<div class="wants gifted"><li>${l.gift}</li></div>` : ''}${l.wants ? `<ul class="wants${l.wants.length > 3 ? ' four' : ''}">${l.wants.map(w => `<li>${w}</li>`).join('')}</ul>` : ''}<footer>${l.pay ? `<button class="tag"${l.wants ? '' : ' data-thanks="1"'}><span>${l.wants ? 'Make this bouquet' : 'Thank you!'}</span><i class="foil" aria-label="${l.pay} coins">${l.pay}</i></button>` : l.foot || ''}</footer></div>`; };
 // The envelope a card arrives in, pressed like the cards (see bake.js).
 const envelopes = {}; export const fetchEnvelopes = people => { for (const { id } of people) (envelopes[id] ||= new Image()).src = `${DIR + id}-envelope.webp`; };
 export const envelopeHTML = who => `<button class="envelope" data-open="${who}" aria-label="Letter from ${folkById[who].name}"><img src="${DIR + who}-envelope.webp" alt="" draggable="false"></button>`;
@@ -30,8 +30,8 @@ export async function cover(l, w = 260) { const f = await plate(frontOf(l)), k =
 let press;
 // plates: {front, back} from paintCover and paintInside. Returns {el, open(), close(), toggle(), stop()}.
 export function holdCard(l, plates, { onOpen } = {}) {
-  press ||= new Press(); const name = folkById[l.who].name, el = document.createElement('div'); el.className = 'gift'; el.style.setProperty('--bg', folkById[l.who].bg);
-  el.innerHTML = `<div class="lean"><i class="board"></i><div class="inner"><div class="page">${pageHTML(l)}</div><i class="fall"></i></div><button class="cover" aria-expanded="false" aria-label="Card from ${name}. Open it"><canvas class="front" width="${SW}" height="${SH}"></canvas><canvas class="back" width="${SW}" height="${SH}"></canvas></button></div>`;
+  press ||= new Press(); const name = l.from || folkById[l.who].name, el = document.createElement('div'); el.className = 'gift'; el.style.setProperty('--bg', folkById[l.who].bg);
+  el.innerHTML = `<div class="lean"><i class="board"></i><div class="inner"><div class="page">${pageHTML(l)}</div><i class="fall"></i></div><button class="cover" aria-expanded="false" aria-label="Card from ${esc(name)}. Open it"><canvas class="front" width="${SW}" height="${SH}"></canvas><canvas class="back" width="${SW}" height="${SH}"></canvas></button></div>`;
   const q = s => el.querySelector(s), lean = q('.lean'), cover = q('.cover'), page = q('.page'), inner = q('.inner'), fall = q('.fall'), [F, B] = cover.children, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   let a = 0, va = 0, goal = 0, tx = 0, ty = 0, gx = 0, gy = 0, t0 = performance.now(), last = t0, touch = -1e9, raf = 0, ink = 0, down = null, moved = false, seen = '', closed = null; document.fonts?.load(`20px '${folkById[l.who].hand[0]}'`).catch(() => { }); page.inert = true;
   // Flower pictures are copied onto small canvases: iPhones may blink an <img> while the page around it is being redrawn.

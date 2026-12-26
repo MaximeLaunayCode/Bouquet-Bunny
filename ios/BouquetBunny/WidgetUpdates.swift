@@ -21,5 +21,10 @@ final class WidgetUpdates: NSObject, WKScriptMessageHandler {
             WidgetStore.photo = photo
             WidgetCenter.shared.reloadTimelines(ofKind: WidgetStore.bouquet)
         }
+        if let gift = body["friend"] as? [String: String],
+           let large = gift["large"].flatMap({ Data(base64Encoded: $0) }), let small = gift["small"].flatMap({ Data(base64Encoded: $0) }) {
+            WidgetStore.gift = .init(large: large, small: small, text: gift["text"] ?? "", from: gift["from"] ?? "")
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetStore.friend)
+        }
     }
 }

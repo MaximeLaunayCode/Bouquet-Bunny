@@ -66,7 +66,7 @@
 <dialog id="menu" aria-label="Menu"><div class="sheet paper low"><button class="grab" data-close aria-label="Close the menu"></button><div class="pageful">
   <div id="purse" role="status"></div>
   <div id="places"></div>
-  <div class="minis"><button id="bPhoto">Photo</button><button id="bLook">Light</button><button id="bSound" aria-pressed="true">Sound</button><button id="bShelf">Saved</button><button id="mark">Title</button></div>
+  <div class="minis"><button id="bPhoto">Photo</button><button id="bLook">Light</button><button id="bSound" aria-pressed="true">Sound</button><button id="bShelf">Saved</button><button id="bSend" hidden>Send</button><button id="mark">Title</button></div>
 </div></div></dialog>
 
 <dialog id="shelf" aria-label="Shelf and ideas"><div class="sheet paper">
@@ -82,6 +82,20 @@
 <dialog id="levelUp" aria-label="New level"><div class="sheet paper"><div class="pageful"><h3 id="lvN"></h3><p id="lvText"></p><div id="lvNew"></div><button id="lvOk" class="pill">Lovely</button></div></div></dialog>
 
 <dialog id="photo" aria-label="Photo"><div class="sheet paper"><button class="x" data-close aria-label="Close"></button><div class="pageful"><img id="pImg" alt="Photo of your bouquet"><div class="row"><button id="pSave" class="pill">Save photo</button></div><p id="pNote"></p></div></div></dialog>
+
+<dialog id="send" aria-label="Send to a friend"><div class="sheet paper low"><button class="x" data-close aria-label="Close"></button><div class="pageful">
+  <h3>Send to a friend</h3>
+  <div id="sCards" role="radiogroup" aria-label="Card"></div>
+  <label class="field"><textarea id="sText" rows="2" maxlength="60" placeholder="A few words" aria-label="A few words"></textarea><small id="sLeft"></small></label>
+  <label class="field line"><span>From</span><input id="sFrom" maxlength="20" placeholder="your name" autocomplete="given-name" autocapitalize="words" enterkeyhint="done"></label>
+  <button id="sGo" class="pill">Send</button>
+</div></div></dialog>
+
+<dialog id="parcel" aria-label="A bouquet for you"><div id="pRoom">
+  <i id="pBlur"></i><button class="x" data-close aria-label="Close"></button>
+  <h3 id="pFrom"></h3><div id="pStage"></div><p id="pHint" role="status"></p>
+  <div id="pRow"><button id="pNext" class="big"></button><button id="pBack" class="big quiet">Send one back</button></div>
+</div></dialog>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

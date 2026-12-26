@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 
 struct GameView: UIViewRepresentable {
-    let visits: Int
+    let visit: Visit?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -15,6 +15,7 @@ struct GameView: UIViewRepresentable {
         setup.userContentController.addScriptMessageHandler(PhotoSharing(), contentWorld: .page, name: PhotoSharing.name)
         setup.userContentController.add(Notices(), name: Notices.name)
         setup.userContentController.add(WidgetUpdates(), name: WidgetUpdates.name)
+        setup.userContentController.add(Post(), name: Post.name)
 
         let view = WKWebView(frame: .zero, configuration: setup)
         view.navigationDelegate = context.coordinator
@@ -32,22 +33,24 @@ struct GameView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
-        guard visits != context.coordinator.visits else { return }
-        context.coordinator.visits = visits
-        context.coordinator.openGreenhouse(in: view)
+        guard let visit, visit != context.coordinator.visit else { return }
+        context.coordinator.visit = visit
+        context.coordinator.receive(visit, in: view)
     }
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
-        var visits = 0
+        var visit: Visit?
         private var opening: Task<Void, any Error>?
 
         /// The game may still be starting, so this asks until it answers.
-        func openGreenhouse(in view: WKWebView) {
+        func receive(_ visit: Visit, in view: WKWebView) {
             opening?.cancel()
             opening = Task { [weak view] in
                 for _ in 0..<60 where !Task.isCancelled {
-                    if let view, try await view.evaluateJavaScript("window.openGreenhouse?.() ?? false") as? Bool == true { return }
+                    // What a friend sent is handed over as a value and never becomes part of the script.
+                    let done = try? await view?.callAsyncJavaScript("return window[name]?.(text) ?? false", arguments: ["name": visit.function, "text": visit.text], contentWorld: .page)
+                    if done as? Bool == true { return }
                     try await Task.sleep(for: .milliseconds(500))
                 }
             }

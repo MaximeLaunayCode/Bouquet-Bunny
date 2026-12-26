@@ -22,7 +22,7 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 
 `ios/BouquetBunny.xcodeproj` puts this same game inside an iOS app (iOS 17 or later). It plays offline from the files in this folder, so a change to the game is in the app at the next build. Photos open the iPhone's share sheet. While the app is closed, it can tell you about flowers in bloom, sold bouquets and letters; the iPhone asks for permission when the first seed is sown. Saves are the app's own: a garden begun in a browser does not appear there.
 
-Open the project in Xcode 16 or later, pick a simulator and press Run. For a real iPhone, first put `DEVELOPMENT_TEAM = <your team's ID>` in `ios/Team.xcconfig`. There are two widgets: My garden and My bouquet. The app and the widgets share a small folder (`ios/Shared`), because a widget cannot run the game. The simulator shows how the app looks and works, not how fast it runs on a phone.
+Open the project in Xcode 16 or later, pick a simulator and press Run. For a real iPhone, first put `DEVELOPMENT_TEAM = <your team's ID>` in `ios/Team.xcconfig`. There are three widgets: My garden, My bouquet and From a friend. In the app you can also send a bouquet with a card: it travels as a small `.bouquet` file through any app that sends files, and opens in the friend's app. The app and the widgets share a small folder (`ios/Shared`), because a widget cannot run the game. The simulator shows how the app looks and works, not how fast it runs on a phone.
 
 ## Play
 
@@ -68,6 +68,7 @@ Open the project in Xcode 16 or later, pick a simulator and press Run. For a rea
 | `src/weekly.js` | The rules of the winter garden: its price, the colours of each week, what the neighbours bring and leave |
 | `src/winter.js`, `pavilion.js` | The winter garden, its keepsake trees and where every flower of the grand bouquet goes; filling it, and the neighbours who come |
 | `src/app.js` | The way to the iPhone app, for its messages and widgets |
+| `src/parcel.js`, `post.js` | A bouquet for a friend: its file, its card, and the pictures for the friend's widget |
 | `src/notices.js` | What the iPhone app may tell you while it is closed, and when |
 | `src/glide.js` | Walking sideways past a row of places by swiping: the greenhouse and the street |
 | `src/greenhouse.js` | The greenhouse: its three places, the bins and baskets, and where everything grows |
