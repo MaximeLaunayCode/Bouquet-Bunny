@@ -125,7 +125,7 @@ export function createPhoto(a) {
   function open() {
     if (on) return; a.dissolve(); on = true; was = cam.pitch; k = 1; pan = [0, 0]; focus = null; seen = null; snap = true; cam.vy = 0; pts.clear(); $('faces').textContent = ''; pad.hidden = false; body.classList.add('shooting'); drawFormat(); layout();
     const known = people().map(f => f.id), l = guests.map(g => g.id); guests = guests.filter(g => !g.gone && known.includes(g.id)); if (!l.length) for (const id of store.get('guests', []).filter(id => known.includes(id)).slice(0, 2)) invite(id); for (const g of guests) g.in = 1; drawFaces(); showFaces(false);
-    if (!store.get('shothint', 0)) { store.set('shothint', 1); toast(a.coarse ? 'Tap a flower to focus. Pinch to come closer.' : 'Click a flower to focus. Scroll to come closer.', 4200); }
+    if (!store.get('shothint', 0)) { store.set('shothint', 1); toast(a.coarse ? 'Tap a flower to focus, pinch to zoom.' : 'Click a flower to focus, scroll to zoom.', 4200); }
   }
   function close() { if (!on) return; a.dissolve(); on = false; cam.pitch = was; cam.vy = 0; pad.hidden = true; body.classList.remove('shooting', 'inviting'); $('photo').close(); }
 
