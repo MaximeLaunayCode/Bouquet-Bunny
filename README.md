@@ -18,6 +18,12 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. To publish, upload the folder to any static host.
 
+## iPhone app
+
+`ios/BouquetBunny.xcodeproj` puts this same game inside an iOS app (iOS 17 or later). It plays offline from the files in this folder, so a change to the game is in the app at the next build. Photos open the iPhone's share sheet. Saves are the app's own: a garden begun in a browser does not appear there.
+
+Open the project in Xcode 16 or later, pick a simulator and press Run. For a real iPhone, first choose your team under Signing & Capabilities. The simulator shows how the app looks and works, not how fast it runs on a phone.
+
 ## Play
 
 | | Phone | Computer |
