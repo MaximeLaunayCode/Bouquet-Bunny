@@ -3,6 +3,7 @@ import { DESIGNS, WORDS, read, tidy } from './parcel.js';
 import { holdCard, platesOf, esc } from './cardview.js';
 import { folkById } from './folk.js';
 import { hears, tell } from './app.js';
+import { INKS, INK_NAMES, createPen, paint, read as strokes, write as inked } from './pen.js';
 
 const $ = id => document.getElementById(id), HAND = 'Cav', INK = '#57382e', ROSE = '#c2465e', PAPER = '#fffaf0';
 const EDGE = 44, STEP = 5; // how far the card keeps from the edge of the widget, and how big one pixel of the small outline is
@@ -30,14 +31,20 @@ function lines(x, text, w, h, big, small) {
 }
 function sheet(x, w, h, r, fill) { x.save(); x.shadowColor = '#4a261a66'; x.shadowBlur = 22; x.shadowOffsetY = 9; x.fillStyle = fill; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, r); x.fill(); x.restore(); }
 function scene(s, size, box, write) { const { space, x, y } = place(s.outline, size, box), c = document.createElement('canvas'), k = c.getContext('2d'); [c.width, c.height] = size; s.shoot(...size, space); k.drawImage(s.cv, 0, 0); k.translate(x + box[0] / 2, y + box[1] / 2); k.textAlign = 'center'; k.textBaseline = 'middle'; write(k); return c.toDataURL('image/jpeg', .88); }
+// What is on the card: the words, the name and the drawing, on W by H of paper with its middle at 0, 0.
+const W = 338, H = 258;
+function face(x, p, bare) { // bare: it is painted onto paper that is already there
+  x.save(); x.fillStyle = bare ? '#0000' : PAPER; x.beginPath(); x.roundRect(-W / 2, -H / 2, W, H, 4); x.fill(); x.clip(); x.textAlign = 'center'; x.textBaseline = 'middle'; const drawn = strokes(p.draw), n = lines(x, p.from.replaceAll(' ', '\u00a0'), W - 32, 50, 48, 26);
+  if (p.text) { const t = lines(x, p.text, W - 32, H - 82, 68, 34), step = t.px * .98, top = -(t.out.length * step + 58) / 2; x.font = font(t.px); x.fillStyle = INK; t.out.forEach((l, i) => x.fillText(l, 0, top + (i + .5) * step, W - 16)); x.font = font(n.px); x.fillStyle = ROSE; x.fillText(p.from, 0, top + t.out.length * step + 33, W - 16); }
+  else { x.font = font(drawn.length ? n.px * .8 : n.px * 1.3); x.fillStyle = ROSE; x.fillText(p.from, 0, drawn.length ? H / 2 - 28 : 0, W - 16); } // without words, a drawing has the paper to itself
+  paint(x, drawn, -W / 2, -H / 2, W); x.restore();
+}
+// The same on a canvas of its own, as wide as it is shown.
+function paperOf(p, wide, c = document.createElement('canvas'), bare) { const k = Math.max(1, wide * Math.min(3, devicePixelRatio || 1)) / W, x = c.getContext('2d'); c.width = Math.round(W * k); c.height = Math.round(H * k); x.translate(c.width / 2, c.height / 2); x.scale(k, k); face(x, p, bare); return c; }
 // The large widget: the bouquet with its card beside it.
 function withCard(s, p) {
-  const w = 372, h = 292, tilt = .055, box = [w * Math.cos(tilt) + h * Math.sin(tilt), h * Math.cos(tilt) + w * Math.sin(tilt)];
-  return scene(s, [1000, 1040], box, x => {
-    x.rotate(tilt); sheet(x, w, h, 12, '#fffdf8'); x.fillStyle = folkById[p.card].bg; x.beginPath(); x.roundRect(4 - w / 2, 4 - h / 2, w - 8, h - 8, 9); x.fill(); x.fillStyle = PAPER; x.beginPath(); x.roundRect(17 - w / 2, 17 - h / 2, w - 34, h - 34, 4); x.fill();
-    const name = p.text ? 58 : 0, t = lines(x, p.text || p.from, w - 66, h - 58 - name, 68, 34), top = -(t.out.length * t.px * .98 + name) / 2; x.fillStyle = p.text ? INK : ROSE; t.out.forEach((l, i) => x.fillText(l, 0, top + (i + .5) * t.px * .98, w - 50));
-    if (name) { const n = lines(x, p.from.replaceAll(' ', '\u00a0'), w - 66, 50, 48, 26); x.font = font(n.px); x.fillStyle = ROSE; x.fillText(p.from, 0, top + t.out.length * t.px * .98 + 33, w - 50); }
-  });
+  const w = W + 34, h = H + 34, tilt = .055, box = [w * Math.cos(tilt) + h * Math.sin(tilt), h * Math.cos(tilt) + w * Math.sin(tilt)];
+  return scene(s, [1000, 1040], box, x => { x.rotate(tilt); sheet(x, w, h, 12, '#fffdf8'); x.fillStyle = folkById[p.card].bg; x.beginPath(); x.roundRect(4 - w / 2, 4 - h / 2, w - 8, h - 8, 9); x.fill(); face(x, p); });
 }
 // The small widget: the bouquet, and a tag that says who sent it.
 function withTag(s, p) {
@@ -50,17 +57,21 @@ export function createPost(a) {
   const box = $('sCards'), text = $('sText'), from = $('sFrom'), dialog = $('parcel'), room = $('pRoom'), stage = $('pStage'), next = $('pNext'); if (!DESIGNS.includes(card)) card = DESIGNS[0];
 
   /* ---------- writing ---------- */
-  const count = () => { $('sLeft').textContent = `${text.value.length} of ${WORDS}`; }, pick = id => { card = id; for (const b of box.children) b.setAttribute('aria-checked', b.dataset.card === id); };
+  const sheetNow = () => ({ card, text: text.value.trim(), from: from.value.trim() || 'your name', draw: inked(pen.lines) }), count = () => { $('sLeft').textContent = `${text.value.length} of ${WORDS}`; text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; }, pick = id => { card = id; pad.style.setProperty('--edge', folkById[id].bg); for (const b of box.children) b.setAttribute('aria-checked', b.dataset.card === id); };
+  // The card as it will arrive, to draw on. Cream ink would not show on it.
+  const pad = $('sPad'), inks = $('sInks'), show = l => { $('sUndo').disabled = !l.length; if (pad.clientWidth) paperOf({ ...sheetNow(), draw: inked(l) }, pad.clientWidth, pad); }, pen = createPen(pad, { show, spot(e) { const r = pad.getBoundingClientRect(), k = pad.clientWidth; return [(e.clientX - r.left - pad.clientLeft) / k, (e.clientY - r.top - pad.clientTop) / k]; } }), dip = i => { pen.ink = i; for (const b of inks.querySelectorAll('[data-ink]')) b.setAttribute('aria-pressed', +b.dataset.ink === i); };
+  inks.insertAdjacentHTML('afterbegin', INKS.map((c, i) => i ? `<button class="sw" data-ink="${i}" aria-label="${INK_NAMES[i]} pen" title="${INK_NAMES[i]}"><i style="background:${c}"></i></button>` : '').join('')); $('sUndo').innerHTML = a.icon('undo');
+  inks.onclick = e => { const i = e.target.closest('[data-ink]')?.dataset.ink; if (i) { dip(+i); a.snd.tick(); } }; $('sUndo').onclick = () => { pen.undo(); a.snd.tick(); }; pad.addEventListener('pointerdown', () => document.activeElement?.blur());
   box.innerHTML = DESIGNS.map(id => `<button role="radio" data-card="${id}" aria-label="${folkById[id].name}'s card"></button>`).join('');
   box.onclick = e => { const id = e.target.closest('[data-card]')?.dataset.card; if (id) { pick(id); a.snd.tick(); } };
-  text.oninput = () => { if (/\n/.test(text.value)) { text.value = text.value.replace(/\n/g, ' ').trimEnd(); text.blur(); } count(); }; from.onkeydown = e => { if (e.key === 'Enter') from.blur(); };
+  text.oninput = () => { if (/\n/.test(text.value)) { text.value = text.value.replace(/\n/g, ' ').trimEnd(); text.blur(); } count(); show(pen.lines); }; from.oninput = () => show(pen.lines); from.onkeydown = e => { if (e.key === 'Enter') from.blur(); };
   // The keyboard covers the bottom of the screen, so the sheet moves up above it.
   const view = window.visualViewport, lift = () => { const up = $('send').open ? Math.max(0, innerHeight - view.height - view.offsetTop) : 0; $('send').style.setProperty('--up', `${up}px`); }; view?.addEventListener('resize', lift); view?.addEventListener('scroll', lift);
   $('send').addEventListener('close', () => { document.activeElement?.blur(); scrollTo(0, 0); });
-  $('sGo').onclick = () => { const b = a.pack(), p = b && tidy({ v: 1, ...b, card, text: text.value, from: from.value }); if (!p) return; a.store.set('card', card); a.store.set('name', from.value.trim()); $('send').close(); a.snd.pick(); tell('post', { file: JSON.stringify(p), from: from.value.trim() }); };
+  $('sGo').onclick = () => { const b = a.pack(), p = b && tidy({ v: 1, ...b, card, text: text.value, from: from.value, draw: inked(pen.lines) }); if (!p) return; a.store.set('card', card); a.store.set('name', from.value.trim()); $('send').close(); a.snd.pick(); tell('post', { file: JSON.stringify(p), from: from.value.trim() }); };
   function write() {
     if (!a.pack()) return a.toast('Put a stem in first.'); for (const b of box.children) b.innerHTML ||= `<img src="assets/cards/${b.dataset.card}.webp" alt="" draggable="false">`;
-    text.value = ''; from.value = a.store.get('name', ''); count(); pick(card); $('send').showModal(); document.activeElement?.blur();
+    text.value = ''; from.value = a.store.get('name', ''); pick(card); dip(1); $('send').showModal(); count(); document.activeElement?.blur(); pen.clear(); document.fonts?.load(font(40)).then(() => show(pen.lines), () => { });
   }
 
   /* ---------- receiving: the envelope, the card, the bouquet ---------- */
@@ -71,10 +82,11 @@ export function createPost(a) {
     const mine = ++turn; lay(); now = p; $('pFrom').textContent = `A bouquet from ${p.from}`; await document.fonts?.load(font(40), p.text + p.from).catch(() => { }); if (mine !== turn) return;
     const photo = a.host(p, s => { s.shoot(900, 900); return s.cv.toDataURL('image/jpeg', .9); }); now.photo = photo; $('pBlur').style.backgroundImage = `url(${photo})`; if (!dialog.open) dialog.showModal(); document.activeElement?.blur(); a.pause(true); if (seen) return bouquet();
     step('shut'); shown(); stage.innerHTML = `<button class="post" aria-label="Open the envelope"><img src="assets/cards/${p.card}-envelope.webp" alt="" draggable="false"></button>`; $('pHint').textContent = 'Tap the envelope to open it'; const plates = platesOf(letter(p));
-    stage.firstChild.onclick = async () => { a.snd.start(); a.snd.pick(); const got = await plates; if (mine !== turn || held) return; lay(); step('card'); held = holdCard(letter(p), got, { onOpen: () => { a.snd.place(2); shown('See the bouquet'); } }); held.el.classList.add('in'); stage.append(held.el); setTimeout(() => { if (mine === turn) held?.open(); }, 900); };
+    // In a card with a drawing the words stand just as they did when it was made.
+    stage.firstChild.onclick = async () => { a.snd.start(); a.snd.pick(); const got = await plates; if (mine !== turn || held) return; lay(); step('card'); held = holdCard(letter(p), got, { onOpen: () => { a.snd.place(2); shown('See the bouquet'); } }); held.el.classList.add('in'); stage.append(held.el); if (p.draw) held.el.querySelector('.page').replaceChildren(paperOf(p, 330, undefined, true)); setTimeout(() => { if (mine === turn) held?.open(); }, 900); };
   }
   function bouquet() {
-    lay(); step('seen'); const p = now; stage.innerHTML = `<div class="print"><img src="${p.photo}" alt="The bouquet"></div><div class="words" style="--edge:${folkById[p.card].bg}"><p>${esc(p.text)}</p><b>${esc(p.from)}</b></div>`; if (!p.text) stage.querySelector('p').remove(); shown(hears('widgets') && 'Put on my Home Screen', true);
+    lay(); step('seen'); const p = now; stage.innerHTML = `<div class="print"><img src="${p.photo}" alt="The bouquet"></div><div class="words" style="--edge:${folkById[p.card].bg}"></div>`; const c = paperOf(p, 230); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${p.text} ${p.from}`); stage.lastChild.append(c); shown(hears('widgets') && 'Put on my Home Screen', true);
   }
   next.onclick = () => {
     if (room.dataset.step === 'card') { a.snd.vase(); return bouquet(); } const p = now; a.snd.vase(); next.disabled = true; next.textContent = 'One moment';

@@ -55,6 +55,7 @@ private final class Parcel: NSObject, UIActivityItemSource {
     func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
         let data = LPLinkMetadata()
         data.title = title
+        if let icon = Bundle.main.resourceURL?.appendingPathComponent("web/assets/icon-180.png") { data.iconProvider = NSItemProvider(contentsOf: icon) }
         return data
     }
 }

@@ -86,6 +86,8 @@
 <dialog id="send" aria-label="Send to a friend"><div class="sheet paper low"><button class="x" data-close aria-label="Close"></button><div class="pageful">
   <h3>Send to a friend</h3>
   <div id="sCards" role="radiogroup" aria-label="Card"></div>
+  <canvas id="sPad" aria-label="The card. Draw on it with your finger"></canvas>
+  <div id="sInks" role="group" aria-label="Pens"><button id="sUndo" class="sw" aria-label="Undo the last line" title="Undo"></button></div>
   <label class="field"><textarea id="sText" rows="2" maxlength="60" placeholder="A few words" aria-label="A few words"></textarea><small id="sLeft"></small></label>
   <label class="field line"><span>From</span><input id="sFrom" maxlength="20" placeholder="your name" autocomplete="given-name" autocapitalize="words" enterkeyhint="done"></label>
   <button id="sGo" class="pill">Send</button>
