@@ -215,7 +215,7 @@ function pose() {
   if (!hears('widgets')) return; clearTimeout(posing);
   posing = setTimeout(() => {
     if (titled || grow.plots() || B.items.length < 3) return; if (held || pts.size || document.hidden) return pose();
-    const glow = B.items.map(i => i.glow); for (const i of B.items) i.glow = 0; const p = capture(1000, 1000, .86); B.items.forEach((i, k) => i.glow = glow[k]); tell('widgets', { photo: p.split(',')[1] });
+    const glow = B.items.map(i => i.glow); for (const i of B.items) i.glow = 0; const loose = petals.splice(0), p = capture(1000, 1000, .86); petals.push(...loose); B.items.forEach((i, k) => i.glow = glow[k]); tell('widgets', { photo: p.split(',')[1] });
   }, 1500);
 }
 let shot = null, dl = null; window.claude?.use?.('downloads').then(d => dl = d).catch(() => { });
@@ -326,6 +326,8 @@ async function boot() {
   $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); empty(); snd.drop(); showTab('flowers'); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
   $('garden').onclick = enter(() => grow.start());
   $('keep').onclick = enter(() => { const saved = store.get('now', null); restore(saved.b, false); setLook(saved.look, true); });
+  // The iPhone's garden widget leads here. It never interrupts a bouquet that is being made outside the garden.
+  window.openGreenhouse = () => { if (titled) $('garden').click(); if (grow.on && !document.querySelector('dialog[open]')) grow.go('plots'); return true; };
   window.game = { capture, useVase, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, drawPots, hold: v => holdRender = v, quality };
 }
 boot();

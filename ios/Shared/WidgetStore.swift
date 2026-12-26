@@ -11,6 +11,7 @@ enum WidgetStore {
         func isReady(at date: Date) -> Bool { end <= date }
     }
 
+    static let greenhouse = URL(string: "bouquetbunny://greenhouse")! // where a tap on the garden widget leads
     static let garden = "MyGarden", bouquet = "MyBouquet" // the widgets' kinds
 
     private static let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.maximelaunay.bouquetbunny")

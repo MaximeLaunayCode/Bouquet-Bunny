@@ -5,7 +5,7 @@ import WidgetKit
 struct GardenWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetStore.garden, provider: Provider()) { entry in
-            GardenView(entry: entry).containerBackground(Color.paper, for: .widget)
+            GardenView(entry: entry).containerBackground(Color.paper, for: .widget).widgetURL(WidgetStore.greenhouse)
         }
         .configurationDisplayName("My garden")
         .description("What is growing, and when it blooms.")
@@ -65,10 +65,10 @@ struct GardenWidget: Widget {
                 for minute in stride(from: 0.0, through: 59, by: 1) where minute * 60 < left { all.insert(plant.end - minute * 60) }
                 for minute in stride(from: 60.0, through: 1200, by: 10) where minute * 60 < left { all.insert(plant.end - minute * 60) }
             }
-            // Several plants change at slightly different seconds. Half a minute apart is close enough, except when one blooms.
+            // Several plants change at slightly different seconds. Five seconds apart is close enough, except when one blooms.
             let blooms = Set(plants.map(\.end))
             var kept: [Date] = []
-            for date in all.sorted() where kept.isEmpty || blooms.contains(date) || date.timeIntervalSince(kept.last!) >= 30 { kept.append(date) }
+            for date in all.sorted() where kept.isEmpty || blooms.contains(date) || date.timeIntervalSince(kept.last!) >= 5 { kept.append(date) }
             return Array(kept.prefix(150))
         }
     }
@@ -79,8 +79,8 @@ private struct GardenView: View {
 
     var body: some View {
         if entry.plants.isEmpty {
-            HStack(spacing: 18) {
-                Pot(flower: nil)
+            HStack(spacing: 22) {
+                Pot(flower: nil).scaleEffect(1.7)
                 Text("Nothing is growing.\nTime to sow something?").font(.hand(20))
             }
             .foregroundStyle(Color.ink)
@@ -134,7 +134,7 @@ private struct Pot: View {
                 Sides().fill(Color.clay).frame(width: 36, height: 22)
             }
         }
-        .frame(width: 84, height: 100, alignment: .bottom)
+        .frame(width: flower == nil ? 64 : 84, height: flower == nil ? 34 : 100, alignment: .bottom)
     }
 
     private struct Sides: Shape {
