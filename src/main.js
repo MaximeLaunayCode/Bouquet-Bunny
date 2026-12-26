@@ -6,10 +6,12 @@ import { LOOKS, blend } from './looks.js';
 import { RECIPES, PROMPTS, RIBBONS } from './recipes.js';
 import { welcome } from './welcome.js';
 import { picture } from './load.js';
+import { hears, tell } from './app.js';
 import { Sound } from './audio.js';
 import { Quality, LEVELS } from './quality.js';
 import { createPlot } from './plot.js';
 import { createPhoto } from './photo.js';
+import { createPost } from './post.js';
 import { sticker, photo, unpack } from './scrapbook.js';
 import { clamp, lerp, lin, norm, rotY, smooth, TAU } from './math.js';
 
@@ -22,21 +24,22 @@ const IC = {
   on: '<path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>', off: '<path d="M4 10v4h3l5 4V6L7 10zM16 10l4 4M20 10l-4 4"/>',
   photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>', shelf: '<path d="M4 20h16M6 20V9h5v11M13 20V5h5v15M8.500 9V6"/>',
   up: '<path d="M12 20V5M6 11l6-6 6 6"/>', down: '<path d="M12 4v15M6 13l6 6 6-6"/>', turn: '<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4h-4"/>', big: '<circle cx="12" cy="12" r="8"/><path d="M12 8.500v7M8.500 12h7"/>', small: '<circle cx="12" cy="12" r="8"/><path d="M8.500 12h7"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 5V4H4v12h1"/>', del: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
+  send: '<rect x="3.500" y="6" width="17" height="12.500" rx="2"/><path d="m4 7.500 8 6 8-6"/>',
   house: '<path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10 19.500v-5h4v5"/>', leave: '<path d="M13 4H6v16h7M10 12h10M16.500 8l4 4-4 4"/>'
 };
 const label = (id, k, n) => { $(id).innerHTML = icon(IC[k]) + (n ? `<span>${n}</span>` : ''); };
-for (const l of [['bHome', 'house'], ['bUndo', 'undo'], ['bRedo', 'redo'], ['bLook', 'morning', 'Light'], ['bSound', 'on', 'Sound'], ['bPhoto', 'photo', 'Photo'], ['bShelf', 'shelf', 'Saved'], ['sLight', 'morning'], ['mark', 'leave', 'Title']]) label(...l);
+for (const l of [['bHome', 'house'], ['bUndo', 'undo'], ['bRedo', 'redo'], ['bLook', 'morning', 'Light'], ['bSound', 'on', 'Sound'], ['bPhoto', 'photo', 'Photo'], ['bShelf', 'shelf', 'Saved'], ['bSend', 'send', 'Send'], ['sLight', 'morning'], ['mark', 'leave', 'Title']]) label(...l);
 for (const [a, n] of [['col', 'Colour'], ['copy', 'One more'], ['del', 'Remove']]) document.querySelector(`#tBtns [data-a=${a}]`).innerHTML = (a === 'col' ? '<i class="pal"></i>' : icon(IC[a])) + `<span>${n}</span>`;
 document.querySelectorAll('.x').forEach(b => b.innerHTML = icon(IC.x));
 
 const B = new Bouquet(), snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let R, roomPic, logoPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, holdRender = true, tray = false, rest = 0;
+let R, roomPic, logoPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, head = .33, foot = .23, holdRender = true, tray = false, rest = 0;
 const cam = { yaw: .2, pitch: .2, zoom: 1, vy: 0, tyaw: null, dist: 11, shift: [0, 0], ease: {}, goal: {} }, thumbs = {}, petals = [];
 
 /* ---------- saving & undo ---------- */
 let past = [], future = [], cur = null;
 const snap = () => JSON.stringify(B.save());
-function commit() { const s = snap(); if (s === cur) return; if (cur) past.push(cur); if (past.length > 80) past.shift(); cur = s; future = []; keepNow(); marks(); recall(); if (grow?.on) grow.changed(); }
+function commit() { const s = snap(); if (s === cur) return; if (cur) past.push(cur); if (past.length > 80) past.shift(); cur = s; future = []; keepNow(); marks(); recall(); if (grow?.on) grow.changed(); pose(); }
 function keepNow() { if (!titled && !grow?.on) store.set('now', { b: JSON.parse(cur || snap()), look: lookId }); }
 function marks() { $('bUndo').disabled = !past.length; $('bRedo').hidden = !future.length; if (!past.length && !future.length) body.classList.remove('hist'); }
 // Undo shows itself for a while after each change, then steps aside.
@@ -45,7 +48,7 @@ function travel(from, to) { if (!from.length) return; to.push(cur); cur = from.p
 function restore(o, instant = true) { select(null); stopRecipe(); B.load(o, instant); useVase(B.vase.id, B.vaseCol, true); setRibbon(B.ribbonId, true); drawBench(); }
 
 /* ---------- vase, ribbon, look ---------- */
-function useVase(id, col = 0, quiet) { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); B.setVase(id, col); for (const i of B.items) if (i.s.table) B.keepOnDisc(i); if (!quiet) { snd.vase(); commit(); } }
+function useVase(id, col = 0, quiet) { needVase(id); B.setVase(id, col); for (const i of B.items) if (i.s.table) B.keepOnDisc(i); if (!quiet) { snd.vase(); commit(); } }
 const empty = () => { B.clear(); setRibbon(null, true); }; // a vase to start from has no ribbon
 function setRibbon(id, quiet) { const r = RIBBONS.find(r => r[0] === id && r[2]); B.ribbonId = r ? id : null; B.ribbon = r ? lin(r[2]) : null; if (!quiet) { snd.tick(); commit(); } }
 const page = id => { document.documentElement.style.background = body.style.background = LOOKS[id].page; document.querySelector('meta[name=theme-color]').content = LOOKS[id].page; };
@@ -179,7 +182,7 @@ addEventListener('keydown', e => {
 
 /* ---------- menu, shelf, ideas, photo ---------- */
 $('bHome').onclick = () => { snd.start(); snd.tick(); select(null); setTray(false); showWish(false); drawMenu(); $('menu').showModal(); };
-function drawMenu() { const l = grow.on ? grow.menu() : []; $('purse').hidden = $('places').hidden = !grow.on; $('bShelf').hidden = grow.on; $('bPhoto').hidden = !table(); $('places').innerHTML = l.map(p => `<button class="tile" data-go="${p.id}"${p.on ? ' aria-current="true"' : ''}>${sticker('t-' + p.id)}<b>${p.name}</b><small>${p.sub}</small>${p.n ? `<i class="n">${p.n}</i>` : ''}</button>`).join(''); }
+function drawMenu() { const l = grow.on ? grow.menu() : []; $('purse').hidden = $('places').hidden = !grow.on; $('bShelf').hidden = grow.on; $('bPhoto').hidden = !table(); $('bSend').hidden = !hears('post') || !table(); $('places').innerHTML = l.map(p => `<button class="tile" data-go="${p.id}"${p.on ? ' aria-current="true"' : ''}>${sticker('t-' + p.id)}<b>${p.name}</b><small>${p.sub}</small>${p.n ? `<i class="n">${p.n}</i>` : ''}</button>`).join(''); }
 $('places').onclick = e => { const t = e.target.closest('[data-go]')?.dataset.go; if (t) { $('menu').close(); snd.tick(); if (t !== grow.place()) grow.go(t); } };
 function showWish(v) { $('wish').hidden = !v; $('face').setAttribute('aria-expanded', !!v); }
 $('face').onclick = () => { const v = $('wish').hidden; snd.tick(); select(null); if (v) setTray(false); showWish(v); };
@@ -207,7 +210,35 @@ function playRecipe(r) {
 function fillNow(r) { B.items = []; useVase(r.vase, r.vc, true); setRibbon(r.ribbon || null, true); for (const [id, c, o] of expand(r)) { const p = o || B.suggest(byId[id], cam.yaw); B.add(id, c, p.dir || [0, 1, 0], p.L || 1, { tab: p.tab, scale: o?.scale, instant: true }); if (!o) B.settle(8); } B.settle(60); }
 
 function capture(w, h, q) { // draw one frame at another size, then put the live view back
-  const ow = cv.width, oh = cv.height, z = cam.zoom; cv.width = w; cv.height = h; R.size(w, h); aim(w, h, true); draw(0); const u = cv.toDataURL('image/jpeg', q); cam.zoom = z; cv.width = ow; cv.height = oh; R.size(ow, oh); aim(ow, oh); draw(0); return u;
+  const ow = cv.width, oh = cv.height, z = cam.zoom; shoot(w, h); const u = cv.toDataURL('image/jpeg', q); cam.zoom = z; cv.width = ow; cv.height = oh; R.size(ow, oh); aim(ow, oh); draw(0); return u;
+}
+function shoot(w, h, space = true) { cv.width = w; cv.height = h; R.size(w, h); aim(w, h, space); draw(0); }
+// The bouquet and its vase alone, as the opacity of every pixel.
+function outline(w, h, space) {
+  cv.width = w; cv.height = h; R.size(w, h); aim(w, h, space); const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h;
+  R.render({ batches: B.batches().map(b => ({ ...b, glass: 0 })), blooms: B.blooms(), look, time: B.t, yaw: cam.yaw, rimY: B.rimY, ...B.skirt(), rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], alpha: true, clear: [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
+  x.drawImage(cv, 0, 0); return x.getImageData(0, 0, w, h).data.filter((_, i) => i % 4 === 3);
+}
+// A friend's bouquet stands on the table just long enough for its pictures. Then everything is as it was.
+function host(p, f) {
+  const own = { ...B }, view = { yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom }, was = [look, lookT, titled], ow = cv.width, oh = cv.height, loose = petals.splice(0);
+  try {
+    Object.assign(B, { items: [], leaving: [], paper: null, show: 0 }); titled = false; look = { ...LOOKS[p.look] }; lookT = 1; Object.assign(cam, { yaw: p.yaw, pitch: .2, zoom: 1 }); needVase(p.b.vase); B.load(p.b, true); B.pop = 1; const r = RIBBONS.find(r => r[0] === B.ribbonId && r[2]); B.ribbon = r ? lin(r[2]) : null; B.settle(90); R.drawn = null;
+    return f({ cv, shoot, outline });
+  } finally {
+    Object.assign(B, own); Object.assign(cam, view); [look, lookT, titled] = was; petals.push(...loose); cv.width = ow; cv.height = oh; R.size(ow, oh); R.drawn = null;
+    if (grow.plots() && !titled) drawPots(0); else { aim(ow, oh); draw(0); }
+  }
+}
+const needVase = id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); };
+// The iPhone's widget shows the last bouquet. Its picture is taken when the hands have been still for a moment.
+let posing = 0;
+function pose() {
+  if (!hears('widgets')) return; clearTimeout(posing);
+  posing = setTimeout(() => {
+    if (titled || grow.plots() || B.items.length < 3) return; if (held || pts.size || document.hidden || photos.on) return pose();
+    const glow = B.items.map(i => i.glow); for (const i of B.items) i.glow = 0; const loose = petals.splice(0), p = capture(1000, 1000, .86); petals.push(...loose); B.items.forEach((i, k) => i.glow = glow[k]); tell('widgets', { photo: p.split(',')[1] });
+  }, 1500);
 }
 $('bPhoto').onclick = () => { $('menu').close(); select(null); setTray(false); snd.tick(); photos.open(); };
 
@@ -222,9 +253,9 @@ function hang(cy, d, fov, asp, shift) {
   const wall = (x, y) => { const q = R.ray(x, y), k = (-5.2 - q.o[2]) / q.d[2]; return [q.o[0] + q.d[0] * k, q.o[1] + q.d[1] * k]; }, xl = wall(-1, 0)[0], xr = wall(1, 0)[0], A = asp < 1 ? 1.95 : 2.6, H = Math.max(wall(0, 1)[1], (xr - xl) / A), half = H * A / 2; cam.span = [half * 2, H, clamp(0, xr - half, xl + half)];
 }
 function aim(w, h, photo, dt = .017) {
-  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, tl = titled && !photo && asp < .8, bh = tl ? .23 : photo || titled ? 0 : inset(), // the logo stands above the flowers on a phone
-     bw = titled && !photo && wide() ? .34 : 0;
-  const top = tl ? .33 : photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = Math.max(B.rimY + 1.6, 4), wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
+  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, tl = titled && !photo && asp < .8, bh = tl ? foot : photo ? photo.foot || 0 : titled ? 0 : inset(), // the logo stands above the flowers on a phone
+     bw = photo ? photo.side || 0 : titled && wide() ? .34 : 0; // photo may ask for room: foot below the bouquet, side for how far it stands to the right
+  const top = tl ? head : photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = Math.max(B.rimY + 1.6, 4), wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
   if (!photo) { if (!held || cam.goal.hi == null) { cam.wd = framed('wd', wd, .8, dt); cam.hi = framed('hi', hi, 1.1, dt); } wd = cam.wd; hi = cam.hi; }
   const tall = hi + .55, need = Math.max(tall / fh, (near < 1 ? 1.8 : 2.05) * wd / asp), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled && !tl ? 1.12 : 1) + near; if (!photo) cam.dist = cam.snap ? D : lerp(cam.dist, D, 1 - Math.exp(-dt * 7.5));
   const cy = (hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : near + (cam.dist - near) * closer(), t = [0, cy, 0];
@@ -269,7 +300,7 @@ function frame(now) {
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
-const grow = createPlot({ B, snd, dissolve, inset, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
+const grow = createPlot({ B, snd, dissolve, inset, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); empty(); past = []; future = []; cur = snap(); marks(); } });
 const photos = createPhoto({ B, cam, cv, grow, snd, toast, store, coarse, calm, hang, draw, fit, dissolve, R: () => R, icon: k => icon(IC[k]), light: () => $('bLook').click(), touched: () => { lastTouch = performance.now(); } });
 addEventListener('keydown', () => body.classList.add('keys'), true); addEventListener('pointerdown', () => body.classList.remove('keys'), true);
@@ -277,8 +308,17 @@ addEventListener('resize', () => { if (grow.on) grow.resized(); drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
   if (titled) return; dissolve(); $('menu').close(); select(null); setTray(false); showWish(false); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); } tab = 'flowers'; drawBench(); titled = true; petals.length = 0; body.classList.remove('hist'); fillNow(welcome(store)); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
 }
+// Bouquets for friends, in the iPhone app.
+const post = createPost({ store, toast, icon: k => icon(IC[k]), snd, host, pack: () => B.items.length ? { b: B.save(), look: lookId, yaw: cam.yaw } : null, pause: v => { holdRender = v; } });
+$('bSend').onclick = () => { $('menu').close(); select(null); snd.tick(); post.write(); };
 $('mark').onclick = home; $('lvOk').onclick = () => $('levelUp').close();
-function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; }
+function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; measureTitle(); }
+// On a phone the title's bouquet stands between the words and the buttons, wherever the notch and the number of buttons put them.
+function measureTitle() {
+  const words = document.querySelector('#title p').getBoundingClientRect().bottom || document.querySelector('#title h1').getBoundingClientRect().bottom;
+  head = clamp(words / innerHeight - .02, .33, .42); foot = clamp(1 - ($('garden').getBoundingClientRect().top - 14) / innerHeight, .23, .4);
+}
+addEventListener('resize', () => { if (titled) measureTitle(); });
 
 /* ---------- boot ---------- */
 // Pictures of single things, for the letters. Each is drawn when it is first looked at.
@@ -309,6 +349,11 @@ async function boot() {
   $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); empty(); snd.drop(); showTab('flowers'); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
   $('garden').onclick = enter(() => grow.start());
   $('keep').onclick = enter(() => { const saved = store.get('now', null); restore(saved.b, false); setLook(saved.look, true); });
-  window.game = { capture, useVase, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, photos, drawPots, hold: v => holdRender = v, quality };
+  // The iPhone's garden widget leads here. It never interrupts a bouquet that is being made outside the garden.
+  window.openGreenhouse = () => { photos.close(); if (titled) $('garden').click(); if (grow.on && !document.querySelector('dialog[open]')) grow.go('plots'); return true; };
+  window.openBouquet = text => { photos.close(); select(null); post.receive(text); return true; }; // a friend's bouquet was opened in the app
+  window.openFriend = () => { photos.close(); post.again(); return true; }; // the widget with it was tapped
+  post.back = () => { if (titled) ($('keep').hidden ? $('go') : $('keep')).click(); toast('Make a bouquet, then tap Send in the menu.', 4200); };
+  window.game = { capture, post, useVase, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, photos, drawPots, hold: v => holdRender = v, quality };
 }
 boot();

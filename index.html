@@ -72,7 +72,7 @@
 <dialog id="menu" aria-label="Menu"><div class="sheet paper low"><button class="grab" data-close aria-label="Close the menu"></button><div class="pageful">
   <div id="purse" role="status"></div>
   <div id="places"></div>
-  <div class="minis"><button id="bPhoto">Photo</button><button id="bLook">Light</button><button id="bSound" aria-pressed="true">Sound</button><button id="bShelf">Saved</button><button id="mark">Title</button></div>
+  <div class="minis"><button id="bPhoto">Photo</button><button id="bLook">Light</button><button id="bSound" aria-pressed="true">Sound</button><button id="bShelf">Saved</button><button id="bSend" hidden>Send</button><button id="mark">Title</button></div>
 </div></div></dialog>
 
 <dialog id="shelf" aria-label="Shelf and ideas"><div class="sheet paper">
@@ -91,6 +91,22 @@
   <div class="paper"><p id="pNote" role="status"></p><div id="pStyle" role="group" aria-label="Style"><button data-k="print">Print</button><button data-k="plain">Plain</button></div>
   <div id="inks" role="group" aria-label="Pens"><button id="pUndo" class="sw" aria-label="Take back the last line" title="Take back the last line" disabled></button><button id="pRedo" class="sw" aria-label="Bring the line back" title="Bring the line back" disabled></button></div>
   <div class="row"><button class="pill quiet" data-close>Try again</button><button id="pSave" class="pill">Save or share</button></div></div></div></dialog>
+
+<dialog id="send" aria-label="Send to a friend"><div class="sheet paper low"><button class="x" data-close aria-label="Close"></button><div class="pageful">
+  <h3>Send to a friend</h3>
+  <div id="sCards" role="radiogroup" aria-label="Card"></div>
+  <canvas id="sPad" aria-label="The card. Draw on it with your finger"></canvas>
+  <div id="sInks" role="group" aria-label="Pens"><button id="sUndo" class="sw" aria-label="Undo the last line" title="Undo"></button></div>
+  <label class="field"><textarea id="sText" rows="2" maxlength="60" placeholder="A few words" aria-label="A few words"></textarea><small id="sLeft"></small></label>
+  <label class="field line"><span>From</span><input id="sFrom" maxlength="20" placeholder="your name" autocomplete="given-name" autocapitalize="words" enterkeyhint="done"></label>
+  <div id="sRow"><button id="sGo" class="pill">Send in Messages</button><button id="sMore" class="pill quiet">Another app</button></div>
+</div></div></dialog>
+
+<dialog id="parcel" aria-label="A bouquet for you"><div id="pRoom">
+  <i id="pBlur"></i><button class="x" data-close aria-label="Close"></button>
+  <h3 id="pFrom"></h3><div id="pStage"></div><p id="pHint" role="status"></p>
+  <div id="pRow"><button id="pNext" class="big"></button><button id="pBack" class="big quiet">Send one back</button></div>
+</div></dialog>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
