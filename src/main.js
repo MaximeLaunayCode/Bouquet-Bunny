@@ -306,7 +306,7 @@ function home() { // back to the title, keeping whatever was on the table
 }
 // Bouquets for friends, in the iPhone app.
 const post = createPost({ store, toast, icon: k => icon(IC[k]), snd, retake, pause: v => { holdRender = v; }, camera: () => { if (!B.items.length) return toast('Put a stem in first.'); setTray(false); photos.open(); },
-  fresh: () => { if (B.items.length) anew(); setTray(true); toast('Make a bouquet, then take its photo in the menu.', 4200); } });
+  fresh: () => { if (B.items.length) anew(); setTray(true); toast('Make a bouquet, then take its photo in the menu. Undo brings the old one back.', 5200); } });
 $('bSend').onclick = () => { $('menu').close(); select(null); snd.tick(); post.write(); };
 $('mark').onclick = home; $('lvOk').onclick = () => $('levelUp').close();
 function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; measureTitle(); }

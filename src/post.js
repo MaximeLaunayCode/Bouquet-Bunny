@@ -34,13 +34,14 @@ function backdrop(x, photo, w, h) {
 const FRONT = { f: 0, plain: false, line: '', ink: '' }, TILT = -.026, LEAN = .045; // FRONT: the print of a bouquet that came without a photo of its own
 const picture = (w, h, k, f) => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w * k; c.height = h * k; x.scale(k, k); x.imageSmoothingQuality = 'high'; f(x); return c.toDataURL('image/jpeg', .88).split(',')[1]; };
 function lay(x, print, w, h, at) { x.save(); x.translate(...at); x.rotate(TILT); sheet(x, w, h, 8, PAPER); x.drawImage(print, -w / 2, -h / 2, w, h); x.restore(); }
-// The print with its card beside it: for the large widget, and lower for Messages, which cuts off the bottom of tall pictures. The card may lie on the paper around the photo, but never on the photo.
+// The print with its card beside it: for the large widget, and lower for Messages, which cuts off the bottom of tall pictures. The card may lie on the paper around the photo, but never on the photo. In Messages the card stands on the left, because our icon lies on that corner of the picture above it.
 const WIDGET = [1000, 1040], CHAT = [1000, 800];
 function together(p, photo, [w, h], k = 1) {
   const s = p.shot || FRONT, d = printSize(s), cw = W + 34, ch = H + 34, free = w - cw - 52, z = Math.min(free / (1 + d.side + d.h * .03), (h - 64) / (d.h + d.w * .03)), print = develop(photo, s, z * k);
+  const left = h < w, middle = Math.max(d.w * z / 2 + 28, free / 2 + 12), card = w - cw / 2 - 20;
   return picture(w, h, k, x => {
-    backdrop(x, photo, w, h); lay(x, print, d.w * z, d.h * z, [Math.max(d.w * z / 2 + 28, free / 2 + 12), h / 2]);
-    x.translate(w - cw / 2 - 20, h - ch / 2 - 28); x.rotate(LEAN); sheet(x, cw, ch, 12, '#fffdf8'); x.fillStyle = folkById[p.card].bg; x.beginPath(); x.roundRect(4 - cw / 2, 4 - ch / 2, cw - 8, ch - 8, 9); x.fill(); face(x, p);
+    backdrop(x, photo, w, h); lay(x, print, d.w * z, d.h * z, [left ? w - middle : middle, h / 2]);
+    x.translate(left ? w - card : card, h - ch / 2 - 28); x.rotate(left ? -LEAN : LEAN); sheet(x, cw, ch, 12, '#fffdf8'); x.fillStyle = folkById[p.card].bg; x.beginPath(); x.roundRect(4 - cw / 2, 4 - ch / 2, cw - 8, ch - 8, 9); x.fill(); face(x, p);
   });
 }
 // The small widget: the print, with who sent it written on its paper.

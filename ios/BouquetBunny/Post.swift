@@ -16,7 +16,7 @@ final class Post: NSObject, WKScriptMessageHandler, MFMessageComposeViewControll
         let photo = body["photo"].flatMap { Data(base64Encoded: $0) } ?? Data()
         let sent = WidgetStore.Sent(text: text, title: title, photo: photo)
         WidgetStore.sent = sent
-        if body["way"] == "share", let picture = UIImage(data: photo) { return share([picture], from: view, on: top) }
+        if body["way"] == "share", let picture = UIImage(data: photo) { return share(Parcel(item: picture, title: title, photo: picture), from: view, on: top) }
         // Without Messages, or with a drawing too large for it, the bouquet goes as a file.
         if MFMessageComposeViewController.canSendText(), let message = Bubble.message(for: sent) {
             let composer = MFMessageComposeViewController()
@@ -32,12 +32,16 @@ final class Post: NSObject, WKScriptMessageHandler, MFMessageComposeViewControll
             try Data(text.utf8).write(to: file)
         } catch { return }
 
-        share([Parcel(file: file, title: title, photo: UIImage(data: photo))], from: view, on: top) { try? FileManager.default.removeItem(at: folder) }
+        share(Parcel(item: file, title: title, photo: UIImage(data: photo)), from: view, on: top) { try? FileManager.default.removeItem(at: folder) }
     }
 
-    private func share(_ items: [Any], from view: UIView, on top: UIViewController, done: @escaping () -> Void = {}) {
-        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        sheet.completionWithItemsHandler = { _, _, _, _ in done() }
+    private func share(_ parcel: Parcel, from view: UIView, on top: UIViewController, done: @escaping () -> Void = {}) {
+        let sheet = UIActivityViewController(activityItems: [parcel], applicationActivities: nil)
+        view.isUserInteractionEnabled = false // the tap that closes the sheet would reach the game as well
+        sheet.completionWithItemsHandler = { _, _, _, _ in
+            done()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { view.isUserInteractionEnabled = true }
+        }
         // On an iPad the sheet has to point at something.
         sheet.popoverPresentationController?.sourceView = view
         sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
@@ -59,18 +63,18 @@ final class Post: NSObject, WKScriptMessageHandler, MFMessageComposeViewControll
     }
 }
 
-/// The file, with a title and a picture for the top of the share sheet.
+/// The picture or the file, with a title and a picture for the top of the share sheet.
 private final class Parcel: NSObject, UIActivityItemSource {
-    private let file: URL, title: String, photo: UIImage?
+    private let item: Any, title: String, photo: UIImage?
 
-    init(file: URL, title: String, photo: UIImage?) {
-        self.file = file
+    init(item: Any, title: String, photo: UIImage?) {
+        self.item = item
         self.title = title
         self.photo = photo
     }
 
-    func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { file }
-    func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? { file }
+    func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { item }
+    func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? { item }
     func activityViewController(_ controller: UIActivityViewController, subjectForActivityType type: UIActivity.ActivityType?) -> String { title }
     func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
         let data = LPLinkMetadata()
