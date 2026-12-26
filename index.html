@@ -52,6 +52,12 @@
 <div id="bin" class="paper low" aria-hidden="true"><span>Let go here to take it out</span><span>Let go here to put it away</span></div>
 <section id="ask" class="paper low" aria-label="Question" hidden><p id="askText"></p><div class="row"><button id="askYes" class="pill"></button><button id="askNo" class="pill quiet">Not now</button></div></section>
 
+<section id="shoot" aria-label="Camera" hidden><div id="shootArea"></div><div id="frame"></div><i id="focus"></i>
+  <button id="sClose" class="disc" aria-label="Leave the camera" title="Leave the camera"></button><button id="sFormat" class="disc"></button>
+  <label id="sSoft"><i></i><input type="range" min="0" max="100" aria-label="Blur around the focus"><i></i></label>
+  <button id="sFriend" class="disc" aria-label="Invite a neighbour" title="Invite a neighbour" aria-expanded="false"></button><button id="sTake" aria-label="Take the photo" title="Take the photo"></button><button id="sLight" class="disc" aria-label="Light" title="Light"></button>
+  <div id="faces" class="paper low" role="group" aria-label="Neighbours" hidden></div></section>
+
 <section id="title">
   <h1><img src="assets/logo.webp" alt="Bouquet Bunny" width="960" height="868" draggable="false"></h1>
   <p>Pick a stem, find it a place, take your time.</p>
@@ -81,7 +87,10 @@
 
 <dialog id="levelUp" aria-label="New level"><div class="sheet paper"><div class="pageful"><h3 id="lvN"></h3><p id="lvText"></p><div id="lvNew"></div><button id="lvOk" class="pill">Lovely</button></div></div></dialog>
 
-<dialog id="photo" aria-label="Photo"><div class="sheet paper"><button class="x" data-close aria-label="Close"></button><div class="pageful"><img id="pImg" alt="Photo of your bouquet"><div class="row"><button id="pSave" class="pill">Save photo</button></div><p id="pNote"></p></div></div></dialog>
+<dialog id="photo" aria-label="Your photo"><div class="fill-in"><div id="pTop"><div id="print"><img id="pImg" alt="Photo of your bouquet"><input id="words" maxlength="32" placeholder="Write a line" aria-label="A line on the print" autocomplete="off" enterkeyhint="done"><canvas id="ink" aria-label="Draw on the photo"></canvas></div></div>
+  <div class="paper"><p id="pNote" role="status"></p><div id="pStyle" role="group" aria-label="Style"><button data-k="print">Print</button><button data-k="plain">Plain</button></div>
+  <div id="inks" role="group" aria-label="Pens"><button id="pUndo" class="sw" aria-label="Take back the last line" title="Take back the last line" disabled></button></div>
+  <div class="row"><button class="pill quiet" data-close>Try again</button><button id="pSave" class="pill">Save or share</button></div></div></div></dialog>
 
 <dialog id="send" aria-label="Send to a friend"><div class="sheet paper low"><button class="x" data-close aria-label="Close"></button><div class="pageful">
   <h3>Send to a friend</h3>
