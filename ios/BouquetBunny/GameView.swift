@@ -11,8 +11,7 @@ struct GameView: UIViewRepresentable {
         setup.setURLSchemeHandler(GameFiles(), forURLScheme: GameFiles.scheme)
         setup.mediaTypesRequiringUserActionForPlayback = []
         setup.allowsInlineMediaPlayback = true
-        setup.userContentController.addUserScript(WKUserScript(source: PhotoSharing.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        setup.userContentController.addScriptMessageHandler(PhotoSharing(), contentWorld: .page, name: PhotoSharing.name)
+        setup.userContentController.addScriptMessageHandler(PhotoSaving(), contentWorld: .page, name: PhotoSaving.name)
         setup.userContentController.add(Notices(), name: Notices.name)
         setup.userContentController.add(WidgetUpdates(), name: WidgetUpdates.name)
         setup.userContentController.add(Post(), name: Post.name)

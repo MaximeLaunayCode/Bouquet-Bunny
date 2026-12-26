@@ -20,9 +20,9 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 
 ## iPhone app
 
-`ios/BouquetBunny.xcodeproj` puts this same game inside an iOS app (iOS 17 or later). It plays offline from the files in this folder, so a change to the game is in the app at the next build. Photos open the iPhone's share sheet. While the app is closed, it can tell you about flowers in bloom, sold bouquets and letters; the iPhone asks for permission when the first seed is sown. Saves are the app's own: a garden begun in a browser does not appear there.
+`ios/BouquetBunny.xcodeproj` puts this same game inside an iOS app (iOS 17 or later). It plays offline from the files in this folder, so a change to the game is in the app at the next build. Photos are saved to the iPhone's own photos, and stay in the game to be sent. While the app is closed, it can tell you about flowers in bloom, sold bouquets and letters; the iPhone asks for permission when the first seed is sown. Saves are the app's own: a garden begun in a browser does not appear there.
 
-Open the project in Xcode 16 or later, pick a simulator and press Run. For a real iPhone, first put `DEVELOPMENT_TEAM = <your team's ID>` in `ios/Team.xcconfig`. There are three widgets: My garden, My bouquet and From a friend. In the app you can also send a bouquet with a card: in Messages it is a picture that opens the friend's app (`ios/Messages`), and any other app sends it as a small `.bouquet` file. The app and the widgets share a small folder (`ios/Shared`), because a widget cannot run the game. The simulator shows how the app looks and works, not how fast it runs on a phone.
+Open the project in Xcode 16 or later, pick a simulator and press Run. For a real iPhone, first put `DEVELOPMENT_TEAM = <your team's ID>` in `ios/Team.xcconfig`. There are three widgets: My garden, My bouquet and From a friend. In the app you can also send a photo with a card: in Messages it is a picture that opens the friend's app (`ios/Messages`), where the bouquet is photographed again from the numbers that came with it. Any other app sends just the picture. The app and the widgets share a small folder (`ios/Shared`), because a widget cannot run the game. The simulator shows how the app looks and works, not how fast it runs on a phone.
 
 ## Play
 
