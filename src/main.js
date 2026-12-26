@@ -9,6 +9,7 @@ import { picture } from './load.js';
 import { Sound } from './audio.js';
 import { Quality, LEVELS } from './quality.js';
 import { createPlot } from './plot.js';
+import { createPhoto } from './photo.js';
 import { sticker, photo, unpack } from './scrapbook.js';
 import { clamp, lerp, lin, norm, rotY, smooth, TAU } from './math.js';
 
@@ -24,7 +25,7 @@ const IC = {
   house: '<path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10 19.500v-5h4v5"/>', leave: '<path d="M13 4H6v16h7M10 12h10M16.500 8l4 4-4 4"/>'
 };
 const label = (id, k, n) => { $(id).innerHTML = icon(IC[k]) + (n ? `<span>${n}</span>` : ''); };
-for (const l of [['bHome', 'house'], ['bUndo', 'undo'], ['bRedo', 'redo'], ['bLook', 'morning', 'Light'], ['bSound', 'on', 'Sound'], ['bPhoto', 'photo', 'Photo'], ['bShelf', 'shelf', 'Saved'], ['mark', 'leave', 'Title']]) label(...l);
+for (const l of [['bHome', 'house'], ['bUndo', 'undo'], ['bRedo', 'redo'], ['bLook', 'morning', 'Light'], ['bSound', 'on', 'Sound'], ['bPhoto', 'photo', 'Photo'], ['bShelf', 'shelf', 'Saved'], ['sLight', 'morning'], ['mark', 'leave', 'Title']]) label(...l);
 for (const [a, n] of [['col', 'Colour'], ['copy', 'One more'], ['del', 'Remove']]) document.querySelector(`#tBtns [data-a=${a}]`).innerHTML = (a === 'col' ? '<i class="pal"></i>' : icon(IC[a])) + `<span>${n}</span>`;
 document.querySelectorAll('.x').forEach(b => b.innerHTML = icon(IC.x));
 
@@ -48,7 +49,7 @@ function useVase(id, col = 0, quiet) { if (!R.models.has('v:' + id)) buildVase(R
 const empty = () => { B.clear(); setRibbon(null, true); }; // a vase to start from has no ribbon
 function setRibbon(id, quiet) { const r = RIBBONS.find(r => r[0] === id && r[2]); B.ribbonId = r ? id : null; B.ribbon = r ? lin(r[2]) : null; if (!quiet) { snd.tick(); commit(); } }
 const page = id => { document.documentElement.style.background = body.style.background = LOOKS[id].page; document.querySelector('meta[name=theme-color]').content = LOOKS[id].page; };
-function setLook(id, quiet) { if (!LOOKS[id]) id = 'morning'; lookFrom = { ...look }; lookT = 0; lookId = id; page(id); snd.setMood(id); label('bLook', id, 'Light'); if (!quiet) { toast(LOOKS[id].name); keepNow(); } }
+function setLook(id, quiet) { if (!LOOKS[id]) id = 'morning'; lookFrom = { ...look }; lookT = 0; lookId = id; page(id); snd.setMood(id); label('bLook', id, 'Light'); label('sLight', id); if (!quiet) { toast(LOOKS[id].name); keepNow(); } }
 
 /* ---------- tray ---------- */
 // At rest there is one big button at the bottom. It opens the tray; touching the bouquet closes it.
@@ -168,7 +169,7 @@ addEventListener('pointerup', benchUp); addEventListener('pointercancel', benchU
 addEventListener('gesturestart', e => e.preventDefault());
 
 addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]') || titled) return; const k = e.key.toLowerCase(); lastTouch = performance.now(); if (grow.plots()) { if (grow.inRoom() && grow.deco.key(k)) { e.preventDefault(); return; } if (/^arrow(left|right)$/.test(k) && !e.target.closest?.('#shelfRow')) { e.preventDefault(); grow.step(k === 'arrowleft' ? -1 : 1); } return; }
+  if (document.querySelector('dialog[open]') || titled) return; if (photos.on) { if (photos.key(e)) e.preventDefault(); return; } const k = e.key.toLowerCase(); lastTouch = performance.now(); if (grow.plots()) { if (grow.inRoom() && grow.deco.key(k)) { e.preventDefault(); return; } if (/^arrow(left|right)$/.test(k) && !e.target.closest?.('#shelfRow')) { e.preventDefault(); grow.step(k === 'arrowleft' ? -1 : 1); } return; }
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? travel(future, past) : travel(past, future); return; } if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); return travel(future, past); }
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.closest?.('#subs,#shelfRow') && k.startsWith('arrow')) return;
   if (sel) { const m = { delete: 'del', backspace: 'del', '+': 'big', '=': 'big', '-': 'small', r: 'turn', d: 'copy', arrowup: 'up', arrowdown: 'down' }[k]; if (m) { e.preventDefault(); return act(m); } if (k === 'escape') return select(null); }
@@ -208,19 +209,18 @@ function fillNow(r) { B.items = []; useVase(r.vase, r.vc, true); setRibbon(r.rib
 function capture(w, h, q) { // draw one frame at another size, then put the live view back
   const ow = cv.width, oh = cv.height, z = cam.zoom; cv.width = w; cv.height = h; R.size(w, h); aim(w, h, true); draw(0); const u = cv.toDataURL('image/jpeg', q); cam.zoom = z; cv.width = ow; cv.height = oh; R.size(ow, oh); aim(ow, oh); draw(0); return u;
 }
-let shot = null, dl = null; window.claude?.use?.('downloads').then(d => dl = d).catch(() => { });
-$('bPhoto').onclick = () => { $('menu').close(); select(null); const m = Math.min(2400, R.gl.getParameter(R.gl.MAX_RENDERBUFFER_SIZE)), v = wide() ? [m * .8, m * .8] : [m * .64, m * .8]; for (const i of B.items) i.glow = 0; shot = capture(v[0] | 0, v[1] | 0, .93); $('pImg').src = shot; $('pNote').textContent = ''; $('photo').showModal(); snd.tick(); };
-$('pSave').onclick = async () => {
-  const bin = atob(shot.split(',')[1]), a = new Uint8Array(bin.length); for (let i = 0; i < a.length; i++) a[i] = bin.charCodeAt(i); const blob = new Blob([a], { type: 'image/jpeg' }), name = 'my-bouquet.jpg';
-  try { if (dl) { await dl.save({ filename: name, data: blob }); return; } if (!window.claude) { const f = new File([blob], name, { type: 'image/jpeg' }); if (coarse && navigator.canShare?.({ files: [f] })) return void await navigator.share({ files: [f] }); const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 4000); return; } } catch (e) { if (e?.name === 'AbortError') return; }
-  $('pNote').textContent = coarse ? 'Press and hold the picture to save it.' : 'Right-click the picture to save it.';
-};
+$('bPhoto').onclick = () => { $('menu').close(); select(null); setTray(false); snd.tick(); photos.open(); };
 
 /* ---------- camera & frame ---------- */
 // Eases from standing still to standing still, whatever the frame rate.
 function glide(k, to, dt, time) { const s = cam.ease[k] ??= [to, 0], w = 2 / time, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x ** 3), d = s[0] - to, t = (s[1] + w * d) * dt; s[1] = (s[1] - w * t) * e; s[0] = to + (d + t) * e; return s[0]; }
 // The framed size follows the bouquet only when it outgrows the view or becomes much smaller, not with every stem or vase.
 function framed(k, size, slack, dt) { const g = cam.goal; if (g[k] == null || cam.snap) { g[k] = size; cam.ease[k] = null; } else if (size > g[k]) g[k] = size + slack * .2; else if (size < g[k] - slack) g[k] = size + slack * .2; return glide(k, g[k], dt, .9); }
+// Hang the painted room so it fills the resting view. Tilting and moving closer then reveal its depth.
+function hang(cy, d, fov, asp, shift) {
+  const p = titled ? .13 : .2; R.camera([0, cy + Math.sin(p) * d, Math.cos(p) * d], [0, cy, 0], fov, asp, shift);
+  const wall = (x, y) => { const q = R.ray(x, y), k = (-5.2 - q.o[2]) / q.d[2]; return [q.o[0] + q.d[0] * k, q.o[1] + q.d[1] * k]; }, xl = wall(-1, 0)[0], xr = wall(1, 0)[0], A = asp < 1 ? 1.95 : 2.6, H = Math.max(wall(0, 1)[1], (xr - xl) / A), half = H * A / 2; cam.span = [half * 2, H, clamp(0, xr - half, xl + half)];
+}
 function aim(w, h, photo, dt = .017) {
   const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, tl = titled && !photo && asp < .8, bh = tl ? .23 : photo || titled ? 0 : inset(), // the logo stands above the flowers on a phone
      bw = titled && !photo && wide() ? .34 : 0;
@@ -228,9 +228,7 @@ function aim(w, h, photo, dt = .017) {
   if (!photo) { if (!held || cam.goal.hi == null) { cam.wd = framed('wd', wd, .8, dt); cam.hi = framed('hi', hi, 1.1, dt); } wd = cam.wd; hi = cam.hi; }
   const tall = hi + .55, need = Math.max(tall / fh, (near < 1 ? 1.8 : 2.05) * wd / asp), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled && !tl ? 1.12 : 1) + near; if (!photo) cam.dist = cam.snap ? D : lerp(cam.dist, D, 1 - Math.exp(-dt * 7.5));
   const cy = (hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : near + (cam.dist - near) * closer(), t = [0, cy, 0];
-  // Hang the painted room so it fills the resting view. Tilting and moving closer then reveal its depth.
-  const rp = titled ? .13 : .2, rd = photo ? D : (D - near) / cam.zoom * Math.max(1, cam.zoom) + near; R.camera([0, cy + Math.sin(rp) * rd, Math.cos(rp) * rd], t, fov, asp, [-bw, -(bh - top)]);
-  const wall = (x, y) => { const q = R.ray(x, y), k = (-5.2 - q.o[2]) / q.d[2]; return [q.o[0] + q.d[0] * k, q.o[1] + q.d[1] * k]; }, xl = wall(-1, 0)[0], xr = wall(1, 0)[0], A = asp < 1 ? 1.95 : 2.6, H = Math.max(wall(0, 1)[1], (xr - xl) / A), half = H * A / 2; cam.span = [half * 2, H, clamp(0, xr - half, xl + half)];
+  hang(cy, photo ? D : (D - near) / cam.zoom * Math.max(1, cam.zoom) + near, fov, asp, [-bw, -(bh - top)]);
   R.camera([0, cy + Math.sin(p) * d, Math.cos(p) * d], t, fov, asp, [-bw, -(bh - top)]);
 }
 // From one place to the next: the old view stays as a still picture, and melts away once the new place has been drawn behind it.
@@ -240,7 +238,7 @@ function dissolve() {
   if (holdRender || body.classList.contains('loading')) return; const v = $('veil');
   if (!(hold || +getComputedStyle(v).opacity > .5)) {
     if (grow.reading()) { v.width = cv.width; v.height = cv.height; const x = v.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage($('blur'), 0, 0, v.width, v.height); }
-    else { fit(); if (grow.plots() && !titled) { if (!grow.prepared()) return; drawPots(0); } else { aim(cv.width, cv.height, false, 0); draw(0); } v.width = cv.width; v.height = cv.height; v.getContext('2d').drawImage(cv, 0, 0); }
+    else { fit(); if (grow.plots() && !titled) { if (!grow.prepared()) return; drawPots(0); } else if (photos.on) draw(0, false, photos.view(0)); else { aim(cv.width, cv.height, false, 0); draw(0); } v.width = cv.width; v.height = cv.height; v.getContext('2d').drawImage(cv, 0, 0); }
   }
   hold = 4; arrive = 1; cam.snap = true; v.classList.add('on'); body.classList.add('moving'); clearTimeout(holdT); holdT = setTimeout(lift, 5000);
 }
@@ -249,17 +247,17 @@ function drawPots(dt, keepShadow) {
   if (!grow.prepared()) return; const bh = footing(), bs = grow.batches(B.t, dt); grow.aim(cv.width, cv.height, R, wide(), bh, closer()); if (petals.length) bs.push(petalBatch(dt));
   R.render({ batches: bs, time: B.t, ...grow.light(look, calm), keepShadow }); grow.after(cv, lookId); grow.drawLabels();
 }
-function draw(dt, keepShadow) {
+function draw(dt, keepShadow, more) { // more: what the photo mode adds, neighbours and a lens
   const L = B.items.find(i => i.s.lamp && !i.out), k = .22 + .78 * look.night, fl = 1 + .08 * Math.sin(B.t * 11) + .05 * Math.sin(B.t * 17.3), lp = L ? rotY([L.p[0], .64, L.p[2]], cam.yaw) : [0, 0, 0];
-  const bs = B.batches(); if (petals.length) bs.push(petalBatch(dt));
-  R.render({ batches: bs, blooms: B.blooms(), look, time: B.t, yaw: cam.yaw, rimY: B.rimY, ...B.skirt(), rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], room: true, disc: B.vase.foot, span: cam.span, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [.66 * k * fl, .50 * k * fl, .30 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
+  const bs = B.batches(); if (more) bs.push(...more.batches); if (petals.length) bs.push(petalBatch(dt));
+  R.render({ batches: bs, lens: more?.lens, blooms: B.blooms(), look, time: B.t, yaw: cam.yaw, rimY: B.rimY, ...B.skirt(), rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], room: true, disc: B.vase.foot, span: cam.span, keepShadow, motes: calm ? 0 : 70, lampP: [...lp, 1], lampC: L ? [.66 * k * fl, .50 * k * fl, .30 * k * fl] : [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
 }
 const quality = new Quality(coarse ? 1 : 0); let tick = 0;
 // While the view glides past, fewer pixels do: nobody sees them, and the walk stays smooth. They are back as it slows down.
 function fit() { const [d, ao, fine] = LEVELS[quality.level], r = Math.min(devicePixelRatio || 1, d), w = Math.max(2, Math.round(cv.clientWidth * r)), h = Math.max(2, Math.round(cv.clientHeight * r)); R.opts.ao = !!ao; R.opts.fine = !!fine; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const k = coarse && grow.plots() && !titled && grow.moving() ? Math.min(1, 1.4 / r) : 1; R.size(Math.round(w * k), Math.round(h * k), coarse); }
 let last = 0, odd = 0;
 function frame(now) {
-  requestAnimationFrame(frame); if (holdRender || document.hidden) { last = now; return; } const raw = now - last;
+  requestAnimationFrame(frame); if (holdRender || document.hidden || photos.busy) { last = now; return; } const raw = now - last;
   if (now - lastTouch > 12000 && !titled && !rec && (odd ^= 1) && raw < 24) return; // idle: half rate, kinder to batteries
   last = now; const dt = Math.min(.04, raw / 1000);
   if (now - lastTouch < 12000) quality.frame(raw);
@@ -267,12 +265,13 @@ function frame(now) {
   if (titled && !calm) cam.yaw += dt * .12; else if (mode !== 'turn') { cam.yaw += cam.vy * dt; cam.vy *= Math.exp(-dt * 3); }
   if (hold) { if ((titled || !grow.plots() || grow.prepared()) && !--hold) lift(); } else if (arrive) arrive = Math.max(0, arrive - dt / 1.5);
   if (grow.plots() && !titled) { if (lookT >= 1 && grow.still(lookId)) return; B.t += dt; fit(); return drawPots(Math.min(.1, raw / 1000), LEVELS[quality.level][3] && ++tick % (grow.calm() && !petals.length ? 6 : 2)); } // leaves that only sway hardly move their shadows
-  B.step(dt, held); fit(); aim(cv.width, cv.height, false, dt); draw(dt, LEVELS[quality.level][3] && ++tick % 2);
+  B.step(dt, held); fit(); if (photos.on) return draw(dt, false, photos.view(dt)); aim(cv.width, cv.height, false, dt); draw(dt, LEVELS[quality.level][3] && ++tick % 2);
 }
 
 /* ---------- the garden, and the way back to the title ---------- */
 const grow = createPlot({ B, snd, dissolve, inset, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase: id => { if (!R.models.has('v:' + id)) buildVase(R, vaseById[id]); }, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); empty(); past = []; future = []; cur = snap(); marks(); } });
+const photos = createPhoto({ B, cam, cv, grow, snd, toast, store, coarse, calm, hang, draw, fit, dissolve, R: () => R, icon: k => icon(IC[k]), light: () => $('bLook').click(), touched: () => { lastTouch = performance.now(); } });
 addEventListener('keydown', () => body.classList.add('keys'), true); addEventListener('pointerdown', () => body.classList.remove('keys'), true);
 addEventListener('resize', () => { if (grow.on) grow.resized(); drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
@@ -310,6 +309,6 @@ async function boot() {
   $('go').onclick = enter(() => { B.items.forEach(i => shed(i, 1)); empty(); snd.drop(); showTab('flowers'); toast(coarse ? 'Tap a flower to add it, or slide it up into the vase.' : 'Click a flower to add it, or drag it into the vase.'); });
   $('garden').onclick = enter(() => grow.start());
   $('keep').onclick = enter(() => { const saved = store.get('now', null); restore(saved.b, false); setLook(saved.look, true); });
-  window.game = { capture, useVase, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, drawPots, hold: v => holdRender = v, quality };
+  window.game = { capture, useVase, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, photos, drawPots, hold: v => holdRender = v, quality };
 }
 boot();

@@ -277,6 +277,14 @@ const BLUR_FS = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D uT; uniform ve
 void main(){ vec4 c=texture(uT,uv)*.227; c+=(texture(uT,uv+uDir*1.385)+texture(uT,uv-uDir*1.385))*.316; c+=(texture(uT,uv+uDir*3.231)+texture(uT,uv-uDir*3.231))*.0703; o=c; }`;
 const DOWN_FS = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D uT; uniform vec2 uDir; uniform float uThr;
 void main(){ vec3 c=vec3(0); for(int i=0;i<4;i++){ vec2 d=vec2(i&1,i>>1)*2.-1.; c+=min(textureLod(uT,uv+d*uDir,0.).rgb,vec3(6.)); } c*=.25; float l=max(c.r,max(c.g,c.b)); o=vec4(c*smoothstep(uThr,uThr+1.2,l),1.); }`;
+// A camera's lens, for photos: what is nearer or farther than the focus melts away. uLens: distance in focus, strength, widest blur in pixels, how many looks around.
+const LENS_FS = HEAD + NOISE + `in vec2 uv; out vec4 o; uniform sampler2D uT,uAO,uDepth; uniform mat4 uIP; uniform vec2 uPix; uniform vec4 uLens;
+float far(vec2 q){ vec4 p=uIP*vec4(vec3(q,textureLod(uDepth,q,0.).r)*2.-1.,1.); return -p.z/p.w; }
+float blur(float z){ return min(abs(1./uLens.x-1./z)*uLens.y,1.)*uLens.z; }
+vec3 at(vec2 q){ return min(textureLod(uT,q,0.).rgb,vec3(4.))*pow(vec3(textureLod(uAO,q,0.).r),vec3(.55,.75,.72)); }
+void main(){ float z=far(uv), b=blur(z), n=1., a=6.2832*hash(gl_FragCoord.xy); vec3 c=at(uv); float N=uLens.w; // a spiral whose steps all cover the same area, begun elsewhere in every pixel
+  for(float i=.7; i<N; i++){ float r=uLens.z*sqrt(i/N), g=a+i*2.39996; vec2 q=uv+vec2(cos(g),sin(g))*uPix*r; float zq=far(q), bq=blur(zq); if(zq>z) bq=min(bq,b*2.); c+=mix(c/n,at(q),smoothstep(r-.5,r+.5,bq)); n+=1.; }
+  o=vec4(c/n,1.); }`;
 const POST_FS = HEAD + NOISE + `in vec2 uv; out vec4 o; uniform sampler2D uT,uAO,uB1,uB2; uniform vec3 uTint; uniform float uHasAO,uGrain,uAlpha; uniform vec2 uRes;
 void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb; if(uHasAO>.5){ float a=texture(uAO,uv).r; c*=pow(vec3(a),vec3(.55,.75,.72)); }
   c+=texture(uB1,uv).rgb*.10; c=mix(c,texture(uB2,uv).rgb,uAlpha>.5?0.:.07);
@@ -287,4 +295,4 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb; if(uHasAO>.5){ float a=texture
 const FAR_VS = HEAD + `void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,.99998,1.); }`;
 const TABLE_VS = HEAD + FRAME + `void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1); gl_Position=uVP*vec4(p.x*70.-35.,0.,mix(-5.2,30.,p.y),1.); }`;
 
-export const SRC = { FAR_VS, TABLE_VS, MAIN_VS, MAIN_FS, SHADOW_VS, SHADOW_FS, GLASS_FS, QUAD_VS, ROOM_FS, MOTE_VS, MOTE_FS, BEAM_FS, AO_FS, BLUR_FS, DOWN_FS, POST_FS };
+export const SRC = { FAR_VS, TABLE_VS, MAIN_VS, MAIN_FS, SHADOW_VS, SHADOW_FS, GLASS_FS, QUAD_VS, ROOM_FS, MOTE_VS, MOTE_FS, BEAM_FS, AO_FS, BLUR_FS, DOWN_FS, LENS_FS, POST_FS };

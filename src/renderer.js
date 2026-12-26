@@ -17,7 +17,7 @@ export class Renderer {
   }
   build() {
     const d = `#define SHN ${this.opts.shn}\n`, P = (v, f) => this.program(v, f.replace('precision highp sampler2DShadow;\n', 'precision highp sampler2DShadow;\n' + d));
-    this.pr = { main: P(SRC.MAIN_VS, SRC.MAIN_FS), glass: P(SRC.MAIN_VS, SRC.GLASS_FS), shadow: P(SRC.SHADOW_VS, SRC.SHADOW_FS), ...Object.fromEntries(['WALL', 'TABLE', 'SET'].map(k => [k, P(k === 'TABLE' ? SRC.TABLE_VS : SRC.FAR_VS, SRC.ROOM_FS.replace('precision highp int;', 'precision highp int;\n#define ' + k + '\n'))])), mote: P(SRC.MOTE_VS, SRC.MOTE_FS), beam: P(SRC.QUAD_VS, SRC.BEAM_FS), ao: P(SRC.QUAD_VS, SRC.AO_FS), blur: P(SRC.QUAD_VS, SRC.BLUR_FS), down: P(SRC.QUAD_VS, SRC.DOWN_FS), post: P(SRC.QUAD_VS, SRC.POST_FS) };
+    this.pr = { main: P(SRC.MAIN_VS, SRC.MAIN_FS), glass: P(SRC.MAIN_VS, SRC.GLASS_FS), shadow: P(SRC.SHADOW_VS, SRC.SHADOW_FS), ...Object.fromEntries(['WALL', 'TABLE', 'SET'].map(k => [k, P(k === 'TABLE' ? SRC.TABLE_VS : SRC.FAR_VS, SRC.ROOM_FS.replace('precision highp int;', 'precision highp int;\n#define ' + k + '\n'))])), mote: P(SRC.MOTE_VS, SRC.MOTE_FS), beam: P(SRC.QUAD_VS, SRC.BEAM_FS), ao: P(SRC.QUAD_VS, SRC.AO_FS), blur: P(SRC.QUAD_VS, SRC.BLUR_FS), down: P(SRC.QUAD_VS, SRC.DOWN_FS), lens: P(SRC.QUAD_VS, SRC.LENS_FS), post: P(SRC.QUAD_VS, SRC.POST_FS) };
     for (const k in this.pr) this.pr[k] = this.linked(this.pr[k]); // asked only once all are on their way, so the browser can compile them side by side
   }
   program(vs, fs) {
@@ -116,7 +116,7 @@ export class Renderer {
     const gl = this.gl, point = (m, buf, at) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); for (let i = 0; i < 8; i++) gl.vertexAttribPointer(5 + i, 4, gl.FLOAT, false, 128, at * 128 + i * 16); };
     for (const g of groups) { this.use(this.cur, { uPlace: g.place, uYaw: g.yaw || 0, uRimY: g.rimY ?? -99, uRimR: g.rimR ?? 1, uBaseR: g.baseR ?? 1, 'uWallR[0]': g.wall || BARE, uBow: g.bow || [0, 0, 0, 0], 'uRelief[0]': g.relief, uWrap: g.wrap ? 1 : 0, uBlooms: g.blooms?.n || 0, 'uBloom[0]': g.blooms?.a, 'uBloomF[0]': g.blooms?.f }); for (const b of g.batches) { const m = this.models.get(b.id); if (!m || !b.n || !!b.glass !== glass) continue; const l = m.L[Math.min(near ? g.lod ?? lod : lod, m.L.length - 1)]; gl.bindVertexArray(l.vao); point(m, m.far, b.at); gl.drawElementsInstanced(gl.TRIANGLES, l.n, l.type, 0, b.n); point(m, m.inst, 0); } }
   }
-  /* scene: {batches:[{id,data,n,glass?}], look, time, yaw, rimY, disc, room:boolean, motes} ; out: framebuffer or null */
+  /* scene: {batches:[{id,data,n,glass?}], lens?:[distance in focus, strength, widest blur in pixels, looks around], look, time, yaw, rimY, disc, room:boolean, motes} ; out: framebuffer or null */
   render(sc, out = null, ow = this.canvas.width, oh = this.canvas.height) {
     const gl = this.gl, T = this.t, K = sc.look, c = this.cam;
     for (const b of sc.batches) { const m = this.models.get(b.id); if (!m || !b.n) continue; gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); if (m.cap < b.data.length) { gl.bufferData(gl.ARRAY_BUFFER, b.data.byteLength, gl.DYNAMIC_DRAW); m.cap = b.data.length; } gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.data, 0, b.n * STRIDE); }
@@ -157,8 +157,12 @@ export class Renderer {
       this.quad(T.aof[0], T.hw, T.hh, this.pr.ao, { uDepth: T.dep, uP: c.P, uIP: c.IP, uPix: [1 / this.w, 1 / this.h] });
       this.quad(T.aof[1], T.hw, T.hh, this.pr.blur, { uT: T.ao[0], uDir: [.8 / T.hw, 0] }); this.quad(T.aof[0], T.hw, T.hh, this.pr.blur, { uT: T.ao[1], uDir: [0, .8 / T.hh] });
     }
-    let src = T.col, d = [1 / this.w, 1 / this.h];
+    let pic = T.col; const lens = ao && sc.lens; if (lens) {
+      if (!T.lens) { T.tex.push(T.lens = this.tex(this.w, this.h, this.fmt)); T.fb.push(T.lensf = this.fbo([gl.COLOR_ATTACHMENT0, T.lens])); }
+      this.quad(T.lensf, this.w, this.h, this.pr.lens, { uT: T.col, uAO: T.ao[0], uDepth: T.dep, uIP: c.IP, uPix: [1 / this.w, 1 / this.h], uLens: lens }); pic = T.lens;
+    }
+    let src = pic, d = [1 / this.w, 1 / this.h];
     T.b.forEach((b, i) => { this.quad(b.f[0], b.a, b.b, this.pr.down, { uT: src, uDir: d, uThr: i ? -2 : 1.0 }); this.quad(b.f[1], b.a, b.b, this.pr.blur, { uT: b.t[0], uDir: [1.3 / b.a, 0] }); this.quad(b.f[0], b.a, b.b, this.pr.blur, { uT: b.t[1], uDir: [0, 1.3 / b.b] }); src = b.t[0]; d = [1 / b.a, 1 / b.b]; });
-    this.quad(out, ow, oh, this.pr.post, { uT: T.col, uAO: cut ? T.dep : T.ao[0], uB1: T.b[0].t[0], uB2: T.b[1].t[0], uTint: K.vig, uHasAO: ao ? 1 : 0, uGrain: cut ? 0 : .010, uAlpha: cut ? 1 : 0, uRes: [ow, oh] });
+    this.quad(out, ow, oh, this.pr.post, { uT: pic, uAO: cut ? T.dep : T.ao[0], uB1: T.b[0].t[0], uB2: T.b[1].t[0], uTint: K.vig, uHasAO: ao && !lens ? 1 : 0, uGrain: cut ? 0 : .010, uAlpha: cut ? 1 : 0, uRes: [ow, oh] });
   }
 }
