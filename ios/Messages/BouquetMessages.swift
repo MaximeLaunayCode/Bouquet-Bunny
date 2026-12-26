@@ -57,7 +57,7 @@ private struct Page: View {
         VStack(spacing: 14) {
             if let photo { Image(uiImage: photo).resizable().scaledToFit().clipShape(.rect(cornerRadius: 16)).frame(maxHeight: 260) }
             Text(words).font(.title3.weight(.medium)).multilineTextAlignment(.center)
-            Button(button, action: action).buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).tint(Color(red: 0.81, green: 0.34, blue: 0.42))
+            Button(action: action) { Text(button).foregroundStyle(Color(red: 1, green: 0.98, blue: 0.94)) }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).tint(Color(red: 0.81, green: 0.34, blue: 0.42))
         }
         .foregroundStyle(Color(red: 0.34, green: 0.22, blue: 0.18))
         .padding(20)

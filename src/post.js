@@ -41,10 +41,11 @@ function face(x, p, bare) { // bare: it is painted onto paper that is already th
 }
 // The same on a canvas of its own, as wide as it is shown.
 function paperOf(p, wide, c = document.createElement('canvas'), bare) { const k = Math.max(1, wide * Math.min(3, devicePixelRatio || 1)) / W, x = c.getContext('2d'); c.width = Math.round(W * k); c.height = Math.round(H * k); x.translate(c.width / 2, c.height / 2); x.scale(k, k); face(x, p, bare); return c; }
-// The large widget: the bouquet with its card beside it.
-function withCard(s, p) {
+// The bouquet with its card beside it: for the large widget, and lower for Messages, which cuts off the bottom of tall pictures.
+const WIDGET = [1000, 1040], CHAT = [1000, 800];
+function withCard(s, p, size = WIDGET) {
   const w = W + 34, h = H + 34, tilt = .055, box = [w * Math.cos(tilt) + h * Math.sin(tilt), h * Math.cos(tilt) + w * Math.sin(tilt)];
-  return scene(s, [1000, 1040], box, x => { x.rotate(tilt); sheet(x, w, h, 12, '#fffdf8'); x.fillStyle = folkById[p.card].bg; x.beginPath(); x.roundRect(4 - w / 2, 4 - h / 2, w - 8, h - 8, 9); x.fill(); face(x, p); });
+  return scene(s, size, box, x => { x.rotate(tilt); sheet(x, w, h, 12, '#fffdf8'); x.fillStyle = folkById[p.card].bg; x.beginPath(); x.roundRect(4 - w / 2, 4 - h / 2, w - 8, h - 8, 9); x.fill(); face(x, p); });
 }
 // The small widget: the bouquet, and a tag that says who sent it.
 function withTag(s, p) {
@@ -68,13 +69,13 @@ export function createPost(a) {
   text.oninput = () => { if (/\n/.test(text.value)) { text.value = text.value.replace(/\n/g, ' ').trimEnd(); text.blur(); } count(); soon(); }; from.oninput = soon; from.onkeydown = e => { if (e.key === 'Enter') from.blur(); };
   // The keyboard covers the bottom of the screen, so the sheet moves up above it, and while you type only the card and the words are left on it.
   // In the app, the app tells how high the keyboard is. A browser shows it by making the view smaller, and may push the page up as well.
-  const view = window.visualViewport; let keys = 0;
-  const lift = () => { const open = $('send').open, less = open && view ? innerHeight - view.height : 0, high = open ? Math.max(0, keys, less) : 0, st = $('send').style; st.setProperty('--high', `${high}px`); st.setProperty('--up', `${Math.max(0, high - (view?.offsetTop || 0))}px`); $('send').classList.toggle('typing', high > 120); if (high) document.activeElement?.scrollIntoView({ block: 'nearest' }); };
+  const view = window.visualViewport; let keys = 0, was = false;
+  const lift = () => { const open = $('send').open, less = open && view ? innerHeight - view.height : 0, high = open ? Math.max(0, keys, less) : 0, st = $('send').style; st.setProperty('--high', `${high}px`); st.setProperty('--up', `${Math.max(0, high - (view?.offsetTop || 0))}px`); if ($('send').classList.toggle('typing', high > 120) !== was) { was = !was; soon(); } if (high) document.activeElement?.scrollIntoView({ block: 'nearest' }); };
   view?.addEventListener('resize', lift); view?.addEventListener('scroll', lift); window.keyboard = h => { keys = h; lift(); };
   $('send').addEventListener('close', () => { document.activeElement?.blur(); scrollTo(0, 0); });
   function send(way) {
     const b = a.pack(), p = b && tidy({ v: 1, ...b, card, text: text.value, from: from.value, draw: inked(pen.lines) }); if (!p) return; a.store.set('card', card); a.store.set('name', from.value.trim()); $('send').close(); a.snd.pick();
-    setTimeout(() => tell('post', { way, file: JSON.stringify(p), from: from.value.trim(), photo: a.host(p, s => withCard(s, p)).split(',')[1] }), 240); // once the sheet has gone, because the picture takes a moment
+    setTimeout(() => tell('post', { way, file: JSON.stringify(p), from: from.value.trim(), photo: a.host(p, s => withCard(s, p, CHAT)).split(',')[1] }), 240); // once the sheet has gone, because the picture takes a moment
   }
   $('sGo').onclick = () => send('messages'); $('sMore').onclick = () => send('share');
   function write() {
