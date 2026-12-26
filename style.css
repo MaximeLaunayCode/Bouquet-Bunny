@@ -66,7 +66,7 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:400}h3,#tName{font:600 30px
 
 #title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:calc(4vh + var(--safe-t)) 20px calc(5vh + var(--safe-b));pointer-events:none;transition:opacity .6s}
 #title h1 img{display:block;width:min(56vw,30vh,272px);height:auto;filter:drop-shadow(0 0 22px #fff9e7) drop-shadow(0 1px 3px #fff7dd)}
-#title p{font:600 min(25px,6.2vw)/1.1 Cav,cursive;margin:10px 0 auto;color:#5d3520;text-shadow:0 1px 2px #fff6cf,0 0 16px #ffe9bc}
+#title p{white-space:nowrap;font:600 min(25px,5.6vw)/1.1 Cav,cursive;margin:10px 0 auto;color:#5d3520;text-shadow:0 1px 2px #fff6cf,0 0 16px #ffe9bc}
 #title div{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
 .big{font-size:24px;line-height:1.1;padding:5px 18px;transition:transform .2s,scale .15s}
 body:not(.titled) #title{opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}

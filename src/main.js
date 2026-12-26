@@ -29,7 +29,7 @@ for (const [a, n] of [['col', 'Colour'], ['copy', 'One more'], ['del', 'Remove']
 document.querySelectorAll('.x').forEach(b => b.innerHTML = icon(IC.x));
 
 const B = new Bouquet(), snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let R, roomPic, logoPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, holdRender = true, tray = false, rest = 0;
+let R, roomPic, logoPic, look = { ...LOOKS.morning }, lookId = 'morning', lookFrom = null, lookT = 1, tab = 'flowers', sel = null, titled = true, head = .33, foot = .23, holdRender = true, tray = false, rest = 0;
 const cam = { yaw: .2, pitch: .2, zoom: 1, vy: 0, tyaw: null, dist: 11, shift: [0, 0], ease: {}, goal: {} }, thumbs = {}, petals = [];
 
 /* ---------- saving & undo ---------- */
@@ -222,9 +222,9 @@ function glide(k, to, dt, time) { const s = cam.ease[k] ??= [to, 0], w = 2 / tim
 // The framed size follows the bouquet only when it outgrows the view or becomes much smaller, not with every stem or vase.
 function framed(k, size, slack, dt) { const g = cam.goal; if (g[k] == null || cam.snap) { g[k] = size; cam.ease[k] = null; } else if (size > g[k]) g[k] = size + slack * .2; else if (size < g[k] - slack) g[k] = size + slack * .2; return glide(k, g[k], dt, .9); }
 function aim(w, h, photo, dt = .017) {
-  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, tl = titled && !photo && asp < .8, bh = tl ? .23 : photo || titled ? 0 : inset(), // the logo stands above the flowers on a phone
+  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, tl = titled && !photo && asp < .8, bh = tl ? foot : photo || titled ? 0 : inset(), // the logo stands above the flowers on a phone
      bw = titled && !photo && wide() ? .34 : 0;
-  const top = tl ? .33 : photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = Math.max(B.rimY + 1.6, 4), wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
+  const top = tl ? head : photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = Math.max(B.rimY + 1.6, 4), wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
   if (!photo) { if (!held || cam.goal.hi == null) { cam.wd = framed('wd', wd, .8, dt); cam.hi = framed('hi', hi, 1.1, dt); } wd = cam.wd; hi = cam.hi; }
   const tall = hi + .55, need = Math.max(tall / fh, (near < 1 ? 1.8 : 2.05) * wd / asp), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled && !tl ? 1.12 : 1) + near; if (!photo) cam.dist = cam.snap ? D : lerp(cam.dist, D, 1 - Math.exp(-dt * 7.5));
   const cy = (hi - .2) / 2 + (titled ? .1 : 0), d = photo ? D : near + (cam.dist - near) * closer(), t = [0, cy, 0];
@@ -279,7 +279,13 @@ function home() { // back to the title, keeping whatever was on the table
   if (titled) return; dissolve(); $('menu').close(); select(null); setTray(false); showWish(false); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); } tab = 'flowers'; drawBench(); titled = true; petals.length = 0; body.classList.remove('hist'); fillNow(welcome(store)); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
 }
 $('mark').onclick = home; $('lvOk').onclick = () => $('levelUp').close();
-function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; }
+function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; measureTitle(); }
+// On a phone the title's bouquet stands between the words and the buttons, wherever the notch and the number of buttons put them.
+function measureTitle() {
+  const words = document.querySelector('#title p').getBoundingClientRect().bottom || document.querySelector('#title h1').getBoundingClientRect().bottom;
+  head = clamp(words / innerHeight - .02, .33, .42); foot = clamp(1 - ($('garden').getBoundingClientRect().top - 14) / innerHeight, .23, .4);
+}
+addEventListener('resize', () => { if (titled) measureTitle(); });
 
 /* ---------- boot ---------- */
 // Pictures of single things, for the letters. Each is drawn when it is first looked at.
