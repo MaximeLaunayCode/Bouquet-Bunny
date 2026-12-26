@@ -6,6 +6,7 @@ struct BouquetBunnyWidgets: WidgetBundle {
     var body: some Widget {
         GardenWidget()
         BouquetWidget()
+        FriendWidget()
     }
 }
 
