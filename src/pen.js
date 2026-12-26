@@ -32,10 +32,10 @@ export function read(text) {
   return out;
 }
 
-// Makes a canvas something to draw on. spot(e): where the pointer is, in widths, or null where drawing is not possible. show(lines): draw them again. tap(e): touched without drawing.
+// Makes a canvas something to draw on. spot(e): where the pointer is, in widths, or null where drawing is not possible. show(lines): draw them again. tap(e): touched without drawing. change(lines, gone): gone are the lines taken back, which redo brings again until a new one is drawn.
 export function createPen(canvas, { spot, show, tap = () => { }, change = () => { } }) {
-  let lines = [], line = null, id = null, ink = 1, from = null;
-  const at = e => { const q = spot(e); return q && q.map(v => clampTo(Math.round(v * 1000), 4000)); }, shown = () => show(line ? [...lines, line] : lines);
+  let lines = [], gone = [], line = null, id = null, ink = 1, from = null;
+  const at = e => { const q = spot(e); return q && q.map(v => clampTo(Math.round(v * 1000), 4000)); }, shown = () => show(line ? [...lines, line] : lines), changed = () => { shown(); change(lines, gone); };
   canvas.style.touchAction = 'none';
   canvas.addEventListener('pointerdown', e => { if (id != null || e.button) return; const q = at(e); if (!q) return; id = e.pointerId; from = e; line = { ink, p: q }; try { canvas.setPointerCapture(id); } catch { } });
   canvas.addEventListener('pointermove', e => {
@@ -43,8 +43,8 @@ export function createPen(canvas, { spot, show, tap = () => { }, change = () => 
   });
   const end = e => {
     if (e.pointerId !== id) return; id = null; const l = line; line = null; const still = Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) < 5 && l.p.length < 6;
-    if (e.type === 'pointercancel' || (still && tap(e))) return shown(); l.p = thin(l.p); if (lines.length < LINES && write([...lines, l]).length <= LONG) lines.push(l); shown(); change(lines);
+    if (e.type === 'pointercancel' || (still && tap(e))) return shown(); l.p = thin(l.p); if (lines.length < LINES && write([...lines, l]).length <= LONG) { lines.push(l); gone = []; } changed();
   };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
-  return { get lines() { return lines; }, get ink() { return ink; }, set ink(i) { ink = i; }, undo() { lines.pop(); shown(); change(lines); }, clear() { lines = []; line = null; id = null; shown(); change(lines); }, load(l) { lines = [...l]; shown(); change(lines); }, get drawing() { return id != null; } };
+  return { get lines() { return lines; }, get ink() { return ink; }, set ink(i) { ink = i; }, undo() { if (lines.length) gone.push(lines.pop()); changed(); }, redo() { if (gone.length) lines.push(gone.pop()); changed(); }, clear() { lines = []; gone = []; line = null; id = null; changed(); }, load(l) { if (l !== lines) gone = []; lines = [...l]; changed(); }, get drawing() { return id != null; } };
 }

@@ -137,11 +137,12 @@ export function createPhoto(a) {
     spot: e => { const r = $('print').getBoundingClientRect(), x = e.clientX - (r.left + r.right) / 2, y = e.clientY - (r.top + r.bottom) / 2, c = cos(-tilted()), s = sin(-tilted()), p = paper(); return [(x * c - y * s) / unit + p.w / 2 - p.side, (x * s + y * c) / unit + p.h / 2 - p.side]; },
     show: l => { const c = $('ink'), x = c.getContext('2d'), p = paper(), z = c.width / p.w; x.clearRect(0, 0, c.width, c.height); paint(x, l, p.side * z, p.side * z, z); },
     tap: e => { if (plain) return false; const r = $('words').getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom) return false; $('words').focus(); return true; }, // the line to write on is under the drawing
-    change: l => $('pUndo').disabled = !l.length,
+    change: (l, gone) => { $('pUndo').disabled = !l.length; $('pRedo').disabled = !gone.length; },
   });
-  $('inks').insertAdjacentHTML('afterbegin', INKS.map((c, i) => `<button class="sw" data-ink="${i}" aria-label="${INK_NAMES[i]} pen" title="${INK_NAMES[i]}"><i style="background:${c}"></i></button>`).join('')); $('pUndo').innerHTML = a.icon('undo');
+  $('inks').insertAdjacentHTML('afterbegin', INKS.map((c, i) => `<button class="sw" data-ink="${i}" aria-label="${INK_NAMES[i]} pen" title="${INK_NAMES[i]}"><i style="background:${c}"></i></button>`).join('')); $('pUndo').innerHTML = a.icon('undo'); $('pRedo').innerHTML = a.icon('redo');
   const inks = () => $('inks').querySelectorAll('[data-ink]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ink === pen.ink)); inks();
-  $('inks').onclick = e => { const b = e.target.closest('[data-ink]'); if (b) { pen.ink = +b.dataset.ink; inks(); snd.tick(); } }; $('pUndo').onclick = () => { pen.undo(); snd.tick(); };
+  $('inks').onclick = e => { const b = e.target.closest('[data-ink]'); if (b) { pen.ink = +b.dataset.ink; inks(); snd.tick(); } }; $('pUndo').onclick = () => { pen.undo(); snd.tick(); }; $('pRedo').onclick = () => { pen.redo(); snd.tick(); };
+  $('photo').addEventListener('keydown', e => { const z = e.key.toLowerCase(); if (!(e.metaKey || e.ctrlKey) || (z !== 'z' && z !== 'y') || e.target === $('words')) return; e.preventDefault(); if (z === 'y' || e.shiftKey) pen.redo(); else pen.undo(); });
   function lay() { // the print as large as the room above the buttons allows
     if (!$('photo').open) return; const p = paper(), top = $('pTop').getBoundingClientRect(), z = Math.floor(min((top.width - 44) / p.w, (top.height - 28) / p.h)), el = $('print'), c = $('ink'), d = min(3, devicePixelRatio || 1); unit = z;
     Object.assign(el.style, { width: p.w * z + 'px', height: p.h * z + 'px', rotate: tilted() + 'rad' }); el.classList.toggle('plain', plain); Object.assign($('pImg').style, { left: p.side * z + 'px', top: p.side * z + 'px', width: z + 'px', height: z / shape() + 'px' });
@@ -149,7 +150,7 @@ export function createPhoto(a) {
     for (const b of $('pStyle').children) b.setAttribute('aria-pressed', (b.dataset.k === 'plain') === plain);
   }
   $('pStyle').onclick = e => { const n = e.target.closest('button')?.dataset.k; if (!n) return; plain = n === 'plain'; store.set('plain', plain); unflat(); lay(); snd.tick(); };
-  const unflat = () => { $('print').classList.remove('flat'); $('pNote').textContent = ''; if (shot) $('pImg').src = shot; };
+  const unflat = () => { $('print').classList.remove('flat'); $('pNote').textContent = ''; $('pDone').classList.remove('on'); if (shot) $('pImg').src = shot; };
   function take() {
     if (!on || $('photo').open) return; showFaces(false); a.touched(); const glow = B.items.map(i => i.glow); for (const i of B.items) i.glow = 0; shot = shoot(); B.items.forEach((i, n) => i.glow = glow[n]); snd.shutter();
     plain = !!store.get('plain', false); $('words').value = ''; pen.clear(); unflat(); const el = $('print'); el.classList.remove('out'); $('photo').showModal(); lay(); void el.offsetWidth; el.classList.add('out'); document.activeElement?.blur?.();
@@ -163,11 +164,14 @@ export function createPhoto(a) {
     if (!plain && text) { const font = n => `600 ${n}px Cav, cursive`; let n = .088 * z; await document.fonts?.load(font(40)).catch(() => { }); x.font = font(n); n *= min(1, z / x.measureText(text).width); x.font = font(n); x.fillStyle = '#57382e'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, c.width / 2, c.height - FOOT * z / 2); }
     paint(x, pen.lines, p.side * z, p.side * z, z); return c.toDataURL('image/jpeg', .94);
   }
+  let doneT; const done = text => { const t = $('pDone'); t.textContent = text; t.classList.add('on'); snd.pick(); clearTimeout(doneT); doneT = setTimeout(() => t.classList.remove('on'), 2800); };
+  // The app's share sheet tells what was chosen. A browser's doesn't, only that something was.
+  const shared = how => done(typeof how !== 'string' ? 'All done' : /SaveToCameraRoll/.test(how) ? 'Saved to your photos' : 'Photo shared');
   let ready = null; // iPhones only share right after a touch, so the finished picture is prepared before the button is let go
   $('pSave').addEventListener('pointerdown', () => { ready = finished(); });
   $('pSave').onclick = async () => {
     const u = await (ready || finished()); ready = null; const bin = atob(u.split(',')[1]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bytes.length; i++) bytes[i] = bin.charCodeAt(i); const blob = new Blob([bytes], { type: 'image/jpeg' }), name = 'my-bouquet.jpg';
-    try { if (dl) { await dl.save({ filename: name, data: blob }); return; } if (!window.claude) { const f = new File([blob], name, { type: 'image/jpeg' }); if (a.coarse && navigator.canShare?.({ files: [f] })) return void await navigator.share({ files: [f] }); const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 4000); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+    try { if (dl) { await dl.save({ filename: name, data: blob }); return done('Photo saved'); } if (!window.claude) { const f = new File([blob], name, { type: 'image/jpeg' }); if (a.coarse && navigator.canShare?.({ files: [f] })) return shared(await navigator.share({ files: [f] })); const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 4000); return done('Photo saved'); } } catch (e) { if (e?.name === 'AbortError') return; }
     $('pImg').src = u; $('print').classList.add('flat'); $('pNote').textContent = a.coarse ? 'Press and hold the picture to save it.' : 'Right-click the picture to save it.'; lay(); // as one picture, so that it can be saved by hand
   };
   $('photo').addEventListener('close', () => { a.touched(); ready = null; });
