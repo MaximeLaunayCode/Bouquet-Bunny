@@ -198,7 +198,8 @@ function drawShelf() {
   l.forEach((s, i) => { const d = document.createElement('div'), b = document.createElement('button'), im = new Image(), x = document.createElement('button'); d.className = 'keep'; im.src = s.img; im.alt = 'Bouquet ' + (l.length - i); b.append(im); b.onclick = () => { restore(s.b, false); setLook(s.look, true); commit(); $('shelf').close(); }; x.className = 'x'; x.innerHTML = icon(IC.x); x.setAttribute('aria-label', 'Remove from shelf'); x.onclick = () => { if (x.dataset.sure) { const n = store.get('shelf', []); n.splice(i, 1); store.set('shelf', n); drawShelf(); } else { x.dataset.sure = 1; x.style.background = '#cf566c', x.style.color = '#fff'; x.setAttribute('aria-label', 'Press again to remove'); } }; d.append(b, x); box.append(d); });
 }
 $('sSave').onclick = () => { select(null); if (!B.items.length) return toast('Put a stem in first.'), $('shelf').close(); const img = capture(320, 400, .82), l = store.get('shelf', []); l.unshift({ b: B.save(), look: lookId, img }); if (l.length > 24) { $('shelf').close(); return toast('The shelf is full. Remove a bouquet to make room.'); } if (!store.set('shelf', l)) { $('shelf').close(); return toast('This browser would not save it.'); } drawShelf(); snd.vase(); };
-$('sNew').onclick = () => { $('shelf').close(); stopRecipe(); select(null); B.items.forEach(i => shed(i, 2)); empty(); snd.drop(); commit(); toast('A fresh start. Undo brings it back.'); };
+$('sNew').onclick = () => { $('shelf').close(); anew(); toast('A fresh start. Undo brings it back.'); };
+function anew() { stopRecipe(); select(null); B.items.forEach(i => shed(i, 2)); empty(); snd.drop(); commit(); }
 RECIPES.forEach((r, i) => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); b.className = 'idea'; n.textContent = r.name; s.textContent = r.note; b.append(n, s); b.onclick = () => { $('shelf').close(); playRecipe(RECIPES[i]); }; $('ideas').append(b); });
 
 let rec = null; const stopRecipe = () => { clearTimeout(rec); rec = null; };
@@ -212,19 +213,13 @@ function fillNow(r) { B.items = []; useVase(r.vase, r.vc, true); setRibbon(r.rib
 function capture(w, h, q) { // draw one frame at another size, then put the live view back
   const ow = cv.width, oh = cv.height, z = cam.zoom; shoot(w, h); const u = cv.toDataURL('image/jpeg', q); cam.zoom = z; cv.width = ow; cv.height = oh; R.size(ow, oh); aim(ow, oh); draw(0); return u;
 }
-function shoot(w, h, space = true) { cv.width = w; cv.height = h; R.size(w, h); aim(w, h, space); draw(0); }
-// The bouquet and its vase alone, as the opacity of every pixel.
-function outline(w, h, space) {
-  cv.width = w; cv.height = h; R.size(w, h); aim(w, h, space); const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h;
-  R.render({ batches: B.batches().map(b => ({ ...b, glass: 0 })), blooms: B.blooms(), look, time: B.t, yaw: cam.yaw, rimY: B.rimY, ...B.skirt(), rimR: B.vase.rim[0], baseR: B.vase.base ?? B.vase.rim[0], alpha: true, clear: [0, 0, 0], focus: [0, 2.5, 0], shadowR: 4.1 });
-  x.drawImage(cv, 0, 0); return x.getImageData(0, 0, w, h).data.filter((_, i) => i % 4 === 3);
-}
-// A friend's bouquet stands on the table just long enough for its pictures. Then everything is as it was.
-function host(p, f) {
+function shoot(w, h) { cv.width = w; cv.height = h; R.size(w, h); aim(w, h, true); draw(0); }
+// The bouquet of a photo stands on the table just long enough to take the photo again, w pixels wide. Then everything is as it was.
+function retake(p, w) {
   const own = { ...B }, view = { yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom }, was = [look, lookT, titled], ow = cv.width, oh = cv.height, loose = petals.splice(0);
   try {
     Object.assign(B, { items: [], leaving: [], paper: null, show: 0 }); titled = false; look = { ...LOOKS[p.look] }; lookT = 1; Object.assign(cam, { yaw: p.yaw, pitch: .2, zoom: 1 }); needVase(p.b.vase); B.load(p.b, true); B.pop = 1; const r = RIBBONS.find(r => r[0] === B.ribbonId && r[2]); B.ribbon = r ? lin(r[2]) : null; B.settle(90); R.drawn = null;
-    return f({ cv, shoot, outline });
+    if (p.shot) photos.develops(p.shot, w); else shoot(w, w * 1.25); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c;
   } finally {
     Object.assign(B, own); Object.assign(cam, view); [look, lookT, titled] = was; petals.push(...loose); cv.width = ow; cv.height = oh; R.size(ow, oh); R.drawn = null;
     if (grow.plots() && !titled) drawPots(0); else { aim(ow, oh); draw(0); }
@@ -253,8 +248,8 @@ function hang(cy, d, fov, asp, shift) {
   const wall = (x, y) => { const q = R.ray(x, y), k = (-5.2 - q.o[2]) / q.d[2]; return [q.o[0] + q.d[0] * k, q.o[1] + q.d[1] * k]; }, xl = wall(-1, 0)[0], xr = wall(1, 0)[0], A = asp < 1 ? 1.95 : 2.6, H = Math.max(wall(0, 1)[1], (xr - xl) / A), half = H * A / 2; cam.span = [half * 2, H, clamp(0, xr - half, xl + half)];
 }
 function aim(w, h, photo, dt = .017) {
-  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, tl = titled && !photo && asp < .8, bh = tl ? foot : photo ? photo.foot || 0 : titled ? 0 : inset(), // the logo stands above the flowers on a phone
-     bw = photo ? photo.side || 0 : titled && wide() ? .34 : 0; // photo may ask for room: foot below the bouquet, side for how far it stands to the right
+  const p = titled ? .13 : cam.pitch, asp = w / h, fov = .46, tl = titled && !photo && asp < .8, bh = tl ? foot : photo || titled ? 0 : inset(), // the logo stands above the flowers on a phone
+     bw = titled && !photo && wide() ? .34 : 0;
   const top = tl ? head : photo || titled ? 0 : .08, fh = 1 - bh - top; const near = !photo && !titled && !wide() ? .75 : 1.1; let hi = Math.max(B.rimY + 1.6, 4), wd = near < 1 ? 1.75 : 2.2; for (const i of B.items) if (!i.s.table) { const f = B.face(i), k = i.scale; hi = Math.max(hi, i.p[1] + Math.max(i.s.r * .9, i.s.top * f[1] + .1) * k); wd = Math.max(wd, Math.hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * Math.hypot(f[0], f[2])) * k); }
   if (!photo) { if (!held || cam.goal.hi == null) { cam.wd = framed('wd', wd, .8, dt); cam.hi = framed('hi', hi, 1.1, dt); } wd = cam.wd; hi = cam.hi; }
   const tall = hi + .55, need = Math.max(tall / fh, (near < 1 ? 1.8 : 2.05) * wd / asp), D = need / 2 / Math.tan(fov / 2) * (photo ? 1.04 : cam.zoom) * (titled && !tl ? 1.12 : 1) + near; if (!photo) cam.dist = cam.snap ? D : lerp(cam.dist, D, 1 - Math.exp(-dt * 7.5));
@@ -302,14 +297,16 @@ function frame(now) {
 /* ---------- the garden, and the way back to the title ---------- */
 const grow = createPlot({ B, snd, dissolve, inset, thumbs, store, toast, select, drawBench, setLook, tray: setTray, trayOpen: () => tray, showWish, dock, useVase: id => useVase(id, 0), needVase, add: id => autoAdd(id), burst, look: () => lookId, R: () => R, room: async f => { await f(R, await roomPic, await logoPic); }, clearPetals: () => { petals.length = 0; },
   restore: o => { B.items = []; restore(o); }, fresh: () => { select(null); B.items.forEach(i => shed(i, 1)); empty(); past = []; future = []; cur = snap(); marks(); } });
-const photos = createPhoto({ B, cam, cv, grow, snd, toast, store, coarse, calm, hang, draw, fit, dissolve, R: () => R, icon: k => icon(IC[k]), light: () => $('bLook').click(), touched: () => { lastTouch = performance.now(); } });
+const pack = () => B.items.length ? { b: B.save(), look: lookId, yaw: cam.yaw } : null;
+const photos = createPhoto({ pack, send: one => post.write(one), B, cam, cv, grow, snd, toast, store, coarse, calm, hang, draw, fit, dissolve, R: () => R, icon: k => icon(IC[k]), light: () => $('bLook').click(), touched: () => { lastTouch = performance.now(); } });
 addEventListener('keydown', () => body.classList.add('keys'), true); addEventListener('pointerdown', () => body.classList.remove('keys'), true);
 addEventListener('resize', () => { if (grow.on) grow.resized(); drawBench(); });
 function home() { // back to the title, keeping whatever was on the table
   if (titled) return; dissolve(); $('menu').close(); select(null); setTray(false); showWish(false); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); } tab = 'flowers'; drawBench(); titled = true; petals.length = 0; body.classList.remove('hist'); fillNow(welcome(store)); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
 }
 // Bouquets for friends, in the iPhone app.
-const post = createPost({ store, toast, icon: k => icon(IC[k]), snd, host, pack: () => B.items.length ? { b: B.save(), look: lookId, yaw: cam.yaw } : null, pause: v => { holdRender = v; } });
+const post = createPost({ store, toast, icon: k => icon(IC[k]), snd, retake, pause: v => { holdRender = v; }, camera: () => { if (!B.items.length) return toast('Put a stem in first.'); setTray(false); photos.open(); },
+  fresh: () => { if (B.items.length) anew(); setTray(true); toast('Make a bouquet, then take its photo in the menu. Undo brings the old one back.', 5200); } });
 $('bSend').onclick = () => { $('menu').close(); select(null); snd.tick(); post.write(); };
 $('mark').onclick = home; $('lvOk').onclick = () => $('levelUp').close();
 function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; measureTitle(); }
@@ -353,7 +350,7 @@ async function boot() {
   window.openGreenhouse = () => { photos.close(); if (titled) $('garden').click(); if (grow.on && !document.querySelector('dialog[open]')) grow.go('plots'); return true; };
   window.openBouquet = text => { photos.close(); select(null); post.receive(text); return true; }; // a friend's bouquet was opened in the app
   window.openFriend = () => { photos.close(); post.again(); return true; }; // the widget with it was tapped
-  post.back = () => { if (titled) ($('keep').hidden ? $('go') : $('keep')).click(); toast('Make a bouquet, then tap Send in the menu.', 4200); };
+  post.back = () => { if (titled) ($('keep').hidden ? $('go') : $('keep')).click(); if (table()) post.write(); else toast('Make a bouquet, then tap Send in the menu.', 4200); };
   window.game = { capture, post, useVase, look: id => { look = { ...LOOKS[id] }; lookT = 1; page(id); }, B, cam, R, select, autoAdd, setLook, playRecipe, fillNow, draw, aim, fit, RECIPES, grow, thumbs, photos, drawPots, hold: v => holdRender = v, quality };
 }
 boot();

@@ -90,13 +90,15 @@
 <dialog id="photo" aria-label="Your photo"><div class="fill-in"><div id="pTop"><div id="print"><img id="pImg" alt="Photo of your bouquet"><input id="words" maxlength="32" placeholder="Write a line" aria-label="A line on the print" autocomplete="off" enterkeyhint="done"><canvas id="ink" aria-label="Draw on the photo"></canvas></div><p id="pDone" role="status"></p></div>
   <div class="paper"><p id="pNote" role="status"></p><div id="pStyle" role="group" aria-label="Style"><button data-k="print">Print</button><button data-k="plain">Plain</button></div>
   <div id="inks" role="group" aria-label="Pens"><button id="pUndo" class="sw" aria-label="Take back the last line" title="Take back the last line" disabled></button><button id="pRedo" class="sw" aria-label="Bring the line back" title="Bring the line back" disabled></button></div>
-  <div class="row"><button class="pill quiet" data-close>Try again</button><button id="pSave" class="pill">Save or share</button></div></div></div></dialog>
+  <div class="row"><button id="pAgain" class="pill quiet" data-close>Try again</button><button id="pSave" class="pill">Save or share</button><button id="pSend" class="pill" hidden>Send to a friend</button></div></div></div></dialog>
 
 <dialog id="send" aria-label="Send to a friend"><div class="sheet paper low"><button class="x" data-close aria-label="Close"></button><div class="pageful">
   <h3>Send to a friend</h3>
+  <div id="sNews" class="pick"><button id="sCamera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>Take a photo</button><button id="sFresh"><img src="assets/ui/i-peony.webp" alt="" draggable="false">New bouquet</button></div>
+  <h4 class="pick">Your photos</h4><div id="sPhotos" class="pick"></div>
+  <div id="sBoth"><img id="sPrint" alt="Your photo" draggable="false"><button id="sChange" class="pill quiet">Change</button><canvas id="sPad" aria-label="The card. Draw on it with your finger"></canvas></div>
   <div id="sCards" role="radiogroup" aria-label="Card"></div>
-  <canvas id="sPad" aria-label="The card. Draw on it with your finger"></canvas>
-  <div id="sInks" role="group" aria-label="Pens"><button id="sUndo" class="sw" aria-label="Undo the last line" title="Undo"></button></div>
+  <div id="sInks" role="group" aria-label="Pens"><button id="sUndo" class="sw" aria-label="Take back the last line" title="Take back the last line" disabled></button><button id="sRedo" class="sw" aria-label="Bring the line back" title="Bring the line back" disabled></button></div>
   <label class="field"><textarea id="sText" rows="2" maxlength="60" placeholder="A few words" aria-label="A few words"></textarea><small id="sLeft"></small></label>
   <label class="field line"><span>From</span><input id="sFrom" maxlength="20" placeholder="your name" autocomplete="given-name" autocapitalize="words" enterkeyhint="done"></label>
   <div id="sRow"><button id="sGo" class="pill">Send in Messages</button><button id="sMore" class="pill quiet">Another app</button></div>
