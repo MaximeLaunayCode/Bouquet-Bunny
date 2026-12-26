@@ -35,7 +35,7 @@ Open the project in Xcode 16 or later, pick a simulator and press Run. For a rea
 | Remove a stem | Drag it to the bottom of the screen | Same |
 | Flowers, extras, vase, ribbon | The big button | Same |
 | Other places, photo, light, sound | The house | Same |
-| Take a photo | Drag to turn, pinch to come closer, two fingers to move, tap a flower or a neighbour to focus | Drag, scroll, Shift and drag, click, `Enter` for the photo |
+| Take a photo | Drag to turn, pinch to come closer, two fingers to move, tap a flower or a neighbour to focus, slide for more or less blur | Drag, scroll, Shift and drag, click, `Enter` for the photo |
 | Finish the print | Draw with a finger, tap the paper to write a line | Same, with the mouse |
 | Go to the greenhouse | Greenhouse, beside the big button in the shop and at the bouquet table. It counts what is in bloom. Arrange leads back to your bouquet | Same |
 | Decorate the shop | Decorate, or tap the room. Drag furniture, tap it to turn, recolour or put it away | Same, or arrows, `R` and `Delete` |
