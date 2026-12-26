@@ -17,6 +17,7 @@ const SVG = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 export function createPhoto(a) {
   const { B, cam, cv, grow, snd, toast, store } = a, st = new Stage(), body = document.body;
   let on = false, format = clamp(store.get('format', 0) | 0, 0, 2), guests = [], seen = null, focus = null, k = 1, pan = [0, 0], was = .2, frame = null, snap = false, now = null;
+  let soft = clamp(+store.get('soft', .5) || 0); // how much melts away: 0 nothing, 1 all but what is in focus
   const ease = {}; // values that glide after what they should be
 
   /* ---------- the neighbours ---------- */
@@ -56,6 +57,8 @@ export function createPhoto(a) {
     const box = $('shootArea').getBoundingClientRect(), s = FORMATS[format][1], w = min(box.width, box.height * s), h = w / s, x = box.left + (box.width - w) / 2, y = box.top + (box.height - h) / 2, W = innerWidth, H = innerHeight;
     Object.assign($('frame').style, { width: w + 'px', height: h + 'px', left: x + 'px', top: y + 'px' }); frame = { fw: w / W, fh: h / H, shift: [-((x + w / 2) / W * 2 - 1), -(1 - (y + h / 2) / H * 2)] };
   }
+  // h: the height of the photo in pixels, looks: how many times the lens looks around. A wide blur needs more.
+  const lens = (h, looks) => soft ? [now.far, lerp(17, 4.5, smooth(3.5, 10, now.far)) * 12 * soft ** 1.3, h * (.026 + .05 * soft), Math.round(looks * (1 + soft / 2))] : null;
   // Where the camera is now. Returns what to add to the picture.
   function view(dt) {
     let hi = max(B.rimY + 1.6, 3.6), wd = 1.9; for (const i of B.items) if (!i.s.table) { const f = B.face(i); hi = max(hi, i.p[1] + max(i.s.r * .9, i.s.top * f[1] + .1) * i.scale); wd = max(wd, hypot(i.p[0], i.p[2]) + (i.s.r * .8 + i.s.top * .5 * hypot(f[0], f[2])) * i.scale); }
@@ -64,14 +67,14 @@ export function createPhoto(a) {
     a.hang(cy, D, FOV, asp, shift); k = max(k, least);
     const to = focus ? focus.guest ? headOf(focus.guest) : rotY(focus.item.p, cam.yaw) : [0, cy + .5, .95], F = to.map((v, i) => glide('f' + i, v, dt, 6)), zoom = glide('k', k, dt, 11), c = smooth(.95, .5, zoom), P = pan.map((v, i) => glide('p' + i, v, dt, 14));
     const at = [F[0] * c + P[0], lerp(cy, F[1], c) + P[1], F[2] * c], d = D * zoom, eye = [at[0], max(.3, at[1] + sin(cam.pitch) * d), at[2] + cos(cam.pitch) * d], dir = norm(sub(at, eye)), far = sub(F, eye).reduce((s, v, i) => s + v * dir[i], 0);
-    now = { eye, at, asp, shift, lens: [max(1, far), lerp(17, 4.5, smooth(3.5, 10, far))] }; a.R().camera(eye, at, FOV, asp, shift); snap = false;
-    return { batches: st.batches(), lens: [...now.lens, cv.height * frame.fh * .026, 36] };
+    now = { eye, at, asp, shift, far: max(1, far) }; a.R().camera(eye, at, FOV, asp, shift); snap = false;
+    return { batches: st.batches(), lens: lens(cv.height * frame.fh, 36) };
   }
   // Exactly what is inside the frame, sharp and large.
   function shoot() {
     const R = a.R(), [, s, W] = FORMATS[format], m = min(R.gl.getParameter(R.gl.MAX_RENDERBUFFER_SIZE), 4096), w = min(W, m), h = Math.round(w / s), ow = cv.width, oh = cv.height;
     cv.width = w; cv.height = h; R.opts.ao = R.opts.fine = true; R.size(w, h); R.camera(now.eye, now.at, 2 * atan(tan(FOV / 2) * frame.fh), s);
-    a.draw(0, false, { batches: st.batches(), lens: [...now.lens, h * .026, 220] }); const u = cv.toDataURL('image/jpeg', .94);
+    a.draw(0, false, { batches: st.batches(), lens: lens(h, 220) }); const u = cv.toDataURL('image/jpeg', .94);
     cv.width = ow; cv.height = oh; a.fit(); a.draw(0, false, view(0)); return u;
   }
 
@@ -79,7 +82,7 @@ export function createPhoto(a) {
   const pad = $('shoot'), pts = new Map(); let start = null, pinch = null;
   const two = () => { const [p, q] = [...pts.values()]; return { d: max(20, hypot(p.clientX - q.clientX, p.clientY - q.clientY)), x: (p.clientX + q.clientX) / 2, y: (p.clientY + q.clientY) / 2 }; };
   const reach = (dx, dy) => { const u = 2 * tan(FOV / 2) * hypot(...sub(now.eye, now.at)) / innerHeight; pan = [clamp(pan[0] - dx * u, -2.2, 2.2), clamp(pan[1] + dy * u, -2.2, 2.2)]; };
-  pad.addEventListener('pointerdown', e => { if (e.target.closest('button,#faces')) return; if (!$('faces').hidden) { showFaces(false); return; } a.touched(); pts.set(e.pointerId, e); try { pad.setPointerCapture(e.pointerId); } catch { } cam.vy = 0; if (pts.size === 1) start = { x: e.clientX, y: e.clientY, one: true }; else if (pts.size === 2) { start = null; pinch = { ...two(), k }; } });
+  pad.addEventListener('pointerdown', e => { if (e.target.closest('button,#faces,#sSoft')) return; if (!$('faces').hidden) { showFaces(false); return; } a.touched(); pts.set(e.pointerId, e); try { pad.setPointerCapture(e.pointerId); } catch { } cam.vy = 0; if (pts.size === 1) start = { x: e.clientX, y: e.clientY, one: true }; else if (pts.size === 2) { start = null; pinch = { ...two(), k }; } });
   pad.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return; a.touched(); pts.set(e.pointerId, e); const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY;
     if (pts.size === 2 && pinch) { const q = two(); k = clamp(pinch.k * pinch.d / q.d, .2, 1.25); reach(q.x - pinch.x, q.y - pinch.y); pinch.x = q.x; pinch.y = q.y; return; }
@@ -97,6 +100,7 @@ export function createPhoto(a) {
     Object.assign(r.style, { left: e.clientX + 'px', top: e.clientY + 'px' }); r.classList.remove('on'); void r.offsetWidth; r.classList.add('on'); snd.tick();
   }
   function key(e) { // returns true when the photo mode has dealt with it
+    if (e.target.type === 'range' && /^(Arrow|Home|End|Page)/.test(e.key)) { a.touched(); return false; }
     const n = e.key.toLowerCase(), b = e.target.closest?.('button'); a.touched(); if (n === 'escape') { $('faces').hidden ? close() : showFaces(false); return true; }
     if ((n === ' ' || n === 'enter') && !b) { take(); return true; } if (n === '+' || n === '=' || n === '-') { k = clamp(k * (n === '-' ? 1.1 : .9), .2, 1.25); return true; }
     if (n === 'arrowleft' || n === 'arrowright') { cam.yaw += n === 'arrowleft' ? -.12 : .12; return true; } if (n === 'arrowup' || n === 'arrowdown') { cam.pitch = clamp(cam.pitch + (n === 'arrowup' ? .06 : -.06), -.02, .95); return true; } return false;
@@ -107,6 +111,8 @@ export function createPhoto(a) {
   const drawFormat = () => { const [n, s] = FORMATS[format], h = s < .7 ? 17 : s < 1 ? 16 : 14, w = h * s, b = $('sFormat'); b.innerHTML = SVG(`<rect x="${12 - w / 2}" y="${12 - h / 2}" width="${w}" height="${h}" rx="2.5"/>`); b.setAttribute('aria-label', 'Shape: ' + n); b.title = n; };
   $('sFormat').onclick = () => { format = (format + 1) % 3; store.set('format', format); drawFormat(); layout(); snd.tick(); toast(FORMATS[format][0], 1200); };
   $('sLight').onclick = () => a.light(); $('sClose').onclick = () => { snd.tick(); close(); }; $('sTake').onclick = () => take();
+  const slide = $('sSoft').querySelector('input'), drawSoft = () => slide.style.setProperty('--p', soft * 100 + '%'); slide.value = soft * 100; drawSoft();
+  slide.oninput = () => { soft = slide.value / 100; drawSoft(); a.touched(); store.set('soft', soft); };
   const face = id => `<img src="${faces[id]}" alt="" draggable="false">`;
   function drawFaces() {
     const here = guests.filter(g => !g.gone).map(g => g.id); $('sFriend').innerHTML = face(here[0] || 'nora'); $('sFriend').classList.toggle('some', !!here.length);

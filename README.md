@@ -29,6 +29,8 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 | Remove a stem | Drag it to the bottom of the screen | Same |
 | Flowers, extras, vase, ribbon | The big button | Same |
 | Other places, photo, light, sound | The house | Same |
+| Take a photo | Drag to turn, pinch to come closer, two fingers to move, tap a flower or a neighbour to focus, slide for more or less blur | Drag, scroll, Shift and drag, click, `Enter` for the photo |
+| Finish the print | Draw with a finger, tap the paper to write a line | Same, with the mouse |
 | Go to the greenhouse | Greenhouse, beside the big button in the shop and at the bouquet table. It counts what is in bloom. Arrange leads back to your bouquet | Same |
 | Decorate the shop | Decorate, or tap the room. Drag furniture, tap it to turn, recolour or put it away | Same, or arrows, `R` and `Delete` |
 | Serve tea | Tap the teapot upstairs and choose a flower. Tap a guest’s coins to collect the tip | Same |
@@ -74,7 +76,9 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 | `src/bake.js` | Redraws the pictures in `assets/cards` and `assets/ui` from the game's own flowers |
 | `src/audio.js` | Generative ambience |
 | `src/quality.js` | Trades detail for speed on slower devices, resolution last |
-| `src/main.js` | Input, camera, tray, menu, saving, photos |
+| `src/main.js` | Input, camera, tray, menu, saving |
+| `src/photo.js` | The photo mode: its camera and lens, the neighbours beside the bouquet, the print |
+| `src/pen.js` | Coloured pens for any canvas; a drawing is kept as short text |
 
 To add a flower, write a `build(mesh, random)` function in `flowers.js` and list it in `FLOWERS`. It appears in the tray with its own thumbnail.
 
