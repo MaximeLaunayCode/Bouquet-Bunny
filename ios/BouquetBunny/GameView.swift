@@ -28,6 +28,7 @@ struct GameView: UIViewRepresentable {
         #if DEBUG
         view.isInspectable = true
         #endif
+        context.coordinator.followKeyboard(in: view)
         view.load(URLRequest(url: GameFiles.start))
         return view
     }
@@ -41,7 +42,23 @@ struct GameView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
         var visit: Visit?
+        private weak var page: WKWebView?
         private var opening: Task<Void, any Error>?
+
+        /// iOS would push the whole page up behind the keyboard. The game is told how high the keyboard is instead, and moves only what is needed.
+        func followKeyboard(in view: WKWebView) {
+            for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification] {
+                NotificationCenter.default.removeObserver(view, name: name, object: nil)
+            }
+            NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+            page = view
+        }
+
+        @objc private func keyboardMoved(_ notice: Notification) {
+            guard let page, let window = page.window, let frame = notice.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let height = max(0, page.bounds.maxY - page.convert(window.convert(frame, from: window.screen.coordinateSpace), from: window).minY)
+            page.callAsyncJavaScript("window.keyboard?.(height)", arguments: ["height": Double(height)], in: nil, in: .page)
+        }
 
         /// The game may still be starting, so this asks until it answers.
         func receive(_ visit: Visit, in view: WKWebView) {
