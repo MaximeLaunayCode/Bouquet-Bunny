@@ -20,7 +20,7 @@ Then open http://localhost:8000. To publish, upload the folder to any static hos
 
 ## iPhone app
 
-`ios/BouquetBunny.xcodeproj` puts this same game inside an iOS app (iOS 17 or later). It plays offline from the files in this folder, so a change to the game is in the app at the next build. Photos open the iPhone's share sheet. Saves are the app's own: a garden begun in a browser does not appear there.
+`ios/BouquetBunny.xcodeproj` puts this same game inside an iOS app (iOS 17 or later). It plays offline from the files in this folder, so a change to the game is in the app at the next build. Photos open the iPhone's share sheet. While the app is closed, it can tell you about flowers in bloom, sold bouquets and letters; the iPhone asks for permission when the first seed is sown. Saves are the app's own: a garden begun in a browser does not appear there.
 
 Open the project in Xcode 16 or later, pick a simulator and press Run. For a real iPhone, first choose your team under Signing & Capabilities. The simulator shows how the app looks and works, not how fast it runs on a phone.
 
@@ -67,6 +67,7 @@ Open the project in Xcode 16 or later, pick a simulator and press Run. For a rea
 | `src/terrace.js`, `patio.js` | The tea terrace and what climbs over it; setting its tables, and the guests who sit there |
 | `src/weekly.js` | The rules of the winter garden: its price, the colours of each week, what the neighbours bring and leave |
 | `src/winter.js`, `pavilion.js` | The winter garden, its keepsake trees and where every flower of the grand bouquet goes; filling it, and the neighbours who come |
+| `src/notices.js` | What the iPhone app may tell you while it is closed, and when |
 | `src/glide.js` | Walking sideways past a row of places by swiping: the greenhouse and the street |
 | `src/greenhouse.js` | The greenhouse: its three places, the bins and baskets, and where everything grows |
 | `src/sets.js`, `scenes.js` | Garden things, and how all places and the neighbours are framed, lit and moved |

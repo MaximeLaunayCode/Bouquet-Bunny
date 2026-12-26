@@ -11,6 +11,7 @@ struct GameView: UIViewRepresentable {
         setup.allowsInlineMediaPlayback = true
         setup.userContentController.addUserScript(WKUserScript(source: PhotoSharing.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         setup.userContentController.addScriptMessageHandler(PhotoSharing(), contentWorld: .page, name: PhotoSharing.name)
+        setup.userContentController.add(Notices(), name: Notices.name)
 
         let view = WKWebView(frame: .zero, configuration: setup)
         view.navigationDelegate = context.coordinator
