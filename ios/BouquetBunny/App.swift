@@ -24,6 +24,8 @@ struct Visit: Equatable {
             (function, text) = ("openGreenhouse", "")
         } else if url == WidgetStore.friendsBouquet {
             (function, text) = ("openFriend", "")
+        } else if url == WidgetStore.arrival {
+            (function, text) = ("openBouquet", WidgetStore.parcel ?? "")
         } else if url.isFileURL {
             (function, text) = ("openBouquet", Post.open(url)) // the game tells when it cannot read it
         } else {

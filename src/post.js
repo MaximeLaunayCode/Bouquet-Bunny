@@ -72,7 +72,11 @@ export function createPost(a) {
   const lift = () => { const open = $('send').open, less = open && view ? innerHeight - view.height : 0, high = open ? Math.max(0, keys, less) : 0, st = $('send').style; st.setProperty('--high', `${high}px`); st.setProperty('--up', `${Math.max(0, high - (view?.offsetTop || 0))}px`); $('send').classList.toggle('typing', high > 120); if (high) document.activeElement?.scrollIntoView({ block: 'nearest' }); };
   view?.addEventListener('resize', lift); view?.addEventListener('scroll', lift); window.keyboard = h => { keys = h; lift(); };
   $('send').addEventListener('close', () => { document.activeElement?.blur(); scrollTo(0, 0); });
-  $('sGo').onclick = () => { const b = a.pack(), p = b && tidy({ v: 1, ...b, card, text: text.value, from: from.value, draw: inked(pen.lines) }); if (!p) return; a.store.set('card', card); a.store.set('name', from.value.trim()); $('send').close(); a.snd.pick(); tell('post', { file: JSON.stringify(p), from: from.value.trim() }); };
+  function send(way) {
+    const b = a.pack(), p = b && tidy({ v: 1, ...b, card, text: text.value, from: from.value, draw: inked(pen.lines) }); if (!p) return; a.store.set('card', card); a.store.set('name', from.value.trim()); $('send').close(); a.snd.pick();
+    setTimeout(() => tell('post', { way, file: JSON.stringify(p), from: from.value.trim(), photo: a.host(p, s => withCard(s, p)).split(',')[1] }), 240); // once the sheet has gone, because the picture takes a moment
+  }
+  $('sGo').onclick = () => send('messages'); $('sMore').onclick = () => send('share');
   function write() {
     if (!a.pack()) return a.toast('Put a stem in first.'); for (const b of box.children) b.innerHTML ||= `<img src="assets/cards/${b.dataset.card}.webp" alt="" draggable="false">`;
     text.value = ''; from.value = a.store.get('name', ''); pick(card); dip(1); $('send').showModal(); count(); document.activeElement?.blur(); pen.clear(); document.fonts?.load(font(40)).then(() => show(pen.lines), () => { });

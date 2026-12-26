@@ -1,9 +1,10 @@
 import LinkPresentation
+import MessageUI
 import UIKit
 import WebKit
 
-/// Sends a bouquet to a friend: a small file, through whichever app the player picks in the share sheet.
-final class Post: NSObject, WKScriptMessageHandler {
+/// Sends a bouquet to a friend: as a picture in Messages, or as a small file through any other app.
+final class Post: NSObject, WKScriptMessageHandler, MFMessageComposeViewControllerDelegate {
     static let name = "post"
     private static let limit = 100_000 // bytes. The fullest vase needs about a tenth of this.
 
@@ -11,6 +12,18 @@ final class Post: NSObject, WKScriptMessageHandler {
         guard let body = message.body as? [String: String], let text = body["file"], let view = message.webView, var top = view.window?.rootViewController else { return }
         let from = (body["from"] ?? "").components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.controlCharacters)).joined(separator: " ")
         let title = from.isEmpty ? "A bouquet for you" : "A bouquet from \(from)"
+        while let next = top.presentedViewController { top = next }
+        let photo = body["photo"].flatMap { Data(base64Encoded: $0) } ?? Data()
+        let sent = WidgetStore.Sent(text: text, title: title, photo: photo)
+        WidgetStore.sent = sent
+        // Without Messages, or with a drawing too large for it, the bouquet goes as a file.
+        if body["way"] == "messages", MFMessageComposeViewController.canSendText(), let message = Bubble.message(for: sent) {
+            let composer = MFMessageComposeViewController()
+            composer.message = message
+            composer.messageComposeDelegate = self
+            return top.present(composer, animated: true)
+        }
+
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let file = folder.appendingPathComponent("\(title).bouquet")
         do {
@@ -18,8 +31,7 @@ final class Post: NSObject, WKScriptMessageHandler {
             try Data(text.utf8).write(to: file)
         } catch { return }
 
-        while let next = top.presentedViewController { top = next }
-        let sheet = UIActivityViewController(activityItems: [Parcel(file: file, title: title)], applicationActivities: nil)
+        let sheet = UIActivityViewController(activityItems: [Parcel(file: file, title: title, photo: UIImage(data: photo))], applicationActivities: nil)
         sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: folder) }
         // On an iPad the sheet has to point at something.
         sheet.popoverPresentationController?.sourceView = view
@@ -27,6 +39,8 @@ final class Post: NSObject, WKScriptMessageHandler {
         sheet.popoverPresentationController?.permittedArrowDirections = []
         top.present(sheet, animated: true)
     }
+
+    func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) { controller.dismiss(animated: true) }
 
     /// Reads a bouquet that was opened in the app. Files from other apps arrive as copies in the inbox, which are cleared away afterwards.
     static func open(_ url: URL) -> String {
@@ -40,13 +54,14 @@ final class Post: NSObject, WKScriptMessageHandler {
     }
 }
 
-/// The file, with a title for the top of the share sheet.
+/// The file, with a title and a picture for the top of the share sheet.
 private final class Parcel: NSObject, UIActivityItemSource {
-    private let file: URL, title: String
+    private let file: URL, title: String, photo: UIImage?
 
-    init(file: URL, title: String) {
+    init(file: URL, title: String, photo: UIImage?) {
         self.file = file
         self.title = title
+        self.photo = photo
     }
 
     func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { file }
@@ -55,7 +70,7 @@ private final class Parcel: NSObject, UIActivityItemSource {
     func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
         let data = LPLinkMetadata()
         data.title = title
-        if let icon = Bundle.main.resourceURL?.appendingPathComponent("web/assets/icon-180.png") { data.iconProvider = NSItemProvider(contentsOf: icon) }
+        if let photo { data.iconProvider = NSItemProvider(object: photo) }
         return data
     }
 }
