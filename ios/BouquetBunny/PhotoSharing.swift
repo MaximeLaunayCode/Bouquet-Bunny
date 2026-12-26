@@ -14,6 +14,7 @@ final class PhotoSharing: NSObject, WKScriptMessageHandlerWithReply {
       });
       const shared = await webkit.messageHandlers.\(name).postMessage(address.split(',')[1]);
       if (!shared) throw new DOMException('Closed without sharing', 'AbortError');
+      return shared; // what was chosen, so that the game can say whether the photo was saved or shared
     };
     """
 
@@ -25,8 +26,8 @@ final class PhotoSharing: NSObject, WKScriptMessageHandlerWithReply {
         }
         while let next = top.presentedViewController { top = next }
         let sheet = UIActivityViewController(activityItems: [photo], applicationActivities: nil)
-        sheet.completionWithItemsHandler = { _, finished, _, error in
-            if let error { replyHandler(nil, error.localizedDescription) } else { replyHandler(finished, nil) }
+        sheet.completionWithItemsHandler = { activity, finished, _, error in
+            if let error { replyHandler(nil, error.localizedDescription) } else { replyHandler(finished ? (activity?.rawValue ?? "shared") : nil, nil) }
         }
         // On an iPad the sheet has to point at something.
         sheet.popoverPresentationController?.sourceView = view
