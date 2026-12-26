@@ -29,6 +29,7 @@ export class Sound {
   pick() { if (this.ok()) this.hush(this.c.currentTime, .18, 700, 1900, .035); }
   drop() { if (this.ok()) { const t = this.c.currentTime; this.hush(t, .4, 1200, 300, .05); this.note(0 + (this.down || 0), t, .04); } }
   vase() { if (this.ok()) { const t = this.c.currentTime; for (const [n, v] of [[31, .04], [38, .025], [43, .015]]) this.note(n, t, v); } }
+  shutter() { if (this.ok()) { const t = this.c.currentTime; this.hush(t, .05, 3200, 2200, .16); this.hush(t + .09, .07, 2400, 1500, .12); this.note(36, t + .16, .02); } }
   tick() { if (this.ok()) this.note(24, 0, .02); }
   setMood(m) { this.mood = m; if (!this.c) return; const t = this.c.currentTime, [v, f] = { morning: [.012, 900], golden: [.014, 600], rain: [.17, 3400], night: [.012, 420] }[m]; this.air.gain.linearRampToValueAtTime(v, t + 2); this.af.frequency.linearRampToValueAtTime(f, t + 2); }
   toggle() { this.on = !this.on; if (this.c) { this.c.resume?.(); this.g.gain.cancelScheduledValues(0); this.g.gain.linearRampToValueAtTime(this.on ? .8 : 0, this.c.currentTime + .4); } return this.on; }
