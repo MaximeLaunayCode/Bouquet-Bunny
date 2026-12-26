@@ -5,6 +5,7 @@ import { faces } from './cardview.js';
 import { figure } from './walking.js';
 import { Stage, build, needFolk } from './scenes.js';
 import { arm, leg } from './neighbours.js';
+import { onKeyboard } from './app.js';
 import { INKS, INK_NAMES, paint, createPen } from './pen.js';
 
 const $ = id => document.getElementById(id), { sin, cos, tan, atan, atan2, hypot, max, min, abs, PI } = Math;
@@ -154,6 +155,8 @@ export function createPhoto(a) {
     if (!on || $('photo').open) return; showFaces(false); a.touched(); const glow = B.items.map(i => i.glow); for (const i of B.items) i.glow = 0; shot = shoot(); B.items.forEach((i, n) => i.glow = glow[n]); snd.shutter();
     plain = !!store.get('plain', false); $('words').value = ''; pen.clear(); unflat(); const el = $('print'); el.classList.remove('out'); $('photo').showModal(); lay(); void el.offsetWidth; el.classList.add('out'); document.activeElement?.blur?.();
   }
+  $('ink').addEventListener('mousedown', e => e.preventDefault()); // after a touch iPhones also send a click, which would take the focus from the line again
+  onKeyboard(high => { const t = $('pTop').style; t.translate = ''; if (high > 120 && $('photo').open && document.activeElement === $('words')) t.translate = `0 ${min(0, innerHeight - high - 12 - $('words').getBoundingClientRect().bottom)}px`; }); // the print moves up until the line stands above the keyboard
   $('words').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
   // Everything together as one picture: the paper, the photo, the line of writing and the drawing.
   async function finished() {

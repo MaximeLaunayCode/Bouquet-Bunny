@@ -2,7 +2,7 @@
 import { DESIGNS, WORDS, read, tidy } from './parcel.js';
 import { holdCard, platesOf, esc } from './cardview.js';
 import { folkById } from './folk.js';
-import { hears, tell } from './app.js';
+import { hears, tell, onKeyboard } from './app.js';
 import { INKS, INK_NAMES, createPen, paint, read as strokes, write as inked } from './pen.js';
 
 const $ = id => document.getElementById(id), HAND = 'Cav', INK = '#57382e', ROSE = '#c2465e', PAPER = '#fffaf0';
@@ -71,7 +71,7 @@ export function createPost(a) {
   // In the app, the app tells how high the keyboard is. A browser shows it by making the view smaller, and may push the page up as well.
   const view = window.visualViewport; let keys = 0, was = false;
   const lift = () => { const open = $('send').open, less = open && view ? innerHeight - view.height : 0, high = open ? Math.max(0, keys, less) : 0, st = $('send').style; st.setProperty('--high', `${high}px`); st.setProperty('--up', `${Math.max(0, high - (view?.offsetTop || 0))}px`); if ($('send').classList.toggle('typing', high > 120) !== was) { was = !was; soon(); } if (high) document.activeElement?.scrollIntoView({ block: 'nearest' }); };
-  view?.addEventListener('resize', lift); view?.addEventListener('scroll', lift); window.keyboard = h => { keys = h; lift(); };
+  view?.addEventListener('resize', lift); view?.addEventListener('scroll', lift); onKeyboard(h => { keys = h; lift(); });
   $('send').addEventListener('close', () => { document.activeElement?.blur(); scrollTo(0, 0); });
   function send(way) {
     const b = a.pack(), p = b && tidy({ v: 1, ...b, card, text: text.value, from: from.value, draw: inked(pen.lines) }); if (!p) return; a.store.set('card', card); a.store.set('name', from.value.trim()); $('send').close(); a.snd.pick();
