@@ -1,0 +1,29 @@
+import Foundation
+
+/// What the app leaves for its widgets, in a folder both can read. The game itself cannot run inside a widget.
+enum WidgetStore {
+    struct Plant: Codable, Equatable {
+        let flower: String
+        let end: Date
+        let time: TimeInterval
+
+        func growth(at date: Date) -> Double { time > 0 ? min(1, max(0, 1 - end.timeIntervalSince(date) / time)) : 1 }
+        func isReady(at date: Date) -> Bool { end <= date }
+    }
+
+    static let garden = "MyGarden", bouquet = "MyBouquet" // the widgets' kinds
+
+    private static let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.maximelaunay.bouquetbunny")
+    private static var plantsFile: URL? { folder?.appendingPathComponent("plants.json") }
+    private static var photoFile: URL? { folder?.appendingPathComponent("bouquet.jpg") }
+
+    static var plants: [Plant] {
+        get { plantsFile.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Plant].self, from: $0) } ?? [] }
+        set { if let file = plantsFile, let data = try? JSONEncoder().encode(newValue) { try? data.write(to: file, options: .atomic) } }
+    }
+
+    static var photo: Data? {
+        get { photoFile.flatMap { try? Data(contentsOf: $0) } }
+        set { if let file = photoFile, let newValue { try? newValue.write(to: file, options: .atomic) } }
+    }
+}

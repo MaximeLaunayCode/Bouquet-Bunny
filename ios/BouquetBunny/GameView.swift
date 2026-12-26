@@ -12,6 +12,7 @@ struct GameView: UIViewRepresentable {
         setup.userContentController.addUserScript(WKUserScript(source: PhotoSharing.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         setup.userContentController.addScriptMessageHandler(PhotoSharing(), contentWorld: .page, name: PhotoSharing.name)
         setup.userContentController.add(Notices(), name: Notices.name)
+        setup.userContentController.add(WidgetUpdates(), name: WidgetUpdates.name)
 
         let view = WKWebView(frame: .zero, configuration: setup)
         view.navigationDelegate = context.coordinator

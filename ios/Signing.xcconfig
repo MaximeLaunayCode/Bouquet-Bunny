@@ -1,0 +1,3 @@
+// Your team, kept out of Git: put DEVELOPMENT_TEAM = <your team's ID> in ios/Team.xcconfig.
+// It then counts for the app and its widgets, and pulling a new version never touches it.
+#include? "Team.xcconfig"

@@ -6,6 +6,7 @@ import { LOOKS, blend } from './looks.js';
 import { RECIPES, PROMPTS, RIBBONS } from './recipes.js';
 import { welcome } from './welcome.js';
 import { picture } from './load.js';
+import { hears, tell } from './app.js';
 import { Sound } from './audio.js';
 import { Quality, LEVELS } from './quality.js';
 import { createPlot } from './plot.js';
@@ -35,7 +36,7 @@ const cam = { yaw: .2, pitch: .2, zoom: 1, vy: 0, tyaw: null, dist: 11, shift: [
 /* ---------- saving & undo ---------- */
 let past = [], future = [], cur = null;
 const snap = () => JSON.stringify(B.save());
-function commit() { const s = snap(); if (s === cur) return; if (cur) past.push(cur); if (past.length > 80) past.shift(); cur = s; future = []; keepNow(); marks(); recall(); if (grow?.on) grow.changed(); }
+function commit() { const s = snap(); if (s === cur) return; if (cur) past.push(cur); if (past.length > 80) past.shift(); cur = s; future = []; keepNow(); marks(); recall(); if (grow?.on) grow.changed(); pose(); }
 function keepNow() { if (!titled && !grow?.on) store.set('now', { b: JSON.parse(cur || snap()), look: lookId }); }
 function marks() { $('bUndo').disabled = !past.length; $('bRedo').hidden = !future.length; if (!past.length && !future.length) body.classList.remove('hist'); }
 // Undo shows itself for a while after each change, then steps aside.
@@ -207,6 +208,15 @@ function fillNow(r) { B.items = []; useVase(r.vase, r.vc, true); setRibbon(r.rib
 
 function capture(w, h, q) { // draw one frame at another size, then put the live view back
   const ow = cv.width, oh = cv.height, z = cam.zoom; cv.width = w; cv.height = h; R.size(w, h); aim(w, h, true); draw(0); const u = cv.toDataURL('image/jpeg', q); cam.zoom = z; cv.width = ow; cv.height = oh; R.size(ow, oh); aim(ow, oh); draw(0); return u;
+}
+// The iPhone's widget shows the last bouquet. Its picture is taken when the hands have been still for a moment.
+let posing = 0;
+function pose() {
+  if (!hears('widgets')) return; clearTimeout(posing);
+  posing = setTimeout(() => {
+    if (titled || grow.plots() || B.items.length < 3) return; if (held || pts.size || document.hidden) return pose();
+    const glow = B.items.map(i => i.glow); for (const i of B.items) i.glow = 0; const p = capture(1000, 1000, .86); B.items.forEach((i, k) => i.glow = glow[k]); tell('widgets', { photo: p.split(',')[1] });
+  }, 1500);
 }
 let shot = null, dl = null; window.claude?.use?.('downloads').then(d => dl = d).catch(() => { });
 $('bPhoto').onclick = () => { $('menu').close(); select(null); const m = Math.min(2400, R.gl.getParameter(R.gl.MAX_RENDERBUFFER_SIZE)), v = wide() ? [m * .8, m * .8] : [m * .64, m * .8]; for (const i of B.items) i.glow = 0; shot = capture(v[0] | 0, v[1] | 0, .93); $('pImg').src = shot; $('pNote').textContent = ''; $('photo').showModal(); snd.tick(); };

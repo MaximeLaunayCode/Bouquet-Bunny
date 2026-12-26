@@ -13,6 +13,7 @@ import { createPatio, isPatio } from './patio.js';
 import { createPavilion, isWinter } from './pavilion.js';
 import { WINTER } from './weekly.js';
 import { notices } from './notices.js';
+import { tell as toApp } from './app.js';
 import { clamp, lerp, smooth, lin, xform } from './math.js';
 
 const $ = id => document.getElementById(id), svg = (p, c = '') => `<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${p}</svg>`;
@@ -35,8 +36,7 @@ export function createPlot(a) { // a: what main.js lends us
   let upper = 0, went = [], chimed = new Set(); // upper: which floor is being decorated, 0 the shop, 1 the tea room, 2 the attic; went: guests on their way out; chimed: tips that were announced
   const placeFor = t => onTable(t) ? 'table' : t === 'house' ? 'front' : inRoom(t) ? ['room', 'upper', 'attic'][upper] : isCart(t) ? 'cart' : isPatio(t) ? 'terrace' : isWinter(t) ? 'winter' : t; // house colours are chosen looking at its front. 'tea' is the tea room, open to make tea, 'wrap' the wrapping table
   const items = () => a.B.save().items, plots = () => on && !onTable(tab), inShop = () => tab === 'shop', inTea = () => tab === 'tea', inWrap = () => tab === 'wrap', atCart = () => isCart(tab), atPatio = () => isPatio(tab), atWinter = () => isWinter(tab), outside = () => atCart() || atPatio() || atWinter(), busyIn = () => inTea() || inWrap() || outside(), indoors = () => ['room', 'upper', 'attic', 'tea', 'wrap'].includes(placeFor(tab)), tall = () => G.home.attic ? 2 : +!!G.home.up, floors = () => [G.home, G.home.up, G.home.attic], reading = () => tab === 'letters', name = id => (byId[id] || vaseById[id]).name, many = (id, k) => { const n = name(id).toLowerCase(); return k + ' ' + (k === 1 || /s$|s’|grass|wheat|lavender|eucalyptus|fern|olive|breath|cotton|branch|leaf|blossom/.test(n) ? n : /y$/.test(n) ? n.replace(/y$/, /[aeiou]y$/.test(n) ? 'ys' : 'ies') : n + 's'); };
-  const app = window.webkit?.messageHandlers?.notices; // only in the iPhone app
-  const save = () => { if (!on) return; G.b = a.B.save(); G.look = a.look(); a.store.set('garden', G.save()); app?.postMessage({ ask: G.pots.some((p, i) => p && !G.ready(i)), list: notices(G, id => byId[id].name) }); };
+  const save = () => { if (!on) return; G.b = a.B.save(); G.look = a.look(); a.store.set('garden', G.save()); toApp('notices', { ask: G.pots.some((p, i) => p && !G.ready(i)), list: notices(G, id => byId[id].name) }); toApp('widgets', { plants: G.pots.filter(Boolean).map(p => ({ flower: p.id, end: p.end, time: p.time })) }); };
   const standSpot = i => showSpot(i, G.home.items, G.home.big).at, spot = i => inShop() ? standSpot(i) : GROUND[i].at, ready = () => on && G.stems(items()).length >= LEAST;
   let known = new Set(), held = null, stillFor = '', sales = [], tableTab = 'stems', bed = -1, leaving = []; // leaving: buyers still on their way out after their coins were taken
   // Where the visitor stands: in the greenhouse, and in the street between the flower cart, the shop, the terrace and the winter garden behind it.

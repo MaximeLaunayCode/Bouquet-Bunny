@@ -11,9 +11,43 @@
 		BB0000000000000000000015 /* style.css in Game */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000B /* style.css */; };
 		BB0000000000000000000016 /* src in Game */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000C /* src */; };
 		BB0000000000000000000017 /* assets in Game */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000D /* assets */; };
+		BB0000000000000000000019 /* ui in Stickers */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000F /* ui */; };
+		BB000000000000000000001A /* Widgets.appex in Embed */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000007 /* Widgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		BB000000000000000000002A = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BB0000000000000000000029 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BB0000000000000000000046;
+			remoteInfo = Widgets;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXCopyFilesBuildPhase section */
+		BB0000000000000000000022 /* Embed */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				BB000000000000000000001A,
+			);
+			name = "Embed";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB0000000000000000000023 /* Stickers */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 7;
+			files = (
+				BB0000000000000000000019,
+			);
+			name = "Stickers";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BB000000000000000000001E /* Game */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -33,6 +67,11 @@
 /* Begin PBXFileReference section */
 		BB0000000000000000000001 /* BouquetBunny.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BouquetBunny.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB0000000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BB0000000000000000000007 /* Widgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Widgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0000000000000000000008 /* Widgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Widgets-Info.plist"; sourceTree = "<group>"; };
+		BB0000000000000000000009 /* BouquetBunny.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BouquetBunny.entitlements; sourceTree = "<group>"; };
+		BB0000000000000000000010 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		BB000000000000000000000F /* ui */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ui; path = ../assets/ui; sourceTree = "<group>"; };
 		BB000000000000000000000A /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = index.html; path = ../index.html; sourceTree = "<group>"; };
 		BB000000000000000000000B /* style.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; name = style.css; path = ../style.css; sourceTree = "<group>"; };
 		BB000000000000000000000C /* src */ = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = ../src; sourceTree = "<group>"; };
@@ -45,25 +84,30 @@
 			path = BouquetBunny;
 			sourceTree = "<group>";
 		};
-/* End PBXFileSystemSynchronizedRootGroup section */
-
-/* Begin PBXFrameworksBuildPhase section */
-		BB000000000000000000001F /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
+		BB0000000000000000000011 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
 		};
-/* End PBXFrameworksBuildPhase section */
+		BB0000000000000000000012 /* Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXGroup section */
 		BB0000000000000000000004 = {
 			isa = PBXGroup;
 			children = (
 				BB0000000000000000000003 /* BouquetBunny */,
+				BB0000000000000000000012 /* Widgets */,
+				BB0000000000000000000011 /* Shared */,
 				BB0000000000000000000005 /* Game */,
 				BB0000000000000000000002 /* Info.plist */,
+				BB0000000000000000000008 /* Widgets-Info.plist */,
+				BB0000000000000000000009 /* BouquetBunny.entitlements */,
+				BB0000000000000000000010 /* Signing.xcconfig */,
 				BB0000000000000000000006 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -75,6 +119,7 @@
 				BB000000000000000000000B /* style.css */,
 				BB000000000000000000000C /* src */,
 				BB000000000000000000000D /* assets */,
+				BB000000000000000000000F /* ui */,
 			);
 			name = Game;
 			sourceTree = "<group>";
@@ -83,6 +128,7 @@
 			isa = PBXGroup;
 			children = (
 				BB0000000000000000000001 /* BouquetBunny.app */,
+				BB0000000000000000000007 /* Widgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -98,18 +144,43 @@
 				BB000000000000000000001F /* Frameworks */,
 				BB0000000000000000000021 /* Resources */,
 				BB000000000000000000001E /* Game */,
+				BB0000000000000000000022 /* Embed */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BB000000000000000000002B,
+			);
+			fileSystemSynchronizedGroups = (
+				BB0000000000000000000003 /* BouquetBunny */,
+				BB0000000000000000000011 /* Shared */,
+			);
+			name = BouquetBunny;
+			productName = BouquetBunny;
+			productReference = BB0000000000000000000001 /* BouquetBunny.app */;
+			productType = "com.apple.product-type.application";
+		};
+		BB0000000000000000000046 /* Widgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BB0000000000000000000034;
+			buildPhases = (
+				BB0000000000000000000024 /* Sources */,
+				BB0000000000000000000025 /* Frameworks */,
+				BB0000000000000000000026 /* Resources */,
+				BB0000000000000000000023 /* Stickers */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				BB0000000000000000000003 /* BouquetBunny */,
+				BB0000000000000000000012 /* Widgets */,
+				BB0000000000000000000011 /* Shared */,
 			);
-			name = BouquetBunny;
-			productName = BouquetBunny;
-			productReference = BB0000000000000000000001 /* BouquetBunny.app */;
-			productType = "com.apple.product-type.application";
+			name = Widgets;
+			productName = Widgets;
+			productReference = BB0000000000000000000007 /* Widgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -134,12 +205,37 @@
 			projectRoot = "";
 			targets = (
 				BB0000000000000000000028 /* BouquetBunny */,
+				BB0000000000000000000046 /* Widgets */,
 			);
 		};
 /* End PBXProject section */
 
+/* Begin PBXFrameworksBuildPhase section */
+		BB000000000000000000001F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB0000000000000000000025 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
 /* Begin PBXResourcesBuildPhase section */
 		BB0000000000000000000021 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB0000000000000000000026 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -156,11 +252,27 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BB0000000000000000000024 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BB000000000000000000002B = {
+			isa = PBXTargetDependency;
+			target = BB0000000000000000000046 /* Widgets */;
+			targetProxy = BB000000000000000000002A;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		BB000000000000000000003C /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0000000000000000000010 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -180,6 +292,7 @@
 		};
 		BB000000000000000000003D /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0000000000000000000010 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -198,6 +311,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = BouquetBunny.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -223,6 +337,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = BouquetBunny.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -244,6 +359,50 @@
 			};
 			name = Release;
 		};
+		BB0000000000000000000040 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BouquetBunny.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Bouquet Bunny";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maximelaunay.bouquetbunny.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BB0000000000000000000041 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BouquetBunny.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Bouquet Bunny";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maximelaunay.bouquetbunny.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -261,6 +420,15 @@
 			buildConfigurations = (
 				BB000000000000000000003E /* Debug */,
 				BB000000000000000000003F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BB0000000000000000000034 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB0000000000000000000040 /* Debug */,
+				BB0000000000000000000041 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
