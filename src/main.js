@@ -309,7 +309,7 @@ function home() { // back to the title, keeping whatever was on the table
   if (titled) return; dissolve(); $('menu').close(); select(null); setTray(false); showWish(false); stopRecipe(); keepNow(); if (grow.on) { grow.leave(); } tab = 'flowers'; drawBench(); titled = true; petals.length = 0; body.classList.remove('hist'); fillNow(welcome(store)); setLook('morning', true); titleButtons(); body.classList.add('titled'); snd.tick();
 }
 // Bouquets for friends, in the iPhone app.
-const post = createPost({ store, toast, snd, host, pack: () => B.items.length ? { b: B.save(), look: lookId, yaw: cam.yaw } : null, pause: v => { holdRender = v; } });
+const post = createPost({ store, toast, icon: k => icon(IC[k]), snd, host, pack: () => B.items.length ? { b: B.save(), look: lookId, yaw: cam.yaw } : null, pause: v => { holdRender = v; } });
 $('bSend').onclick = () => { $('menu').close(); select(null); snd.tick(); post.write(); };
 $('mark').onclick = home; $('lvOk').onclick = () => $('levelUp').close();
 function titleButtons() { const w = grow.waiting(); $('garden').textContent = w ? (w.mail ? `My garden · ${w.mail} letter${w.mail > 1 ? 's' : ''}` : w.sold ? `My garden · ${w.sold} sold` : w.n ? `My garden · ${w.n} ready` : 'My garden') : 'Grow a garden'; $('keep').hidden = !store.get('now', null)?.b?.items?.length; measureTitle(); }
