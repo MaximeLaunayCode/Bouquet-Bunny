@@ -154,6 +154,7 @@ export function createPhoto(a) {
     if (!on || $('photo').open) return; showFaces(false); a.touched(); const glow = B.items.map(i => i.glow); for (const i of B.items) i.glow = 0; shot = shoot(); B.items.forEach((i, n) => i.glow = glow[n]); snd.shutter();
     plain = !!store.get('plain', false); $('words').value = ''; pen.clear(); unflat(); const el = $('print'); el.classList.remove('out'); $('photo').showModal(); lay(); void el.offsetWidth; el.classList.add('out'); document.activeElement?.blur?.();
   }
+  $('ink').addEventListener('mousedown', e => e.preventDefault()); // after a touch iPhones also send a click, which would take the focus from the line again
   $('words').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
   // Everything together as one picture: the paper, the photo, the line of writing and the drawing.
   async function finished() {
